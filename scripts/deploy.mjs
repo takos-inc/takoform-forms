@@ -95,6 +95,7 @@ const edgePageSources = [
   "site/.vitepress",
   "site/reading-guide.json",
   "site/icon.svg",
+  "site/og.png",
   "site/wrangler.jsonc",
 ];
 
