@@ -5,9 +5,12 @@ description: 対応確認、作成、状態確認、更新、削除をHost API v
 
 # Hostで資源を作る
 
-以下は、EdgeKVNamespaceを一つ作る通信例です。説明用のHostを使っており、実環境での成功記録ではありません。
+以下は、`EdgeKVNamespace`を一つ作るHost API v2の通信例です。説明用の架空Host（`host.example`）を使っており、実環境での成功記録ではありません。
 HostがこのFormを実装し、利用者にSpaceへの権限があることを前提にします。認証方式、APIの接続先、料金はHostの案内で確認します。
-実行可能な`curl`コマンド一式は[TakoformのUsing v2](https://takoform.com/use/)にあります。
+
+- 実行可能な`curl`コマンド一式は[TakoformのUsing v2](https://takoform.com/use/)にあります。
+- 長さ未申告のobject streamを扱う場合は[ObjectBucket 0.3.0の手順](#長さが分からないobject-streamを保存する)へ進んでください。
+- OpenTofu / Terraformで管理する場合は[OpenTofu / Terraformで使う](/v2/providers/)（Provider 5の18 exact Form URL・v4 state境界）を確認してください。
 
 ## 1. 接続先と対応するFormを確認する
 
@@ -18,6 +21,15 @@ HostがこのFormを実装し、利用者にSpaceへの権限があることを�
 
 ```text
 https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/
+```
+
+```http
+GET /.well-known/takoform/v2 HTTP/1.1
+Host: host.example
+
+GET /apis/forms.takoform.com/v2/support?form=https%3A%2F%2Fedge.forms.takoform.com%2Fforms%2FEdgeKVNamespace%2F0.2.0%2F HTTP/1.1
+Host: host.example
+Authorization: Bearer <host-credential>
 ```
 
 `GET {baseUrl}/support?form={URLエンコードしたForm URL}`で`form`の一致と`supported:true`を確認します。
@@ -109,6 +121,12 @@ Formの仕様URLとは別の、アプリの実データです。Hostはmanifest�
 知らないstreamを`put`または`uploadPart`へ渡せます。`contentLength`を明示する場合は実byte数と
 一致させます。省略と`contentLength: 0`、`undefined`、`null`は同じ意味ではありません。
 
+この組み合わせでは、次の3つの正確なForm URLすべてについて事前にHostの`support`を確認します（なお、Provider 5.0.0は`ObjectBucket 0.2.0`・`WorkerVersion 0.5.0`・`WorkerDeployment 0.4.0`を固定参照するため、長さ未申告streamを使う場合はHTTP APIから直接操作します。[Provider対応表](/v2/providers/)参照）。
+
+- Bucket: `https://edge.forms.takoform.com/forms/ObjectBucket/0.3.0/`
+- Version: `https://edge.forms.takoform.com/forms/WorkerVersion/0.7.0/`
+- Deployment: `https://edge.forms.takoform.com/forms/WorkerDeployment/0.6.0/`
+
 先に0.3.0のBucket Resourceを作り、対応するHostで
 [WorkerVersion 0.7.0](https://edge.forms.takoform.com/forms/WorkerVersion/0.7.0/)の
 `bucketBindings`にそのUIDを指定します。例えば次は、既存のWorkerとbundleを使うVersionの
@@ -171,8 +189,7 @@ UIDを使い、[WorkerVersion 0.5.0](https://edge.forms.takoform.com/forms/Worke
 [WorkerCustomDomain 0.3.0](https://edge.forms.takoform.com/forms/WorkerCustomDomain/0.3.0/)をWorkerへ添付します。
 GET/HEADは検証済みassetを探索し、該当しなければ404を返します。その他のmethodも
 この静的専用構成では404です。SPA fallbackを選ぶ場合はasset bundle rootに`index.html`が
-必要です。公開前にHostのSupport、各Operation、Version/Deployment/入口のReady観測を
-確認します。この例は特定Hostの対応や公開済みサイトの存在を示しません。
+必要です。公開前にHostの`support`、各Operation、Version/Deployment/入口のReady観測を確認します。この例は特定Hostの対応や公開済みサイトの存在を示しません。
 
 ## ActorとWorkflowのclassを追加・撤去する
 

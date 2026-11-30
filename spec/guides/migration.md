@@ -23,21 +23,17 @@ v2は仕様packageのインストール、署名検証、Coreライブラリの�
 一方、アプリのコードやファイルは実行に必要なデータです。WorkerBundle等にあるartifactのdigest検証は、
 仕様を配布するpackageや署名の仕組みとは別です。
 
-新しいWorkerVersionは、意味が定まった型付きBindingを記述します。旧v1の汎用`externalServices`枠を
-自動的に引き継ぎません。外部サービスを使う場合は、アプリが使うネットワークAPI、設定、秘密の受け渡しを
-明示し、資源名だけで未定義の接続方式が利用できると仮定しないでください。
+## 自動では引き継がない3つの境界
+
+1. **v1 FormRef・署名済みpackage → v2 Form URL**: Form URLはResourceの作成後に変更できず、v1のUIDをv2 APIでそのまま引き継げると仮定できません。
+2. **旧`WorkerVersion`の汎用`externalServices` → 型付きBinding**: 新しい`WorkerVersion`は意味が定まった型付きBindingのみを記述します。外部サービスを使う場合は、ネットワークAPI・設定・秘密の受け渡しを明示してください。
+3. **OpenTofu / Terraform の Provider 4 state → Provider 5 state**: **Provider 4（Host API v1）のstateはProvider 5（Host API v2 / state schema v2）へ自動移行されません**（v0/v1 stateのアップグレードはHTTP送信前に拒否されます）。既存のv4ワークスペースとは分離した新しいワークスペース・state・intent storeを用意し、対象Hostの手順に従って移行してください。Provider 5が対応する18 exact Form URLと境界は[OpenTofu / Terraformで使う](/v2/providers/)にまとめています。
 
 ## 既存Resourceを引き継ぐ
-
-Form URLはResourceの作成後に変更できません。既存UIDの`form`だけを書き換えることも、
-v1のUIDを新しいAPIで使えばそのまま引き継げると仮定することもできません。
-移行は対象Hostとクライアントの手順に従います。
 
 移行前には、元のFormとstate、背後の資源、参照元、保持すべきデータを確認します。
 新しいResourceの作成やimportが必要か、既存の背後資源を二重所有しないか、接続を切り替えた後に
 何を削除できるかを、Hostが明示する必要があります。このサイトは特定Hostの移行成功を保証しません。
-
-OpenTofu / Terraformを使う場合、**Provider 4（Host API v1）のstateはProvider 5（Host API v2）へ自動移行されません**（v0/v1 stateのアップグレードはHTTP送信前に拒否されます）。既存のv4ワークスペースとは別の新しいワークスペース・state・intent storeを用意し、対象Hostの手順に従って移行してください。Provider 5が対応する18 exact Form URLと境界は[TerraformとOpenTofuで使う](/v2/providers/)にまとめています。
 
 ## 公開状態を読み分ける
 
