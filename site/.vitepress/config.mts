@@ -111,9 +111,26 @@ export default defineConfig({
     const route = `/${pageData.relativePath.replace(/index\.md$/u, "").replace(/\.md$/u, "")}`;
     return [
       ["link", { rel: "canonical", href: `${origin}${route}` }],
+      ["meta", { property: "og:type", content: "website" }],
+      ["meta", { property: "og:site_name", content: "Edge Forms" }],
       ["meta", { property: "og:url", content: `${origin}${route}` }],
       ["meta", { property: "og:title", content: title }],
       ["meta", { property: "og:description", content: description }],
+      ["meta", { property: "og:image", content: `${origin}/og.png` }],
+      ["meta", { property: "og:image:width", content: "1200" }],
+      ["meta", { property: "og:image:height", content: "630" }],
+      [
+        "meta",
+        {
+          property: "og:image:alt",
+          content:
+            "Edge Forms — 18 version-fixed Form specifications for Takoform Host API v2.",
+        },
+      ],
+      ["meta", { name: "twitter:card", content: "summary_large_image" }],
+      ["meta", { name: "twitter:title", content: title }],
+      ["meta", { name: "twitter:description", content: description }],
+      ["meta", { name: "twitter:image", content: `${origin}/og.png` }],
     ];
   },
 });
