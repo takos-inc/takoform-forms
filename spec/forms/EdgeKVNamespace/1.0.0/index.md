@@ -11,7 +11,7 @@ hostApi: forms.takoform.com/v2
 
 Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。本書では名前空間固有の契約と、Worker内から直接呼び出すJavaScript Binding契約を定める。データの読書きはHost管理Operationではなく、Worker内からの非同期Binding呼出しである。
 
-## 1. 目的と範囲
+## 1. 目的と範囲 {#conformance}
 
 `EdgeKVNamespace` はキーから不透明なbyte列（および任意のメタデータ・TTL）への対応を保持する永続名前空間である。キー単位で読み書きでき、複数キーをまたぐtransactionや強い整合性（read-after-write、linearizability、snapshot isolation）は提供しない。TTLを設定した値は指定時間の経過後に削除が進むが、正確な削除時刻は保証しない。
 
@@ -19,9 +19,13 @@ WorkerにBindingを作る場合のJavaScript機能も本Formが直接所有し�
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/` である。末尾スラッシュを含む完全なURL文字列が識別子であり、URLの正規化、リダイレクト、別名による置換を行ってはならない。
 
-## 2. 入力と既定値
+本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
+
+## 2. 入力と既定値 {#input}
 
 `spec` は空のJSON object `{}` のみを受け付ける。
+
+例（非規範）:
 
 ```json
 {}
@@ -31,7 +35,7 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0
 
 HostがOfferingを提供する場合も、それはHost API v2共通の選択であり `spec` の一部ではない。同一 `spec` の比較では `{}` のみを有効とする。
 
-## 3. 秘密入力
+## 3. 秘密入力 {#private-inputs}
 
 本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
 
@@ -39,7 +43,7 @@ HostがOfferingを提供する場合も、それはHost API v2共通の選択で
 
 KVの値とメタデータは通常のデータであり、秘密情報を安全に封入・保管する用途ではない。
 
-## 4. 観測状態、出力、利用可能状態
+## 4. 観測状態、出力、利用可能状態 {#observed}
 
 作成直後および初回の確定観測前は `observed: {}`、`output: {}`、`observedAt: null` である。
 
@@ -52,6 +56,8 @@ KVの値とメタデータは通常のデータであり、秘密情報を安全
 | `maxValueBytes` | 整数 `26214400` | 値の最大byte長。 |
 | `maxMetadataBytes` | 整数 `1024` | RFC 8785 canonical JSON表現でのメタデータ最大UTF-8 byte長。 |
 | `consistency` | `"eventual"` | 整合性モデル（結果整合性で固定）。 |
+
+例（非規範）:
 
 ```json
 {
@@ -71,7 +77,7 @@ KVの値とメタデータは通常のデータであり、秘密情報を安全
 
 このFormは利用可能状態を定義しない。名前空間の作成が完了しても、直前の書込みが別の複製先から読めるとは限らない。Hostがサポート情報に複製目標を示しても、自分の書込みを直後に読める保証にはならない。
 
-## 5. 操作、失敗、応答喪失時の回復
+## 5. 操作、失敗、応答喪失時の回復 {#lifecycle}
 
 HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTTP受付、Problem Details、Operation状態遷移は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
 
@@ -80,7 +86,7 @@ HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTT
 - **更新 (`update`):** 空object `{}` と異なる `spec` による更新は副作用前に `422 invalid_spec` で拒否する。同一の空 `spec`（`{}`）による `PUT` はHost API v2に従い新generation・新Operationとして受理し、既存の名前空間の実在と管理対応を再確認する。`update` は既存名前空間の同一性を検証する操作であり、名前空間の不在が権威ある形で確認された場合に異なる識別子の新しい名前空間を暗黙に新規作成して健全とみなしてはならない。権威ある不在を確認した場合は `observed` に `namespaceExists: false`（全5フィールド）を記録し、Operationを `failed`（`effect: "none"`、`error.code: "backend_unavailable"`）で終了する。
 - **削除 (`delete`):** 対象名前空間とその配下データ（全キー・値・メタデータ）を削除する。未削除の参照元Resourceが存在する間は副作用前に `409 dependency_conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、対象の不在を権威ある形で確認できれば削除を完了できる。
 
-### 応答喪失時の回復と並行制御
+### 応答喪失時の回復と並行制御 {#recovery}
 
 作成・更新・削除の応答を失った場合の再送は [Host API v2の再試行と保持](https://takoform.com/spec/host-api/v2/http#retry) に従う。`replayWindowSeconds` 内の同一要求・同一 `Idempotency-Key` の再送は元のOperationを返す。保持期限後はResource GETおよびOperation GETで状態を照合し、結果不明のまま盲目的に再送してはならない。
 
@@ -108,19 +114,19 @@ HTTP受付時の同期拒否コード（`400 invalid_request`、`409 dependency_
 
 Worker Binding呼出しはHost管理Operationではないため、管理Operation IDや管理用 `Idempotency-Key` を持たない。`put` 応答喪失時に再実行が安全かはアプリケーション側で判断し、必要に応じて重複防止や条件設計を行う。
 
-## 6. 参照、所有、削除
+## 6. 参照、所有、削除 {#ownership}
 
 このResourceが所有するのは名前空間本体とその配下の全キー・値・メタデータである。
 
-参照元Resource（例: `https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `kvBindings`）は、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によってこの名前空間を参照できる。名前によるUID推測や別Host/Spaceの参照を行ってはならない。参照自体は呼出者やWorkerに新しいHost認可を与えず、Hostは参照元Resourceの作成時およびWorker実行時に権限を検証する。
+参照元Resource（例: [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `kvBindings`）は、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によってこの名前空間を参照できる。名前によるUID推測や別Host/Spaceの参照を行ってはならない。参照自体は呼出者やWorkerに新しいHost認可を与えず、Hostは参照元Resourceの作成時およびWorker実行時に権限を検証する。
 
 未削除の任意のResource（未選択・非稼働の `WorkerVersion` を含む）がこの `EdgeKVNamespace` を参照している間、Hostは `DELETE` を副作用前に **`409 dependency_conflict`** で拒否し、何も削除してはならない。参照元Resourceを暗黙に連鎖削除・強制削除してはならない。
 
 すべての参照元が明示的に削除された後の `DELETE` は、管理記録のUIDと実行先識別子を照合したうえで対象名前空間と配下データのみを削除し、他Resourceや別名前空間には触れない。
 
-## 7. Worker Binding 契約
+## 7. Worker Binding 契約 {#interface}
 
-`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `kvBindings` からこのResourceを参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterface版やデータ操作用のHost HTTP endpointを持たない。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `kvBindings` からこのResourceを参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterface版やデータ操作用のHost HTTP endpointを持たない。
 
 ```ts
 type Metadata = Record<string, string>;
@@ -210,7 +216,7 @@ interface EdgeKVNamespaceBinding {
 | `invalid_cursor` | `cursor` が空文字列、4,096文字超過、不正形式、期限切れ、または異なる名前空間・異なる `prefix` での再利用。 |
 | `backend_unavailable` | バックエンド障害、到達不能、タイムアウト等により操作を完了できない場合。 |
 
-## 8. 未知のフィールド、旧版との境界、非保証
+## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
 
 `spec`、`observed`、`PutOptions`、`ListOptions`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。入力や挙動の意味を変更する場合は新しいForm URLを公開する。
 

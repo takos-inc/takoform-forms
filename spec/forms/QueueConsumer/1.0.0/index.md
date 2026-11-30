@@ -1,0 +1,190 @@
+---
+title: QueueConsumer 1.0.0
+description: 一つのAtLeastOnceQueueを一つのModuleWorkerへ接続する消費AttachmentのEdge Form契約。
+formUrl: https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/
+hostApi: forms.takoform.com/v2
+---
+
+# QueueConsumer 1.0.0
+
+## 1. 目的、範囲、適合性 {#conformance}
+
+この Form は、一つの [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/)（`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`）を一つの [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`）へ接続する消費 Attachment を表す。キューの消費は Worker Binding ではなく、キューから Worker の `queue` handler への内向きの起動関係である。
+
+この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。配信されるバッチ形式および settlement API の実行 ABI は [ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) に従い、キュー本体およびメッセージ形式は [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) に従う。
+
+Canonical Form URL は `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。
+
+### 規範語と非規範記述の区別
+
+本仕様における「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容（MAY）を表す。「例（非規範）」または「注記（非規範）」と明示した記述、ならびに JSON コード例は理解を助けるための参考情報であり、規範的な要件を追加・緩和・変更しない。
+
+Host が `GET /support` でこの Form URL に対する `supported: true` を宣言するには、本仕様の CRUD、単一 Consumer 制約、DLQ 循環禁止、バッチ配信・settlement、世代境界、および削除時の安全停止境界を一体として実装し適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
+
+## 2. 入力と既定値 {#input}
+
+公開 `spec` は次のフィールドのみを受け付ける閉じた JSON オブジェクトである。Form 由来の既定値は存在しない。整数フィールドに対して小数、文字列、または真偽値からの暗黙変換を行ってはならない。
+
+| フィールド | 要件、範囲 | 作成後の変更 |
+| --- | --- | --- |
+| `queue` | 必須の `{"resourceUid": string}`。同一 Host・同一 Space の [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) を参照する。 | 不変。変更不可。 |
+| `worker` | 必須の `{"resourceUid": string}`。同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) を参照する。 | 不変。変更不可。 |
+| `maxBatchSize` | 必須整数 `1..100`。1 回の呼出しで渡す最大メッセージ数。 | 変更可能。 |
+| `maxBatchTimeoutSeconds` | 必須整数 `0..60`。バッチを満たすために待機する最大秒数。`0` は待機しない設定を表す。 | 変更可能。 |
+| `maxConcurrency` | 必須整数 `1..250`。同時に実行するバッチ数の上限。 | 変更可能。 |
+| `maxRetries` | 必須整数 `0..100`。初回配信後の再配信上限回数（最大配信回数は `1 + maxRetries`）。 | 変更可能。 |
+| `retryDelaySeconds` | 必須整数 `0..43200`。失敗または明示的 retry（遅延省略時）のメッセージを再配信可能にするまでの既定遅延秒数。 | 変更可能。 |
+| `deadLetterQueue` | 任意の `{"resourceUid": string}`。同一 Host・同一 Space の [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) を参照する。省略時は最大配信回数到達後のメッセージを破棄する。 | 変更・省略可能。 |
+
+### 入力検証コード、占有制約、および循環・Deployment 検査
+
+Host は CREATE および PUT の受理前に、副作用を起こさず次をすべて検証しなければならない。
+
+1. **構文およびフィールド検証:** `spec` または入れ子参照オブジェクトの未知キー、余分なキー、型不正、範囲外、JSON 重複キーは、`400 invalid_request`（HTTP/JSON エンベロープ違反）または `422 invalid_spec`（Form 入力仕様違反）で拒否しなければならない。特に `deadLetterQueue: null` は `422 invalid_spec` で拒否しなければならない（DLQ を解除するには `PUT` の `spec` から `deadLetterQueue` キー自体を省略する）。
+2. **自己 DLQ の禁止:** `deadLetterQueue.resourceUid === queue.resourceUid` の場合、Host は副作用前に **`422 invalid_spec`** で拒否しなければならない。
+3. **参照先の一致と認可:** `queue`、`worker`、および指定時の `deadLetterQueue` は、いずれも同一 Host・同一 Space に存在する削除未完了の Resource であり、Form URL がそれぞれ `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` または `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` に完全一致し、かつ呼出者に各参照先の利用権限がなければならない。名前や「最新」からの再解決を行ってはならない。
+4. **キュー単一占有と Worker 多重消費:**
+   - 1 つの `AtLeastOnceQueue` UID が持てる削除未完了の `QueueConsumer` は、`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ（受理済み作成 Operation を含む）を通じて**高々 1 つ**である。同一 `queue` に対する 2 つ目の `QueueConsumer` 作成は、副作用前に `409 dependency_conflict` で拒否しなければならない。
+   - 一方、1 つの `ModuleWorker` UID は、複数の別個の `QueueConsumer` Resource を通じて複数の異なる `AtLeastOnceQueue` Resource を消費してよい。
+5. **複数段 DLQ 循環の禁止:** 削除未完了のすべての `QueueConsumer`（受理済みで未完了の作成・更新 Operation の適用予定を含む）が形成する有向辺 `queue -> deadLetterQueue` のグラフに長さ 2 以上の循環が生じる作成・更新は、副作用前に **`409 dependency_conflict`** で拒否しなければならない（DLQ 転送時に `attempts` が `1` へリセットされるため、無限ループを構造的に防止する）。
+6. **有効 Deployment と `queue` handler 検証:** 参照先 `worker` には、有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) が `queue` handler を宣言・export していなければならない。有効 Deployment が不在の場合、またはいずれかの weighted Version が `queue` handler を欠く場合は、副作用前に `409 dependency_conflict` で拒否しなければならない。対象 Worker の Deployment に対する変更または削除 Operation が並行進行中である場合は、副作用前に `409 resource_busy` で拒否し、相互デッドロックを起こしてはならない。
+
+例（非規範）: `spec` の記述例（UID は説明用の架空値）。
+
+```json
+{
+  "queue": { "resourceUid": "queue-uid" },
+  "worker": { "resourceUid": "worker-uid" },
+  "maxBatchSize": 10,
+  "maxBatchTimeoutSeconds": 5,
+  "maxConcurrency": 4,
+  "maxRetries": 3,
+  "retryDelaySeconds": 30
+}
+```
+
+## 3. 秘密入力 {#private-inputs}
+
+この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告しなければならない。
+
+クライアントは CREATE および PUT 要求から `privateInputs` フィールドを省略しなければならない。要求に `privateInputs` が存在する場合、Host は副作用を起こす前にまず構文・型を検証し（HTTP/JSON エンベロープ違反やオブジェクト以外の値は `400 invalid_request`、非文字列値など形式不正は `422 invalid_spec`）、そのうえで形式妥当な `privateInputs`（空オブジェクト `{}` を含む）の存在を `422 capability_required` で拒否しなければならない。
+
+## 4. 観測状態、出力、利用可能状態 {#observed}
+
+初回の確定観測が完了する前の `observed` は `{}`、`observedAt` は `null` である。確定観測後の `observed` は次の真偽値フィールドのみを持つ閉じたオブジェクトであり、未知のフィールドを含めてはならない。
+
+| フィールド | 型 | 意味 |
+| --- | --- | --- |
+| `queueExists` | 任意、`boolean` | 参照先 `queue` の実在が確認済みなら `true`、権威ある確認により不在なら `false`。確認できない場合は省略する。 |
+| `workerExists` | 任意、`boolean` | 参照先 `worker` の実在が確認済みなら `true`、権威ある確認により不在なら `false`。確認できない場合は省略する。 |
+| `consumerAttached` | 任意、`boolean` | この Attachment が有効に接続・稼働していることを確認済みなら `true`、権威ある確認により未接続なら `false`。確認できない場合は省略する。 |
+
+一時的な障害やタイムアウトにより確認できない項目は省略しなければならず、未確認を `false` として捏造してはならない。`false` は権威ある確認による不在・未接続のみに用いる。
+
+例（非規範）: 確定観測後の `observed` 例。
+
+```json
+{
+  "queueExists": true,
+  "workerExists": true,
+  "consumerAttached": true
+}
+```
+
+`output` は常に `{}` である。本 Form は利用可能状態を別途定義しない。Attachment の作成・更新成功は設定が受理されたことを意味するにとどまり、Worker handler の成功、キューが空であること、またはアプリケーションの健全性を保証しない。
+
+## 5. 操作、ライフサイクル、管理失敗 {#lifecycle}
+
+- **CREATE（作成）:** 第 2 節のすべての検証を通過した後に、この Attachment を作成して消費接続を有効化する。
+- **READ（取得）:** Attachment の管理記録、`spec`、および最後に確定観測した `observed` を返す。`GET` によってメッセージ配信を開始したり、設定修復を行ったりしてはならない。
+- **UPDATE（更新）:** `spec` 全体を置換する。不変の `queue` または `worker` を変更する要求は副作用前に `422 invalid_spec` で拒否しなければならない。`deadLetterQueue` を省略した場合は DLQ 設定を解除する。他の可変設定（`maxBatchSize`、`maxBatchTimeoutSeconds`、`maxConcurrency`、`maxRetries`、`retryDelaySeconds`、`deadLetterQueue`）を変更する場合も、第 2 節の制約検証が完了するまで適用してはならない。
+  - **PUT 時の進行中バッチ設定世代境界:** `PUT` により可変設定を更新する場合、旧設定世代のもとですでに claim（引当）済みの進行中バッチは、claim 時点の世代スナップショットに従って settlement・再試行・DLQ 判定を完了しなければならない（あるいは Host が旧世代の custody を安全に drain・退役させてから新世代を有効化する）。単一の進行中バッチに対して旧世代と新世代の規則を混在させて適用してはならない。
+- **DELETE（削除）:** この Attachment の接続のみを解除する。参照先 `queue`、`worker`、および `deadLetterQueue` を削除してはならず、未処理メッセージを別キューへ移してはならない。
+  - **未 settled メッセージの保護と停止境界:** キューに未 settled メッセージが残存していても、Attachment 解除によってそれらを暗黙に ACK してはならない。Host は、新規バッチの引当を閉じたうえで、進行中の全 handler 実行が終了するか、または未 settled メッセージが安全に再配信可能な状態へ戻ったこと（停止境界）を確実に証明できるまで DELETE Operation を完了にしてはならない。停止境界を証明できない間は、`reconciling` かつ `effect: "partial"` または `"unknown"` を維持しなければならない。
+
+### 応答喪失時の回復と並行制御 {#recovery}
+
+この Resource に対して非終端（nonterminal）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求は副作用前に `409 resource_busy` で拒否しなければならない（同一の認証主体・経路・本文・`Idempotency-Key` による冪等再送を除く）。
+
+CREATE / PUT / DELETE の応答を失った場合、クライアントは Host が広告する `replayWindowSeconds` の範囲内で、同じ認証主体、同じ HTTP 経路、同じ要求本文、同じ `Idempotency-Key` を再送して元の Operation を取得する。`replayWindowSeconds` を過ぎた場合、または Operation 保持期間外になった場合は、`GET` で対象 Resource および既存 Operation の状態を照合してから次の操作を判断しなければならない。タイムアウトや接続切断だけを根拠に成功・失敗・無効果を推定してはならず、別の名前や新しい UID で盲目的に Consumer を追加作成してはならない。
+
+Host は副作用を起こす前に、Resource UID、Operation ID、generation、および実行基盤との所有対応記録を永続化し、再起動後も未完了 Operation の照合を継続しなければならない。外部設定の反映が一部のみ成功した場合は `effect: "partial"`、結果を確定できない場合は `effect: "unknown"` として Operation を非終端の `reconciling` に保つ。`effect: "none"` は外部基盤に一切の副作用が生じていないと証明できた場合にのみ使用する。Resource が `phase: "error"` になった場合でも、クライアントは同一 Resource UID の最新 `generation` を指定した明示的な `PUT` または `DELETE` によって、その同一 UID 上で状態を収束または後始末できなければならない。
+
+データ面の未 settled メッセージは、durable な ACK が確定するまで再配信義務として保持しなければならない。Host 再起動後も settlement 記録および未 settled 状態を復元しなければならず、再起動やタイムアウトから ACK 済みと推測してはならない。ACK または retry 要求の結果が不明な場合は同じ batch / message 識別子を照合し、処理済みと確定しない限りメッセージを消失扱いにしてはならない。
+
+受理後の管理 Operation が終端失敗（`failed`）となる場合、本 Form が用いる `error.code` は以下の閉じた集合に限る。
+
+| `error.code` | 条件 |
+| --- | --- |
+| `dependency_conflict` | 受理後の照合時に、単一 Consumer 占有違反、参照先 Resource の不在・削除競合、または有効 Deployment 不在等の依存競合が確定した。 |
+| `handler_mismatch` | 受理後の照合時に、参照先 Worker の有効 Deployment における weighted Version が `queue` handler を提供していないことが確定した。 |
+| `dlq_cycle` | 受理後の照合時に、dead-letter 参照グラフに循環が生じることが確定した。 |
+| `retirement_failed` | 削除または世代切替時に、進行中バッチの安全な停止境界または custody 退役を確認できなかった。 |
+| `backend_unavailable` | キュー基盤または実行基盤の障害・到達不能により、Attachment の確保、更新、再照合、または解除を完了できなかった。 |
+| `cleanup_failed` | 削除または失敗後の後始末において、消費設定の解除を完了できなかった。 |
+
+## 6. 参照、所有、削除の範囲 {#ownership}
+
+この Resource が所有するのは、本 `QueueConsumer` Attachment のみである。`queue`、`worker`、および任意の `deadLetterQueue` は `{"resourceUid": "..."}` による同一 Host・同一 Space の不変・厳密な Form URL 参照であり、名前変更や削除・再作成後に別 Resource へ自動的に付け替えてはならない。参照の存在自体は管理操作または実行時の利用権限を付与しない。
+
+### 4 つの削除・変更保護境界
+
+本 `QueueConsumer` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての非削除フェーズ）、Host は以下のいずれの操作も副作用前に **`409 dependency_conflict`** で拒否しなければならない。
+
+1. 参照先 **`queue`**（[AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/)）の DELETE。
+2. 参照先 **`deadLetterQueue`**（設定されている場合の [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/)）の DELETE。
+3. 参照先 **`worker`**（[ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)）の DELETE。
+4. 参照先 `worker` の有効な **`WorkerDeployment`**（[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) または `ModuleWorker/1.0.0/` を対象とする将来の `WorkerDeployment`）の DELETE、または `queue` handler を宣言していない weighted Version を選択しようとする配分更新。なお、当該 Deployment の変更・削除と本 `QueueConsumer` の管理操作が並行競合する場合は、相互デッドロックを避けつつ `409 resource_busy` で直列化しなければならない。
+
+本 `QueueConsumer` の削除は接続のみを外し、参照先の Queue、Worker、dead-letter Queue、または格納メッセージを一切連鎖削除してはならない。
+
+## 7. 配信モデル、バッチ Settlement、DLQ 転送 {#interface}
+
+### 7.1 バッチ配信と At-Least-Once 保証
+
+Host は参照先 Worker の有効 Deployment が選択した Version の `queue` handler へ、[ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) 所定の `QueueBatch` オブジェクトを渡して呼び出す。
+
+- 1 バッチは `1..maxBatchSize`（最大 100）件の順序付きメッセージを含む。
+- 各メッセージは、1〜256 文字の安定した不透明 `id`、UTC Unix エポックミリ秒の非負整数 `timestampMillis`、元の不透明バイト列（0〜127,000 bytes）のコピーである `body: Uint8Array`（文字列や JSON へ暗黙変換しない）、および初回 `1` から始まる整数 `attempts` を持つ。
+- バッチは 1〜256 文字の `batchId` と、対象 Queue Resource の `name` そのまま（1〜128 文字）を `queue` プロパティとして持つ。
+- 配信は at-least-once であり、順序は保証されない。同一メッセージが複数回、または送信順と異なる順序で届き得るため、handler の外部副作用は冪等に設計しなければならない。
+
+### 7.2 バッチ Settlement メソッドとエラー境界
+
+settlement メソッドは当該 `batch` オブジェクトへ束縛されており、JavaScript 呼出しに `batchId` を渡さない。これは Host API v2 の管理 HTTP API ではなく、配信中メッセージのデータ面 settlement である。`env` の queue producer Binding にこれら settlement メソッドを露出してはならない。
+
+| JavaScript 操作 | 引数 | 成功結果 | 拒否時の `Error.name` |
+| --- | --- | --- | --- |
+| `batch.acknowledge(messageId)` | このバッチ内の `messageId`（文字列、1〜256 文字） | `Promise<undefined>` | `unknown_batch`, `unknown_message`, `already_settled`, `backend_unavailable` |
+| `batch.retry(messageId, delaySeconds?)` | バッチ内 `messageId`；任意の整数遅延 `0..43200`（省略時は `retryDelaySeconds`） | `Promise<undefined>` | `unknown_batch`, `unknown_message`, `already_settled`, `backend_unavailable` |
+| `batch.acknowledgeAll()` | なし | `Promise<undefined>` | `unknown_batch`, `backend_unavailable` |
+| `batch.retryAll(delaySeconds?)` | 任意の整数遅延 `0..43200`（省略時は `retryDelaySeconds`） | `Promise<undefined>` | `unknown_batch`, `backend_unavailable` |
+
+エラー境界は [ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) と完全に一致しなければならない。
+
+- **`TypeError` で拒否する条件:** `messageId` が文字列でない場合、`delaySeconds` が `undefined` 以外で有限整数でない値（小数、`NaN`、`±Infinity`、文字列、`null` 等）または `0..43,200` の範囲外である場合、または余分な位置引数が渡された場合、Host は settlement を実行せず返却 Promise を `TypeError` で reject しなければならない。
+- **`Error.name` による拒否:**
+  - `unknown_batch`: 未知のバッチ、またはバッチ lease の有効期限が切れている。
+  - `unknown_message`: 指定された `messageId` がこのバッチに含まれていない。
+  - `already_settled`: `acknowledge(messageId)` または `retry(messageId, ...)` を、すでに settle 済みのメッセージに対して再呼出しした（一度確定した settlement 結果は反転できない）。
+  - `backend_unavailable`: 基盤障害またはタイムアウトにより durable な settlement を確定できない。
+- **`acknowledgeAll()` / `retryAll()` の冪等挙動:** これらは当該バッチ内で**まだ settle されていない残余メッセージのみ**を対象とし、すでに settle 済みのメッセージ結果を反転しない。一部またはすべてのメッセージがすでに settle 済みで残余が 0 件の場合であっても、バッチ lease が有効であれば `undefined` で resolve しなければならず、未 settle 件数が 0 であることだけを理由に `already_settled` で拒否してはならない。
+- **Handler 終了時の既定 settlement:**
+  - handler が例外なく return / resolve した場合、Host は当該バッチの残余未 settled メッセージをすべて acknowledge する。
+  - handler が同期 throw または返却 Promise が reject した場合、Host はすでに明示的に settle された結果を維持したまま、残余未 settled メッセージをすべて `retryDelaySeconds` の遅延で retry する。
+
+### 7.3 再試行上限到達と Dead-Letter Queue 転送の障害境界
+
+`maxRetries` は初回配信後の再配信回数であり、最大配信回数は `1 + maxRetries` である。`attempts === 1 + maxRetries` の配信が retry（明示的 `retry` / `retryAll`、handler 例外、または lease 期限切れを含む）によって再試行上限を使い切った場合、Host は次のとおり処理する。
+
+- `deadLetterQueue` が省略されている場合: 当該メッセージを破棄する。
+- `deadLetterQueue` が設定されている場合: 当該メッセージの元の `body` バイト列を `deadLetterQueue` へ新しいメッセージとして転送する。転送先キューでは新しい `messageId` と新しい `timestampMillis` が付与され、`attempts` は `1` にリセットされる。元メッセージとの対応を表す移植可能なメタデータは定義しない。
+- **DLQ 転送中の障害境界（二重喪失の禁止）:** `attempts === 1 + maxRetries` に達し `deadLetterQueue` が設定されているメッセージの転送途中で Host 障害やプロセス停止が発生した場合、Host は**転送元キューと `deadLetterQueue` の双方から当該メッセージを黙って消失させてはならない**。回復時には at-least-once の原則に従い、`deadLetterQueue` への重複投入または転送元キューからの再配信のいずれかが生じてよいが、双方からの暗黙喪失は厳格に禁止する。
+
+## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+
+`spec`、参照オブジェクト、`observed`、`output`、および JavaScript Interface の呼出しオブジェクト・位置引数は閉じた形であり、未知のフィールドや未知の引数を拒否しなければならない（無視・保存・転送してはならない）。入力や配信意味を変更・拡張する場合は新しい Form URL を発行する。
+
+本版（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/QueueConsumer/0.3.0/` から完全に独立した契約である。旧版 URL との同一視、リダイレクト、暗黙の読み替え、および自動移行を行ってはならない。
+
+本仕様の公開は、いかなる Host または Provider による対応、実装、容量、配信遅延、可用性、料金、またはアプリケーション稼働も保証しない。

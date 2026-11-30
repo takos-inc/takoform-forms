@@ -7,19 +7,23 @@ hostApi: forms.takoform.com/v2
 
 # SQLiteDatabase 1.0.0
 
-このFormは、SQLiteに従う一つの永続的な組込みdatabaseを表す。SQL値の表現、transaction、Workerから実行できるSQLの範囲はどのHostでも同一であり、製品固有の実行方式を切り替える設定を持たない。schema変更の履歴と適用は `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`（migration適用を担うForm）が所有する。この仕様は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) 用の契約であり、公開だけで特定HostやProviderの対応・実装を示すものではない。
+このFormは、SQLiteに従う一つの永続的な組込みdatabaseを表す。SQL値の表現、transaction、Workerから実行できるSQLの範囲はどのHostでも同一であり、製品固有の実行方式を切り替える設定を持たない。schema変更の履歴と適用は [SQLiteMigrationApplication 1.0.0](../../SQLiteMigrationApplication/1.0.0/)（`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`、migration適用を担うForm）が所有する。この仕様は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) 用の契約であり、公開だけで特定HostやProviderの対応・実装を示すものではない。
 
 Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。SQL実行はWorker Bindingから行う直接の非同期呼出しであり、Host APIの管理OperationやHTTP endpointではない。SQLと結果の制約は本書がすべて定める。
 
-## 1. 目的と範囲
+## 1. 目的と範囲 {#conformance}
 
-`SQLiteDatabase` は一つの永続SQLite databaseとその内部migration ledgerを表す。Workerからは `execute`、副作用を残さない `query`、直列化可能な `transaction` を呼び出せる。これらのWorker関数でschemaを変更したり、システムテーブルやmigration ledgerへアクセス・改変したり、別のdatabaseへ接続したりすることはできない。schema変更は `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/` が管理する。
+`SQLiteDatabase` は一つの永続SQLite databaseとその内部migration ledgerを表す。Workerからは `execute`、副作用を残さない `query`、直列化可能な `transaction` を呼び出せる。これらのWorker関数でschemaを変更したり、システムテーブルやmigration ledgerへアクセス・改変したり、別のdatabaseへ接続したりすることはできない。schema変更は [SQLiteMigrationApplication 1.0.0](../../SQLiteMigrationApplication/1.0.0/)（`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`）が管理する。
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL正規化、リダイレクト、別名による置換を行ってはならない。
 
-## 2. 入力と既定値
+本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
+
+## 2. 入力と既定値 {#input}
 
 `spec` は空のJSON object `{}` のみを受け付ける。
+
+例（非規範）:
 
 ```json
 {}
@@ -29,7 +33,7 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.
 
 HostがOfferingを提供する場合も、それはHost API v2共通の選択であり `spec` の一部ではない。同一 `spec` の比較では `{}` のみを有効とする。
 
-## 3. 秘密入力
+## 3. 秘密入力 {#private-inputs}
 
 本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
 
@@ -37,11 +41,13 @@ HostがOfferingを提供する場合も、それはHost API v2共通の選択で
 
 認証情報や暗号鍵を本Formの秘密入力として受け取らない。SQLパラメータは通常の操作入力であり、秘密情報の安全な保管経路ではない。
 
-## 4. 観測状態、出力、利用可能状態
+## 4. 観測状態、出力、利用可能状態 {#observed}
 
 作成直後および初回の確定観測前は `observed: {}`、`output: {}`、`observedAt: null` である。
 
 確定観測後の `observed` は `{"databaseExists": boolean}` のみを持つ閉じたobjectであり、未知のフィールドを追加してはならない。
+
+例（非規範）:
 
 ```json
 {
@@ -53,7 +59,7 @@ HostがOfferingを提供する場合も、それはHost API v2共通の選択で
 
 `output` は常に `{}` である。本Formは利用可能状態を定義しない。databaseの作成完了はqueryの成功、特定のschema version、アプリケーション稼働を保証しない。
 
-## 5. 操作、失敗、応答喪失時の回復
+## 5. 操作、失敗、応答喪失時の回復 {#lifecycle}
 
 HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTTP受付、Problem Details、Operation状態遷移は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
 
@@ -62,7 +68,7 @@ HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTT
 - **更新 (`update`):** 空object `{}` と異なる `spec` による更新は副作用前に `422 invalid_spec` で拒否する。同一の空 `spec`（`{}`）による `PUT` はHost API v2に従い新generation・新Operationとして受理し、既存のdatabaseの実在と管理対応を再確認する。`update` は既存databaseの検証操作であり、databaseの不在が権威ある形で確認された場合にデータ喪失を隠蔽して新しい空のdatabaseを暗黙に再作成・初期化してはならない。権威ある不在を確認した場合は `observed` に `{"databaseExists": false}` を記録し、Operationを `failed`（`effect: "none"`、`error.code: "backend_unavailable"`）で終了する。
 - **削除 (`delete`):** database全体（schema、migration ledger、全行、全BLOB）を削除する。未削除の参照元Resourceがある場合は副作用前に `409 dependency_conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、対象の不在を権威ある形で確認できれば削除を完了できる。
 
-### 応答喪失時の回復と並行制御
+### 応答喪失時の回復と並行制御 {#recovery}
 
 作成・更新・削除の応答を失った場合の再送は [Host API v2の再試行と保持](https://takoform.com/spec/host-api/v2/http#retry) に従う。`replayWindowSeconds` 内の同一要求・同一 `Idempotency-Key` の再送は元のOperationを返す。保持期限後はResource GETおよびOperation GETで状態を照合し、結果不明のまま盲目的に再送してはならない。
 
@@ -90,19 +96,19 @@ HTTP受付時の同期拒否コード（`400 invalid_request`、`409 dependency_
 
 Worker Binding呼出しはHost管理Operationではないため、管理Operation履歴や `Idempotency-Key` から再実行安全性を得られない。`execute` や `transaction` のPromise拒否やWorker切断時はSQL効果の有無が未確定になり得るため、非冪等SQLの再実行可否はアプリケーション側が判断する。
 
-## 6. 参照、所有、削除
+## 6. 参照、所有、削除 {#ownership}
 
 Database Resourceは自身のdatabase、schema、migration ledger、全行および全BLOBを所有する。
 
-参照元Resource（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `sqliteBindings`、および `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/` など）は、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によってこのResourceを参照できる。名前による対象推測や別Host/Spaceの参照を行ってはならない。参照自体は呼出者やWorkerに新しいHost認可を与えず、Hostは参照元Resourceの作成および実行時に権限を検証する。
+参照元Resource（[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `sqliteBindings`、および [SQLiteMigrationApplication 1.0.0](../../SQLiteMigrationApplication/1.0.0/)（`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`）など）は、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によってこのResourceを参照できる。名前による対象推測や別Host/Spaceの参照を行ってはならない。参照自体は呼出者やWorkerに新しいHost認可を与えず、Hostは参照元Resourceの作成および実行時に権限を検証する。
 
 未削除の任意のResource（未選択・非稼働の `WorkerVersion` の `sqliteBindings` および未削除の `SQLiteMigrationApplication` を含む）がこの `SQLiteDatabase` を参照している間、Hostは `DELETE` を副作用前に **`409 dependency_conflict`** で拒否し、何も削除してはならない。参照元を暗黙に連鎖削除・強制削除してはならない。
 
 すべての参照元が明示的に削除された後の `DELETE` はUIDと実行先識別子を照合し、database全体を削除する。なお、`SQLiteMigrationApplication` Resourceを削除しても、databaseに適用済みのschemaやmigration ledgerは巻き戻らない。
 
-## 7. Worker Binding 契約
+## 7. Worker Binding 契約 {#interface}
 
-`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `sqliteBindings` からこのResourceをUIDで参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterface版やデータ操作用のHost HTTP endpointを持たない。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `sqliteBindings` からこのResourceをUIDで参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterface版やデータ操作用のHost HTTP endpointを持たない。
 
 ```ts
 type EdgeSqlBlobValue = {
@@ -133,6 +139,8 @@ interface SQLiteDatabaseBinding {
   ): Promise<{ results: { rows: Row[]; rowsWritten: number }[] }>;
 }
 ```
+
+例（非規範）:
 
 ```js
 const result = await env.DB.query(
@@ -220,7 +228,7 @@ HostはSQLiteのparserおよびauthorizer等の構文・実作用検査機構に
 | `busy` | 書込み競合またはロック競合により呼出し全体をrollbackした再試行可能な競合結果。 |
 | `backend_unavailable` | 実行先databaseバックエンド障害、到達不能、タイムアウト等で操作を完了できない場合。 |
 
-## 8. 未知のフィールド、旧版との境界、非保証
+## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
 
 `spec`、`observed`、`Statement`、`EdgeSqlBlobValue` object、および各位置引数は閉じた形であり、未定義の未知フィールドや未知引数を拒否する（無視・保持・転送しない）。`Row` の列名はSQL結果ごとに異なるが、128 UTF-8 byte以内の重複のない有効なUTF-8文字列と許可された `EdgeSqlValue` のみを含む。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。SQL値モデルやtransactionの意味を変更する場合は新しいForm URLを公開する。
 

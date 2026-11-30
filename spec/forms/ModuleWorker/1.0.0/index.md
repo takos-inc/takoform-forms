@@ -7,17 +7,21 @@ hostApi: forms.takoform.com/v2
 
 # ModuleWorker 1.0.0
 
-## 1. 目的と範囲
+## 1. 目的と範囲 {#conformance}
 
-この Form は、一つの JavaScript module Worker の永続的な同一性と実行 ABI を定める。実行コード、変数、型付き Binding、静的 asset の構成は WorkerVersion（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）が所有し、稼働中の版選択とトラフィック配分は WorkerDeployment（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`）が所有する。ModuleWorker を作成しただけでは、実行コード、公開 URL、HTTP 経路、cron 実行、queue 消費のいずれも生じない。公開 HTTP endpoint、custom domain、cron trigger、queue consumer はそれぞれ別の Form による添付である。
+この Form は、一つの JavaScript module Worker の永続的な同一性と実行 ABI を定める。実行コード、変数、型付き Binding、静的 asset の構成は [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）が所有し、稼働中の版選択とトラフィック配分は [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`）が所有する。ModuleWorker を作成しただけでは、実行コード、公開 URL、HTTP 経路、cron 実行、queue 消費のいずれも生じない。公開 HTTP endpoint、custom domain、cron trigger、queue consumer はそれぞれ別の Form による添付である。
 
 この Resource の CRUD、認可、世代管理、管理 Operation の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。実行時の `fetch`、`scheduled`、`queue`、service Binding、Actor、Workflow の各呼出しはデータ面の通信・実行であり、管理用の `Idempotency-Key` や Operation ID を引数に取らない。各実行操作の失敗境界と再試行規則は本 Form の第 7 節および参照先 Form の Interface / Binding 節が定める。
 
 この版の識別子は上記の完全な Form URL 文字列 `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` である。旧版 `https://edge.forms.takoform.com/forms/ModuleWorker/0.3.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。Host は create、read、update、delete の全操作と第 7 節の実行 ABI 全体を実装し適合するときにだけ、この Form URL に対する `GET /support` で `supported: true` を宣言する。本文は規範仕様であり、特定の Host や Provider の対応・稼働・公開を主張しない。
 
-## 2. 入力と既定値
+本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
+
+## 2. 入力と既定値 {#input}
 
 公開 `spec` は必須の空オブジェクト `{}` のみを受け付ける。既定値はない。
+
+例（非規範）:
 
 ```json
 {}
@@ -25,20 +29,20 @@ hostApi: forms.takoform.com/v2
 
 `spec` に未知のキー、`null`、配列、プリミティブ値、または JSON の重複キーが含まれる場合、Host は副作用を起こす前に `400 invalid_request` または `422 invalid_spec` で拒否する。`GET` が返す `spec` も常に `{}` である。実行コードや構成の変更はこの Resource の `spec` 更新ではなく、別の WorkerVersion と WorkerDeployment によって行う。
 
-## 3. 秘密入力
+## 3. 秘密入力 {#private-inputs}
 
 この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告する。
 
 クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合、Host は副作用を起こす前にまず構文・型を検証し（HTTP/JSON エンベロープ違反やオブジェクト以外の値は `400 invalid_request`、非文字列値など形式不正は `422 invalid_spec`）、形式妥当な `privateInputs`（空オブジェクト `{}` を含む）の存在を `422 capability_required` で拒否する。Worker が実行時に必要とする秘密変数は本 Form ではなく、WorkerVersion 側の `requiredSensitiveVars` と `privateInputs` によって管理する。
 
-## 4. 観測状態、出力、利用可能状態
+## 4. 観測状態、出力、利用可能状態 {#observed}
 
 初回の観測が完了する前の `observed` は `{}` である。観測済みの場合、`observed` は正確に次の 2 フィールドのみを持ち、未知のフィールドを含めてはならない。
 
 - `activeDeploymentUid`: 現在この Worker に対して有効（active）な WorkerDeployment の Resource UID（非空文字列）。有効な Deployment がない場合は `null`。
 - `ready`: 真偽値（`boolean`）。選ばれた有効 Deployment とその weighted Version 集合が配信・実行条件を満たし、Host が新しいイベントを受け付けられる状態であることを表す。
 
-有効な Deployment が稼働している場合の `observed` 例（UID は説明用）:
+例（非規範）: 有効な Deployment が稼働している場合の `observed`（UID は説明用）:
 
 ```json
 {
@@ -47,7 +51,7 @@ hostApi: forms.takoform.com/v2
 }
 ```
 
-有効な Deployment が存在しない場合の `observed` 例:
+例（非規範）: 有効な Deployment が存在しない場合の `observed`:
 
 ```json
 {
@@ -62,12 +66,14 @@ hostApi: forms.takoform.com/v2
 
 `output` は常に `{}` である。内部の実行基盤 ID、秘密値、未宣言の公開 URL を `observed` や `output` に含めない。
 
-## 5. 操作、失敗、応答喪失時の回復
+## 5. 操作、失敗、応答喪失時の回復 {#lifecycle}
 
 - **CREATE（作成）:** 空の Worker 同一性を確保する。作成成功はコードの評価、Deployment の設置、公開 URL の割当、Actor / Workflow 能力の付与を意味しない。認可違反、名前衝突、入力不正、Offering や容量制約の不適合は副作用前に拒否する。
 - **READ（取得）:** Resource の管理記録、`spec`（`{}`）、および最後に確定した `observed` を返す。`GET` のたびに実行先へ強制再照会したり、新しい管理 Operation を開始したりしない。管理記録がある間、実行先の一時的な不在や障害を `404` に置き換えない。
 - **UPDATE（更新）:** 同じ空オブジェクト `{}` による `spec` 全体置換だけを受け付ける。新しい `Idempotency-Key` による同一 `spec` の `PUT` も、Host API v2 の規則に従い新しい generation と Operation を作成し、Worker 同一性と最新の観測状態を再照合する。実行コードや稼働版は変更しない。
 - **DELETE（削除）:** 第 6 節に定める参照が残っている間は、副作用前に `409 dependency_conflict` で拒否する。参照がない場合でも、この Worker に属するすべての未完了実行・stream・upgrade・`ctx.waitUntil()` context が物理的に退役・隔離されたことを確認するまで完了にしてはならない。削除成功はこの Worker の同一性だけを解放する。
+
+### 応答喪失時の回復と並行制御 {#recovery}
 
 この Resource に対して未終了（nonterminal）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求は副作用前に `409 resource_busy` で拒否する（同一の `Idempotency-Key` と同一要求による冪等再送を除く）。
 
@@ -83,9 +89,9 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 | `retirement_failed` | 削除時に未完了の実行、stream、upgrade、または `ctx.waitUntil()` context の物理的退役・隔離を確認できなかった。 |
 | `backend_unavailable` | 基盤障害または恒常的な接続不能により、Worker 同一性の確保、再照合、または解放を完了できなかった。 |
 
-## 6. 参照、所有、削除
+## 6. 参照、所有、削除 {#ownership}
 
-この Form の入力に参照や Binding はない。この Resource が所有するのは、一つの ModuleWorker の論理的同一性と管理記録だけである。WorkerVersion、WorkerDeployment、WorkerEndpoint、WorkerCustomDomain、WorkerCronTrigger、QueueConsumer、ActorNamespace、DurableWorkflow、および他 Worker の `serviceBindings` は、この Resource の正確な Host Resource UID（`{"resourceUid": "..."}`）を参照する。UID が異なる同名の Worker は別の同一性であり、名前による再解決や削除・再作成後の自動付け替えは行わない。参照の存在自体は Host 管理操作やデータ面の認可を与えない。
+この Form の入力に参照や Binding はない。この Resource が所有するのは、一つの ModuleWorker の論理的同一性と管理記録だけである。[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)、[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)、[WorkerEndpoint 1.0.0](../../WorkerEndpoint/1.0.0/)、[WorkerCustomDomain 1.0.0](../../WorkerCustomDomain/1.0.0/)、[WorkerCronTrigger 1.0.0](../../WorkerCronTrigger/1.0.0/)、[QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)、[ActorNamespace 1.0.0](../../ActorNamespace/1.0.0/)、[DurableWorkflow 1.0.0](../../DurableWorkflow/1.0.0/)、および他 Worker の `serviceBindings` は、この Resource の正確な Host Resource UID（`{"resourceUid": "..."}`）を参照する。UID が異なる同名の Worker は別の同一性であり、名前による再解決や削除・再作成後の自動付け替えは行わない。参照の存在自体は Host 管理操作やデータ面の認可を与えない。
 
 削除が完了していない任意の Resource（WorkerDeployment、WorkerVersion、WorkerEndpoint、WorkerCustomDomain、WorkerCronTrigger、QueueConsumer、ActorNamespace、DurableWorkflow、他 Worker の `serviceBindings` 等であり、作成・更新の受理済み Operation を含む）がこの ModuleWorker UID を参照している間、Host は副作用前に `409 dependency_conflict` で削除を拒否し、状態を変更しない。
 
@@ -93,7 +99,7 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 
 ## 7. 実行モデル、モジュール解決、Service Binding {#runtime}
 
-Host がこの Form を対応表に載せるには、以下の実行 ABI と WorkerVersion（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の静的 asset 配信規則を一体として実装しなければならない。
+Host がこの Form を対応表に載せるには、以下の実行 ABI と [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の静的 asset 配信規則を一体として実装しなければならない。
 
 コードを持つ WorkerVersion では、`bundle` が指す [WorkerBundle 1.0.0](../../WorkerBundle/1.0.0/) の main ES module（`entrypoint`）を読み込む。その `default` export は plain object であり、`fetch`、`scheduled`、`queue` のうち Version が宣言したものだけが callable な own property でなければならない。Version が宣言していない handler や未 export の handler を推測して呼んではならない。`bundle` のない静的専用 Version では module を読み込まず、handler や named class export を実行しない。
 
@@ -134,7 +140,7 @@ interface ScheduledEvent {
 - `fetch`: `request` と `response` の body は stream として扱い、Host は handler 呼出し前に全文を文字列化または全量バッファリングしない。`Response` でない不正な戻り値、または未捕捉例外（同期 throw / rejected Promise）は、機密を含まない Host 生成の HTTP 500 応答となる。
 - `scheduled` / `queue`: 未捕捉例外（同期 throw / rejected Promise）は実行失敗として観測・記録し、HTTP 応答へ変換しない。
 
-`queue` handler が受け取る `batch` は次の JavaScript 形を持つ。`batchId` は 1〜256 文字、`queue` は対象 Queue Resource の `name` そのまま（共通 Host API の Resource 名文法 `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` に従う 1〜128 文字）、`messages` は 1〜100 件の順序付き message 列である。各 message は安定した `id`（1〜256 文字）、受理時の非負整数 `timestampMillis`（UTC Unix ミリ秒）、元の message bytes をコピーした `Uint8Array` である `body`（JSON や文字列へ暗黙変換しない）、1 から始まる整数 `attempts` を含む。settlement はこの `batch` だけで行い、`env` の queue producer Binding にはこれら settlement メソッドを出さない。queue の明示的な ack / retry と未 settle 時の扱いは [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) と QueueConsumer（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）に従う。
+`queue` handler が受け取る `batch` は次の JavaScript 形を持つ。`batchId` は 1〜256 文字、`queue` は対象 Queue Resource の `name` そのまま（共通 Host API の Resource 名文法 `[A-Za-z0-9][A-Za-z0-9._-]{0,127}` に従う 1〜128 文字）、`messages` は 1〜100 件の順序付き message 列である。各 message は安定した `id`（1〜256 文字）、受理時の非負整数 `timestampMillis`（UTC Unix ミリ秒）、元の message bytes をコピーした `Uint8Array` である `body`（JSON や文字列へ暗黙変換しない）、1 から始まる整数 `attempts` を含む。settlement はこの `batch` だけで行い、`env` の queue producer Binding にはこれら settlement メソッドを出さない。queue の明示的な ack / retry と未 settle 時の扱いは [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) と [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）に従う。
 
 ```typescript
 interface QueueBatch {
@@ -159,11 +165,11 @@ interface QueueBatch {
 
 Host 固有の追加グローバルや未宣言 Binding は portable な契約にならない。最低限提供しなければならないグローバル API は、`Request`、`Response`、`Headers`、`URL`、`URLSearchParams`、`ReadableStream`、`TextEncoder`、`TextDecoder`、`AbortController`、`AbortSignal`、`crypto`、`fetch`、`console`、および標準タイマー API（`setTimeout`、`clearTimeout`、`setInterval`、`clearInterval`、`queueMicrotask`）である。外向き `fetch` は Host が持つ外部通信権限とネットワーク制限に従い、Binding や Form URL から外部通信権限を得ない。
 
-ActorNamespace（`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/`）と DurableWorkflow（`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`）の named class は `default` handler とは別の named export である。その constructor、turn、永続状態、step / replay は各 Form が定める。同じ Worker のすべての weighted Version は、参照中のすべての `className` を提供しなければ Ready にならない。単に ModuleWorker を作成しただけで Actor / Workflow の能力があると表示してはならない。
+[ActorNamespace 1.0.0](../../ActorNamespace/1.0.0/)（`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/`）と [DurableWorkflow 1.0.0](../../DurableWorkflow/1.0.0/)（`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`）の named class は `default` handler とは別の named export である。その constructor、turn、永続状態、step / replay は各 Form が定める。同じ Worker のすべての weighted Version は、参照中のすべての `className` を提供しなければ Ready にならない。単に ModuleWorker を作成しただけで Actor / Workflow の能力があると表示してはならない。
 
 ### 7.3 Worker への Service Binding {#service-binding}
 
-WorkerVersion（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `serviceBindings[].resource` がこの ModuleWorker UID を参照すると、呼出し元の `env[NAME]` は次のオブジェクトを提供する。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `serviceBindings[].resource` がこの ModuleWorker UID を参照すると、呼出し元の `env[NAME]` は次のオブジェクトを提供する。
 
 ```typescript
 interface WorkerService {
@@ -180,7 +186,7 @@ service Binding 経由の自己呼出しや複数 Worker 間の循環呼出し�
 
 `Request` と `Response` の body は双方 stream し、配送前に全文バッファリングしない。宛先 handler の未捕捉例外は宛先側の Host 生成 HTTP 500 `Response` として Promise が resolve する。配送を開始できない場合（有効 Deployment 不在、未 Ready、認可取消、再入上限超過、内部障害等）に限り `Error.name === "backend_unavailable"` で reject する。宛先が応答までに完了した副作用はその応答に先行する。service Binding は宛先の `env`、Host credential、認可済み利用者 identity、他 Binding を呼出し元へ渡さない。Resource 参照があること自体は Host 管理操作の認可を与えない。WebSocket upgrade 予約は Host が元のクライアント要求に結び付けるため、この service call で転送・作成できない。
 
-## 8. 未知のフィールド、旧版との境界、非保証
+## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
 
 `spec`、`observed`、`output` は閉じた形である。未知のフィールドは拒否し、無視・保存・転送してはならない。将来の入力、実行 ABI、または `observed` の意味変更には新しい Form URL を発行する。
 

@@ -9,9 +9,9 @@ hostApi: forms.takoform.com/v2
 
 このFormは、Hostが所有する一つの永続メッセージキューを表す。配信は少なくとも一度（at-least-once）であり、順序は保証されない。重複配信および送信順と異なる順序での配信があり得るため、利用者の処理は冪等でなければならない。
 
-Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。キューを受信するWorkerのイベントおよびバッチsettlement APIは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) および `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` に従う。本仕様はForm契約であり、公開だけで特定HostやProviderの対応、容量、可用性、料金、アプリケーション稼働を保証しない。
+Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。キューを受信するWorkerのイベントおよびバッチsettlement APIは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) および [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）に従う。本仕様はForm契約であり、公開だけで特定HostやProviderの対応、容量、可用性、料金、アプリケーション稼働を保証しない。
 
-## 1. 目的と範囲
+## 1. 目的と範囲 {#conformance}
 
 `AtLeastOnceQueue` は一つのメッセージキュー本体とその格納メッセージを所有し、既定配信遅延・保持期間の設定およびWorkerからメッセージを投入するproducer Binding契約を定める。
 
@@ -21,11 +21,13 @@ Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [
 - `timestampMillis`: Hostがメッセージを受理したUTC時刻のUnix epochミリ秒。再配信中も変化しない。
 - `attempts`: 1以上の整数。初回配信が `1` で、再配信ごとに1増加する。
 
-キューあたりの `QueueConsumer`（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）は最大1つである。複数Consumerが同一ストリームを異なる再試行・dead-letter方針で分割しないよう、Hostは2つ目の登録を拒否する。
+キューあたりの [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）は最大1つである。複数Consumerが同一ストリームを異なる再試行・dead-letter方針で分割しないよう、Hostは2つ目の登録を拒否する。
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL正規化、リダイレクト、別名による置換を行ってはならない。
 
-## 2. 入力と既定値
+本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
+
+## 2. 入力と既定値 {#input}
 
 `spec` は次の2フィールドだけを受け付ける閉じたJSON objectである。整数は小数、文字列、真偽値から暗黙変換しない。未知のフィールド、`null`、配列は副作用前に `422 invalid_spec`（HTTP/JSON構文違反は `400 invalid_request`）で拒否する。
 
@@ -33,6 +35,8 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 | --- | --- | --- |
 | `deliveryDelaySeconds` | 任意の整数。省略時のForm既定値は `0` 秒（遅延なし）。範囲 `0..43200`。各送信呼出しで `delaySeconds` を指定した場合はその送信値が優先される。 | 変更可能。更新は以後に受理するメッセージの既定遅延のみを変更し、既に受理したメッセージの配信予定時刻を変更しない。 |
 | `messageRetentionSeconds` | 必須の整数。Form既定値なし。範囲 `60..1209600` 秒。キューがメッセージを保持する最大期間。 | 変更可能。更新は受理時刻を起点に現在の設定をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。 |
+
+例（非規範）:
 
 ```json
 {
@@ -48,7 +52,7 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 - `deliveryDelaySeconds`（`0..43200`）と `messageRetentionSeconds`（`60..1209600`）は独立した範囲として検証するため、`deliveryDelaySeconds > messageRetentionSeconds` の組合せも有効な `spec` として受理する。ただし保持期間の満了は待機中の遅延より優先されるため、遅延満了により可視化される前に `messageRetentionSeconds` を経過したメッセージ（個別送信の `delaySeconds > messageRetentionSeconds` を含む）は期限切れとして破棄され、配信されない。
 - HostのOfferingがある場合も、それはHost API v2共通の選択であり `spec` の一部ではない。
 
-## 3. 秘密入力
+## 3. 秘密入力 {#private-inputs}
 
 本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
 
@@ -56,7 +60,7 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 
 キューに投入されるメッセージ本文は通常のデータであり、秘密情報を安全に封入・保管する経路ではない。
 
-## 4. 観測状態、出力、利用可能状態
+## 4. 観測状態、出力、利用可能状態 {#observed}
 
 作成直後および初回の確定観測前は `observed: {}`、`output: {}`、`observedAt: null` である。外部状態を一時的な障害やタイムアウト等で確認できない間は、未確認を空キュー（`messageCount: 0`）や不在（`queueExists: false`）として扱ってはならず、最後に確実に観測した `observed` と `observedAt` を保持する（初回観測前であれば `observed: {}`、`observedAt: null` を維持する）。
 
@@ -67,6 +71,8 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 | `queueExists` | 必須、`boolean` | 存在確認済みなら `true`、権威ある確認により不在なら `false`。 |
 | `messageCount` | 任意、0以上の整数 | 観測時点にHostが把握した未確定メッセージ件数の概数。将来の配信量、厳密な在庫、処理完了の証明として扱ってはならない。`queueExists: false` の場合は必ず省略しなければならない。 |
 
+例（非規範）:
+
 ```json
 {
   "queueExists": true,
@@ -76,7 +82,7 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 
 `output` は常に `{}` である。本Formは利用可能状態を定義しない。キューResourceの操作が成功しても、Consumerの存在、メッセージ処理の進行、外部サービスの健全性や到達性を保証しない。
 
-## 5. 操作、失敗、応答喪失時の回復
+## 5. 操作、失敗、応答喪失時の回復 {#lifecycle}
 
 HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTTP受付、Problem Details、Operation状態遷移は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
 
@@ -85,7 +91,7 @@ HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTT
 - **更新 (`update`):** `spec` 全体置換として設定を更新する（`deliveryDelaySeconds` 省略時は `0` に戻る）。既定遅延の変更は既に受理したメッセージを書き換えない。保持期間は受理時刻を起点とし、現在の `messageRetentionSeconds` をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。`update` は既存キューの設定を同一Resource UIDで収束させる操作であり、キューの不在が権威ある形で確認された場合にデータ喪失を隠蔽して新しい空キューを暗黙に再作成してはならない。権威ある不在を確認した場合は `observed` に `{"queueExists": false}`（`messageCount` 省略）を記録し、Operationを `failed`（`effect: "none"`、`error.code: "backend_unavailable"`）で終了する。
 - **削除 (`delete`):** キューとその格納メッセージをこのResourceの所有範囲として削除する。未削除の参照元Resourceがある場合は副作用前に `409 dependency_conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、キューとメッセージが既に不在であると権威ある形で確認できた場合は削除を完了とする。
 
-### 応答喪失時の回復、並行制御、再起動義務
+### 応答喪失時の回復、並行制御、再起動義務 {#recovery}
 
 作成・更新・削除の応答を失った場合の再送は [Host API v2の再試行と保持](https://takoform.com/spec/host-api/v2/http#retry) に従う。`replayWindowSeconds` 内の同一要求・同一 `Idempotency-Key` の再送は元のOperationを返す。保持期限後はResource GETおよびOperation GETで状態を照合し、結果不明のまま盲目的に再送してはならない。
 
@@ -115,11 +121,11 @@ HTTP受付時の同期拒否コード（`400 invalid_request`、`409 dependency_
 
 Host APIの `Idempotency-Key` はResource管理CRUD Operationの再送を識別するものであり、producer Bindingの `send` / `sendBatch` を一般的なexactly-once送信へ変換しない。送信の結果が不明なWorkerは、Promise結果とアプリケーション固有の重複排除を用いて再試行を判断する。
 
-## 6. 参照、所有、削除
+## 6. 参照、所有、削除 {#ownership}
 
 このFormはキュー本体とその格納メッセージを所有する。
 
-参照元Resource（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` および `https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `queueProducerBindings` 等）はキューを所有せず、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によって参照する。名前からUIDを再解決したり、別Host/SpaceのResourceを参照したりしてはならない。参照自体は利用権限を与えず、Hostは参照元Resourceの作成時およびproducer Bindingの各実行時呼出しにおいて実行主体に対するQueue権限を認可する。
+参照元Resource（[QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）および [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `queueProducerBindings` 等）はキューを所有せず、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によって参照する。名前からUIDを再解決したり、別Host/SpaceのResourceを参照したりしてはならない。参照自体は利用権限を与えず、Hostは参照元Resourceの作成時およびproducer Bindingの各実行時呼出しにおいて実行主体に対するQueue権限を認可する。
 
 以下のいずれかの未削除ResourceがこのQueueを参照している間、Hostは `DELETE` を副作用前に HTTP **`409 dependency_conflict`** で拒否し、何も削除してはならない。
 
@@ -129,9 +135,11 @@ Host APIの `Idempotency-Key` はResource管理CRUD Operationの再送を識別�
 
 HostはConsumer、WorkerVersion、他のキュー、アプリケーションデータを暗黙に連鎖削除・強制削除してはならない。すべての参照元を明示的に削除した後にQueueを削除する。削除は対象キューとその格納メッセージのみに及ぶ。
 
-## 7. Worker Binding 契約
+## 7. Worker Binding 契約 {#interface}
 
-`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `queueProducerBindings`（省略時 `[]`、最大64要素）からこのQueueを参照すると、Worker内の `env[name]` にproducer Bindingオブジェクトが渡される。各要素は `{"name": string, "resource": {"resourceUid": string}}` であり、`name` は1〜64文字のJavaScript識別子（`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$`）で、同一 `WorkerVersion` 内の他Binding名・`vars`・秘密変数名と重複できない。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `queueProducerBindings`（省略時 `[]`、最大64要素）からこのQueueを参照すると、Worker内の `env[name]` にproducer Bindingオブジェクトが渡される。各要素は `{"name": string, "resource": {"resourceUid": string}}` であり、`name` は1〜64文字のJavaScript識別子（`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$`）で、同一 `WorkerVersion` 内の他Binding名・`vars`・秘密変数名と重複できない。
+
+例（非規範）:
 
 ```json
 {
@@ -144,7 +152,7 @@ HostはConsumer、WorkerVersion、他のキュー、アプリケーションデ�
 }
 ```
 
-このBindingは `send` と `sendBatch` のみを提供し、Queueからの受信、peek、settlement操作は提供しない。受信およびsettlementは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) と `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` が所有する。
+このBindingは `send` と `sendBatch` のみを提供し、Queueからの受信、peek、settlement操作は提供しない。受信およびsettlementは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) と [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）が所有する。
 
 ```ts
 type QueueMessageBody = ArrayBuffer | ArrayBufferView | string;
@@ -197,7 +205,7 @@ JavaScript呼出しの失敗はすべてPromise rejectionで通知する。こ�
 | `batch_too_large` | `sendBatch` の `messages` 配列が100件を超える場合。 |
 | `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、保存上限到達等により送信を受理・永続化できない場合。 |
 
-## 8. 未知のフィールド、旧版との境界、非保証
+## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
 
 `spec`、`observed`、`QueueSendOptions`、`QueueBatchMessage`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。入力や挙動の意味を増やす・変更する場合は新しいForm URLで契約を定義する。
 

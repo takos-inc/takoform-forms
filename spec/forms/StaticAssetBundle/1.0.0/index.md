@@ -7,17 +7,21 @@ hostApi: forms.takoform.com/v2
 
 # StaticAssetBundle 1.0.0
 
-## 1. 目的と範囲
+## 1. 目的と範囲 {#conformance}
 
-この Form は、Worker Version に添付できる検証済みの不変な静的ファイル集合を表す。Host は manifest と各ファイルバイト列の検証と永続保持を行うが、Worker を公開したり、asset の探索順・not-found 時の挙動を決めたり、コードを実行したり、asset への外部到達性を保証したりしない。Serving policy は参照元の WorkerVersion（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）が所有する。本 Form 自体は他 Form への依存を持たない。
+この Form は、Worker Version に添付できる検証済みの不変な静的ファイル集合を表す。Host は manifest と各ファイルバイト列の検証と永続保持を行うが、Worker を公開したり、asset の探索順・not-found 時の挙動を決めたり、コードを実行したり、asset への外部到達性を保証したりしない。Serving policy は参照元の [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）が所有する。本 Form 自体は他 Form への依存を持たない。
 
 Form 識別子は上記の完全な URL 文字列 `https://edge.forms.takoform.com/forms/StaticAssetBundle/1.0.0/` であり、[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) を使う。旧版 `https://edge.forms.takoform.com/forms/StaticAssetBundle/0.2.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。
 
 Host は create、read、update、delete の全操作を実装し、この契約全体に適合するときだけ `GET /support` で `supported: true` を宣言する。`supported: true` は技術的対応を表すだけであり、取得元へのアクセス許可や容量予約ではない。Host は個別の取得をネットワーク・origin・資源ポリシーにより副作用前に拒否できる。Offering を公開する場合、その件数・サイズ・取得範囲は Host の実際の上限を超えて約束してはならない。manifest は静的 asset payload の目録であり、Form 仕様の配布物ではない。Host が Form 仕様文書を取得・実行する必要はなく、package、署名、Core を利用要件としない。本文は規範仕様であり、特定の Host や Provider の対応・稼働・公開を主張しない。
 
-## 2. 入力と既定値
+本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
+
+## 2. 入力と既定値 {#input}
 
 公開 `spec` は次のキーだけを持つ。
+
+例（非規範）:
 
 ```json
 {
@@ -31,6 +35,8 @@ Host は create、read、update、delete の全操作を実装し、この契約
 `artifact` は必須で既定値がなく、作成後は変更できない。`artifact.url` または `artifact.sha256` を変える場合は、新しい StaticAssetBundle Resource を作成し、参照元を切り替えてから旧 Resource を削除する。`url` は manifest の絶対 HTTPS URL で、ASCII 8192 文字以下とする。userinfo、query、fragment を含めてはならない。公開者は URL のどの部分にも認証情報などの秘密を置いてはならない。Host は userinfo、query、fragment のある URL を拒否し、呼出者の credential を転送せず、URL を通常ログへ出力しない。Host が任意の opaque path から秘密を確実に判定できるとは限らないため、Host は明示ポート、IP リテラル、予約ドメイン、非正規化 URL の拒否を含む追加の origin / network / path admission policy を副作用前に適用してよい。`sha256` は接頭辞のない小文字 16 進 64 桁で、manifest の HTTP 応答本文の厳密なバイト列に対する SHA-256 である。
 
 manifest は UTF-8 の JSON object であり、先頭の UTF-8 BOM（`0xEF 0xBB 0xBF`）、未知のフィールド、および重複キーを拒否し、`files` だけを持つ（`entrypoint` フィールドはない）。
+
+例（非規範）:
 
 ```json
 {
@@ -51,7 +57,7 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 
 ファイルごとの `url` は ASCII 8192 文字以下の絶対 HTTPS URL で、userinfo、query、fragment を含めてはならない。`sha256` は接頭辞のない小文字 16 進 64 桁で、HTTP 応答本文の厳密なバイト列を検証する。`mediaType` は RFC 9110 のパラメータなし `type/subtype` 構文（`token "/" token`、パラメータや空白を含まない）に適合する ASCII 文字列とし、長さは 255 文字以下とする。Host は `mediaType` の大文字小文字を暗黙に書き換えず、manifest に宣言された文字列をそのまま保持する。配信時には宣言値を使うが、このフィールド自体は配信 route や Worker への Binding を定義しない。Host の既定値はなく、取得元の HTTP `Content-Type` は判定に使わず manifest の `mediaType` だけを値として使う。
 
-## 3. 秘密入力
+## 3. 秘密入力 {#private-inputs}
 
 この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告する。
 
@@ -59,7 +65,7 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 
 公開者は `spec`、manifest、URL に credential、access token、署名付き URL などの秘密値を含めてはならない。Host は userinfo、query、fragment を含む URL を拒否し、呼出者の credential を転送せず、URL を通常ログへ出力しない。Host が任意の opaque path に秘密があるかを完全判定できるとは限らないため、必要に応じて追加の取得元ポリシーを適用する。
 
-## 4. 観測状態、出力、利用可能状態
+## 4. 観測状態、出力、利用可能状態 {#observed}
 
 未検証の `observed` は `{}` である。検証・永続保持が完了した後の `observed` は正確に次の 4 フィールドのみを持ち、未知のフィールドを含めてはならない。
 
@@ -68,7 +74,7 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 - `totalBytes`: `0..134217728` の整数（全要素の `byteSize` 合計と一致）。
 - `files`: manifest と同じ順序の配列。各要素は正確に `path`（文字列）、`sha256`（接頭辞のない小文字 16 進 64 桁）、`mediaType`（文字列）、`byteSize`（`0..16777216` の整数）の 4 フィールドだけを持つ。各要素の `path` と `mediaType` は大文字小文字を含め manifest に宣言された値とそのまま完全一致しなければならない。取得 URL は含めない。
 
-検証済み `observed` の例:
+例（非規範）: 検証済み `observed`:
 
 ```json
 {
@@ -90,7 +96,7 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 
 管理操作の成功が示すのは、宣言された manifest とバイト列を Host が検証・保持したことだけである。WorkerVersion がこの Bundle を参照することや、HTTP 要求から asset を取得できることは保証しない。
 
-## 5. 操作、失敗、応答喪失時の回復
+## 5. 操作、失敗、応答喪失時の回復 {#lifecycle}
 
 - **CREATE（作成）:** `spec`、URL 構文、および Host のネットワーク / origin admission policy を検査し、manifest と全ファイルを取得・検証・digest 照合する。manifest と厳密に一致するバイト列を Host 管理の不変な content-addressed 保持領域へ永続保存してから成功させる。digest を保持物の識別子に使い、応答不明や再起動後も同じ識別子へ別内容を割り当てない。
 - **READ（取得）:** Resource の管理記録、`spec`、および最後に完了した観測を返す。取得元から再取得したり、新しい検証 Operation を始めたりしない。
@@ -100,6 +106,8 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 Host は入力 URL だけを根拠に取得権限を得ない。バイト列の解決方法は、(1) 呼出者が利用を認可された Host 内の検証済み永続保持物、(2) 公開 HTTPS からの取得、(3) Host 運用者が事前設定した正確な private origin / network allowlist と Host 保持認証、のいずれかとする。Host は明示ポート、IP リテラル、予約ドメイン、非正規化 URL の拒否を含む origin / network admission policy を副作用前に適用してよい。接続時は選択ポリシーの許可先を確認し、実接続 IP を許可範囲内へ固定または照合する。HTTPS hostname と TLS 証明書検証は維持する。許可されない private、loopback、link-local、multicast、reserved、metadata-service address（IPv4-mapped IPv6 表記を含む）への接続を拒否する。userinfo、query、fragment は認めず、呼出者の認証情報を送らない。Host 保持認証を別 origin へ転送せず、redirect を追従しない。取得時は `Accept-Encoding: identity` 相当を要求し、`identity` 以外の `Content-Encoding` を拒否する。SHA-256 対象は HTTP transfer framing 除去後、文字デコード前の応答本文バイト列である。HTTP 200 以外は失敗とする。有限の Host timeout を設け、manifest 1 MiB、各ファイル 16 MiB、全ファイル合計 128 MiB の上限を超える前に読み取りを止める。Host は到達不能またはポリシー不適合の取得元を拒否できるが、別内容で代替しない。digest 不一致、不正 JSON、重複キー、manifest JSON の UTF-8 BOM・不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、不正 `mediaType` も検証失敗である。この Form は artifact 転送 endpoint や credential API を定義しない。
 
 Host は Resource または参照先が必要とする限り、検証済み manifest とファイル、または同等の content-addressed 永続保持を維持する。再起動、応答喪失、取得元消失後も同じ識別子と検証状態を回復できなければならない。digest 一致 blob の存在だけで利用を認可せず、保持物を再利用する前に当該 Resource の所有権・認可を確認する。他所有者が参照する共有 blob を GC してはならない。
+
+### 応答喪失時の回復と並行制御 {#recovery}
 
 この Resource に対して未終了（nonterminal）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求は副作用前に `409 resource_busy` で拒否する（同一の `Idempotency-Key` と同一要求による冪等再送を除く）。応答を失った場合、クライアントは `replayWindowSeconds` 内で同じ認証主体・経路・本文・`Idempotency-Key` を再送して元の Operation を取得する。`replayWindowSeconds` 経過後は `GET` で対象 Resource と Operation を照合してから判断し、タイムアウトから無効果や失敗を推定して別 UID を盲目的に作らない。不完全な保持や中断により結果が確定できない間、Host は Operation を非終端の `reconciling` かつ `effect: "unknown"` に保ち、同じ識別子へ別バイト列を割り当てない。無効果が確定した場合のみ `effect: "none"`、一部変更や部分保持が残った場合に `effect: "partial"` を返す。終端失敗（`failed`）により `phase: "error"` になった Resource は、同じ UID の最新 `generation` への明示的な `PUT` または `DELETE` によって収束・後始末できなければならない。
 
@@ -113,17 +121,17 @@ Host は Resource または参照先が必要とする限り、検証済み mani
 | `artifact_too_large` | manifest が 1 MiB、個別ファイルが 16 MiB、または全ファイル合計が 128 MiB（あるいは Host の公開上限）を超過した。 |
 | `backend_unavailable` | Host の保管領域障害または内部基盤障害により、永続保持・再照合・解放を完了できなかった。 |
 
-## 6. 参照、所有、削除
+## 6. 参照、所有、削除 {#ownership}
 
-この Form は、この Resource とそれが作成した artifact の永続保持物（および共有 content-addressed 保管領域におけるこの Resource 分の所有参照）だけを所有する。WorkerVersion（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）等の参照元は正確な Host Resource UID（`{"resourceUid": "..."}`）を固定して参照する。参照は取得元 URL や別 Resource の保持物を読む権限を与えない。
+この Form は、この Resource とそれが作成した artifact の永続保持物（および共有 content-addressed 保管領域におけるこの Resource 分の所有参照）だけを所有する。[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）等の参照元は正確な Host Resource UID（`{"resourceUid": "..."}`）を固定して参照する。参照は取得元 URL や別 Resource の保持物を読む権限を与えない。
 
 削除が完了していない任意の Resource（非稼働・未選択の WorkerVersion や作成処理中の参照元を含む）がこの StaticAssetBundle UID を参照している間、Host は副作用前に `409 dependency_conflict` で削除を拒否する。参照解消後も、この Resource 専用の保持物だけを解放し、他の所有者が参照する共有バイト列は残す。取得元、配信方針、WorkerVersion、WorkerDeployment、外部 Resource を削除・変更・ロールバックしない。
 
-## 7. Interface と Binding
+## 7. Interface と Binding {#interface}
 
 この Form が必要または提供する実行時 Interface や Binding はない。Host の artifact 取得能力は Host 実装の責任であり、この Resource が portable な通信権限や実行権限を付与するわけではない。
 
-## 8. 未知のフィールド、旧版との境界、非保証
+## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
 
 `spec`、`artifact`、manifest、manifest 内の各 file オブジェクト、`observed`、および `output` は閉じた形である。未知のフィールドがあれば拒否し、無視・保存・転送してはならない。`files` の順序は manifest と `observed` で保つが、asset 探索順は定めない。拡張用フィールドはない。
 
