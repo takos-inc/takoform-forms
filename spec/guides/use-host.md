@@ -17,7 +17,7 @@ HostがこのFormを実装し、利用者にSpaceへの権限があることを�
 `GET https://host.example/.well-known/takoform/v2`で、APIの`baseUrl`、認証案内、上限、任意機能を確認します。
 以後はその`baseUrl`を使います。Formの仕様はこのサイトで読み、Hostから仕様を取り寄せる必要はありません。
 
-使うForm URLは次の文字列です。末尾の`/`まで含めて識別子で、転送先や別の版とは同一視しません。
+使うForm URLは次の文字列です。末尾の`/`まで含めて識別子で、転送先や別のバージョンとは同一視しません。
 
 ```text
 https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/
@@ -34,7 +34,7 @@ Authorization: Bearer <host-credential>
 
 `GET {baseUrl}/support?form={URLエンコードしたForm URL}`で`form`の一致と`supported:true`を確認します。
 Formに必須の操作が実装されていなければ、このHostでは利用できません。
-APIの版だけが同じでも、すべてのFormを扱えるとは限りません。
+APIのバージョンだけが同じでも、すべてのFormを扱えるとは限りません。
 
 Discoveryの`capabilities.offerings`が`true`なら、`GET {baseUrl}/offerings?form=...&space=...`で
 提供条件を選びます。選んだ`id`と`revision`を作成時に渡し、料金や制約の確認を省略しません。
@@ -84,8 +84,8 @@ Takoform-Expected-Generation: 1
 このFormでは入力を変えられないため、同じ設定を照合する更新です。新しいキーの更新は新しいOperationと世代を持ちます。
 一般のFormではPUTが`spec`全体の置換になります。変更不能なbundleやWorkerVersionの内容を変える場合は、
 新しいResourceを作り、参照元を明示的に切り替えます。
-WorkerVersionの秘密値も実行する版の一部です。秘密を変更する場合は新しいWorkerVersionを用意し、
-Deploymentで切り替えます。同じUIDのまま、稼働中の版の意味を変えません。
+WorkerVersionの秘密値も実行バージョンの一部です。秘密を変更する場合は新しいWorkerVersionを用意し、
+Deploymentで切り替えます。同じUIDのまま、稼働中バージョンの意味を変えません。
 
 ## 5. 削除する
 
@@ -146,7 +146,7 @@ Formの仕様URLとは別の、アプリの実データです。Hostはmanifest�
 [WorkerDeployment 0.6.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.6.0/)でこのVersionを
 選びます。WorkerVersion 0.7.0は0.2.0のBucketも参照できますが、そのBindingは従来どおり
 長さ必須です。HostはBinding先の**正確なForm URL**で挙動を選びます。既存BucketやVersionを
-新しい版へ暗黙に移行しません。利用前に三つのFormそれぞれのHost supportとOperation結果を
+新しいバージョンへ暗黙に移行しません。利用前に三つのFormそれぞれのHost supportとOperation結果を
 確認してください。Form URLの公開だけではHostの実行対応を示しません。
 
 Workerの`fetch` handler内で`request`、アプリケーションが決めた`key`、上のBindingを使う場合の
@@ -184,7 +184,7 @@ UIDを使い、[WorkerVersion 0.5.0](https://edge.forms.takoform.com/forms/Worke
 }
 ```
 
-その版を10000 basis pointで選ぶ[WorkerDeployment 0.4.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.4.0/)を
+そのバージョンを10000 basis pointで選ぶ[WorkerDeployment 0.4.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.4.0/)を
 作り、[WorkerEndpoint 0.3.0](https://edge.forms.takoform.com/forms/WorkerEndpoint/0.3.0/)か
 [WorkerCustomDomain 0.3.0](https://edge.forms.takoform.com/forms/WorkerCustomDomain/0.3.0/)をWorkerへ添付します。
 GET/HEADは検証済みassetを探索し、該当しなければ404を返します。その他のmethodも
@@ -200,8 +200,8 @@ WorkerDeploymentを作ると、新しいeventを受け付けられます。Worke
 先に作ったNamespace/WorkflowのUIDを参照します。
 
 すでに稼働中のWorkerへclassを追加する場合は、先に全weighted Versionをそのclassを
-提供する版へ切り替え、切替Operationの成功を確認してからNamespace/Workflowを作ります。
-古い版と新しい版を併用する間も全版にclassが必要です。classのない版が一つでも
+提供するバージョンへ切り替え、切替Operationの成功を確認してからNamespace/Workflowを作ります。
+古いバージョンと新しいバージョンを併用する間も全バージョンにclassが必要です。classのないバージョンが一つでも
 現在の配分に残れば、Namespace/Workflowの作成は`409 dependency_conflict`で拒否され、
 既存の配分は維持されます。作成後にそのUIDを使うBindingが必要なら、新しい
 WorkerVersionを作ってDeploymentを切り替えます。
@@ -209,7 +209,7 @@ WorkerVersionを作ってDeploymentを切り替えます。
 稼働を続けながらclassとBindingを外す場合は、まずclassを残しBindingだけを外した
 中間WorkerVersionへ切り替えます。旧Versionの実行退役を確認し、Namespace/Workflowを
 Bindingしている未削除Versionをすべて削除してから、Namespace/Workflowを削除します。
-その後にclassも外した版へ切り替えられます。Bindingを持つ版を残したまま
-Namespace/Workflowを削除したり、Namespace/Workflowが残るうちにclassのない版を
+その後にclassも外したバージョンへ切り替えられます。Bindingを持つバージョンを残したまま
+Namespace/Workflowを削除したり、Namespace/Workflowが残るうちにclassのないバージョンを
 選んだりはできません。削除対象のActor dataやWorkflow履歴は各FormのDELETE条件に従い、
 Deployment切替では暗黙に消えません。
