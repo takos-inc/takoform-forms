@@ -1,0 +1,206 @@
+---
+title: AtLeastOnceQueue 1.0.0
+description: 順序を保証しないat-least-onceメッセージキューのEdge Form契約。
+formUrl: https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/
+hostApi: forms.takoform.com/v2
+---
+
+# AtLeastOnceQueue 1.0.0
+
+このFormは、Hostが所有する一つの永続メッセージキューを表す。配信は少なくとも一度（at-least-once）であり、順序は保証されない。重複配信および送信順と異なる順序での配信があり得るため、利用者の処理は冪等でなければならない。
+
+Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。キューを受信するWorkerのイベントおよびバッチsettlement APIは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) および `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` に従う。本仕様はForm契約であり、公開だけで特定HostやProviderの対応、容量、可用性、料金、アプリケーション稼働を保証しない。
+
+## 1. 目的と範囲
+
+`AtLeastOnceQueue` は一つのメッセージキュー本体とその格納メッセージを所有し、既定配信遅延・保持期間の設定およびWorkerからメッセージを投入するproducer Binding契約を定める。
+
+各メッセージは次の属性を持つ。
+
+- `messageId`: 1〜256文字のキュー内で一意な不透明文字列。再配信中も変化しない。
+- `timestampMillis`: Hostがメッセージを受理したUTC時刻のUnix epochミリ秒。再配信中も変化しない。
+- `attempts`: 1以上の整数。初回配信が `1` で、再配信ごとに1増加する。
+
+キューあたりの `QueueConsumer`（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）は最大1つである。複数Consumerが同一ストリームを異なる再試行・dead-letter方針で分割しないよう、Hostは2つ目の登録を拒否する。
+
+Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL正規化、リダイレクト、別名による置換を行ってはならない。
+
+## 2. 入力と既定値
+
+`spec` は次の2フィールドだけを受け付ける閉じたJSON objectである。整数は小数、文字列、真偽値から暗黙変換しない。未知のフィールド、`null`、配列は副作用前に `422 invalid_spec`（HTTP/JSON構文違反は `400 invalid_request`）で拒否する。
+
+| フィールド | 要件、既定値、範囲 | 作成後の変更 |
+| --- | --- | --- |
+| `deliveryDelaySeconds` | 任意の整数。省略時のForm既定値は `0` 秒（遅延なし）。範囲 `0..43200`。各送信呼出しで `delaySeconds` を指定した場合はその送信値が優先される。 | 変更可能。更新は以後に受理するメッセージの既定遅延のみを変更し、既に受理したメッセージの配信予定時刻を変更しない。 |
+| `messageRetentionSeconds` | 必須の整数。Form既定値なし。範囲 `60..1209600` 秒。キューがメッセージを保持する最大期間。 | 変更可能。更新は受理時刻を起点に現在の設定をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。 |
+
+```json
+{
+  "deliveryDelaySeconds": 0,
+  "messageRetentionSeconds": 86400
+}
+```
+
+### 更新時の全体置換と遅延・保持の優先順位
+
+- `PUT` による更新は `spec` 全体置換である。更新時に `deliveryDelaySeconds` を省略した場合、従前の値を維持せずForm既定値の `0` へ戻す。
+- 同一 `spec` の比較では、省略された `deliveryDelaySeconds` を `0` に展開して比較する。
+- `deliveryDelaySeconds`（`0..43200`）と `messageRetentionSeconds`（`60..1209600`）は独立した範囲として検証するため、`deliveryDelaySeconds > messageRetentionSeconds` の組合せも有効な `spec` として受理する。ただし保持期間の満了は待機中の遅延より優先されるため、遅延満了により可視化される前に `messageRetentionSeconds` を経過したメッセージ（個別送信の `delaySeconds > messageRetentionSeconds` を含む）は期限切れとして破棄され、配信されない。
+- HostのOfferingがある場合も、それはHost API v2共通の選択であり `spec` の一部ではない。
+
+## 3. 秘密入力
+
+本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
+
+クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合（空object `{}` を含む）、Hostは副作用前に `422 capability_required` で拒否しなければならない。`privateInputs` にobject以外の値や非文字列値など構文・型違反が渡された場合も副作用前に拒否する（HTTP/JSONエンベロープ違反は `400 invalid_request`、入力値型違反は `422 invalid_spec`）。
+
+キューに投入されるメッセージ本文は通常のデータであり、秘密情報を安全に封入・保管する経路ではない。
+
+## 4. 観測状態、出力、利用可能状態
+
+作成直後および初回の確定観測前は `observed: {}`、`output: {}`、`observedAt: null` である。外部状態を一時的な障害やタイムアウト等で確認できない間は、未確認を空キュー（`messageCount: 0`）や不在（`queueExists: false`）として扱ってはならず、最後に確実に観測した `observed` と `observedAt` を保持する（初回観測前であれば `observed: {}`、`observedAt: null` を維持する）。
+
+確定観測後の `observed` は次のフィールドだけを持つ閉じたobjectであり、未知のフィールドを追加してはならない。
+
+| フィールド | 要件・型 | 意味 |
+| --- | --- | --- |
+| `queueExists` | 必須、`boolean` | 存在確認済みなら `true`、権威ある確認により不在なら `false`。 |
+| `messageCount` | 任意、0以上の整数 | 観測時点にHostが把握した未確定メッセージ件数の概数。将来の配信量、厳密な在庫、処理完了の証明として扱ってはならない。`queueExists: false` の場合は必ず省略しなければならない。 |
+
+```json
+{
+  "queueExists": true,
+  "messageCount": 12
+}
+```
+
+`output` は常に `{}` である。本Formは利用可能状態を定義しない。キューResourceの操作が成功しても、Consumerの存在、メッセージ処理の進行、外部サービスの健全性や到達性を保証しない。
+
+## 5. 操作、失敗、応答喪失時の回復
+
+HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTTP受付、Problem Details、Operation状態遷移は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
+
+- **作成 (`create`):** Host API v2の認可、名前、入力、Offeringの検証後にキューを一つ作成する。同一Host/Space内のResource名衝突、無効な値、容量や実行先の拒否は副作用前に返す。既存キューを別Resourceとして引き継いではならず、結果不明のまま別キューを盲目的に作成してはならない。
+- **取得 (`read`):** Resourceの管理記録と最後に確定した `observed` 状態を返す。Resource GETおよびOperation GETは観測のみを行い、作成・更新・削除・配信・再送を開始しない。削除済みResourceのHTTP結果はHost API v2に従う。
+- **更新 (`update`):** `spec` 全体置換として設定を更新する（`deliveryDelaySeconds` 省略時は `0` に戻る）。既定遅延の変更は既に受理したメッセージを書き換えない。保持期間は受理時刻を起点とし、現在の `messageRetentionSeconds` をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。Hostは外部状態とのずれを同一Resource UIDで収束させる。
+- **削除 (`delete`):** キューとその格納メッセージをこのResourceの所有範囲として削除する。未削除の参照元Resourceがある場合は副作用前に `409 dependency_conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、キューとメッセージが既に不在であると権威ある形で確認できた場合は削除を完了とする。
+
+### 応答喪失時の回復、並行制御、再起動義務
+
+作成・更新・削除の応答を失った場合の再送は [Host API v2の再試行と保持](https://takoform.com/spec/host-api/v2/http#retry) に従う。`replayWindowSeconds` 内の同一要求・同一 `Idempotency-Key` の再送は元のOperationを返す。保持期限後はResource GETおよびOperation GETで状態を照合し、結果不明のまま盲目的に再送してはならない。
+
+HostはOperation IDと作成・更新・削除の対象識別子を永続化し、再起動後も同じOperationをバックグラウンドで照合する。作成や変更の結果を安全に判定できない間は `effect: "unknown"` のまま `reconciling` を維持し、外部キューの結果を照合できないときは未知の効果として停止・報告し、別Operationで同じキューを盲目的に作成しない。非終端のOperationが存在する間、同じResourceへの新しい `PUT` / `DELETE` は副作用前に `409 resource_busy` で拒否しなければならない。
+
+元Operationが `failed` で終了した後は、最新generationを指定した新しい `PUT` / `DELETE` で同じUIDの状態を収束させる。既知の部分失敗または孤児状態はResourceの管理記録に残し、同じUIDへの明示的な更新または削除で収束・後始末できなければならない。
+
+Host再起動後も、キューの受理記録と配信義務を復元しなければならず、未確定のメッセージを破棄済みまたは未受理と推定してはならない。最大保持期間を経過した未配信メッセージは破棄される。
+
+### Operation の `effect` と閉じた `error.code` 集合
+
+管理Operationの失敗または照合中における `effect` は次の規則に従う。
+
+- `none`: 外部バックエンドに副作用が生じていないと確実に確定した場合のみ使用する。応答待ち時間超過や再起動だけを理由に `none` としてはならない。
+- `partial`: キューや設定・メッセージに部分的な変更や残存があると確定した場合に使用する。
+- `unknown`: 外部副作用の有無を確定できない場合に使用する。
+
+本Formの管理Operationが失敗時に返す `error.code` は次の閉じた集合に限る。
+
+| `error.code` | 意味 |
+| --- | --- |
+| `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、配信不能、保存上限到達等により管理操作を完了できない場合。 |
+| `cleanup_failed` | 削除または失敗後の後始末において、キューまたは格納メッセージの除去を完了できなかった場合。 |
+
+HTTP受付時の同期拒否コード（`400 invalid_request`、`409 dependency_conflict`、`409 resource_busy`、`422 invalid_spec`、`422 capability_required` 等）はHost API v2のProblem Detailsに従う。
+
+Host APIの `Idempotency-Key` はResource管理CRUD Operationの再送を識別するものであり、producer Bindingの `send` / `sendBatch` を一般的なexactly-once送信へ変換しない。送信の結果が不明なWorkerは、Promise結果とアプリケーション固有の重複排除を用いて再試行を判断する。
+
+## 6. 参照、所有、削除
+
+このFormはキュー本体とその格納メッセージを所有する。
+
+参照元Resource（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` および `https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `queueProducerBindings` 等）はキューを所有せず、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によって参照する。名前からUIDを再解決したり、別Host/SpaceのResourceを参照したりしてはならない。参照自体は利用権限を与えず、Hostは参照元Resourceの作成時およびproducer Bindingの各実行時呼出しにおいて実行主体に対するQueue権限を認可する。
+
+以下のいずれかの未削除ResourceがこのQueueを参照している間、Hostは `DELETE` を副作用前に HTTP **`409 dependency_conflict`** で拒否し、何も削除してはならない。
+
+- このQueueを `queue` または `deadLetterQueue` として参照する未削除の `QueueConsumer`
+- このQueueを `queueProducerBindings` から参照する未削除の `WorkerVersion`（未選択・非稼働のVersion、およびまだproducer Bindingを実行していないVersionを含む）
+- その他このQueueのUIDを参照する任意の未削除Resource
+
+HostはConsumer、WorkerVersion、他のキュー、アプリケーションデータを暗黙に連鎖削除・強制削除してはならない。すべての参照元を明示的に削除した後にQueueを削除する。削除は対象キューとその格納メッセージのみに及ぶ。
+
+## 7. Worker Binding 契約
+
+`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` の `queueProducerBindings`（省略時 `[]`、最大64要素）からこのQueueを参照すると、Worker内の `env[name]` にproducer Bindingオブジェクトが渡される。各要素は `{"name": string, "resource": {"resourceUid": string}}` であり、`name` は1〜64文字のJavaScript識別子（`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$`）で、同一 `WorkerVersion` 内の他Binding名・`vars`・秘密変数名と重複できない。
+
+```json
+{
+  "queueProducerBindings": [
+    {
+      "name": "TASKS",
+      "resource": { "resourceUid": "queue-uid" }
+    }
+  ]
+}
+```
+
+このBindingは `send` と `sendBatch` のみを提供し、Queueからの受信、peek、settlement操作は提供しない。受信およびsettlementは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) と `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` が所有する。
+
+```ts
+type QueueMessageBody = ArrayBuffer | ArrayBufferView | string;
+
+type QueueSendOptions = {
+  delaySeconds?: number;
+};
+
+type QueueBatchMessage = {
+  body: QueueMessageBody;
+  delaySeconds?: number;
+};
+
+interface QueueProducer {
+  send(body: QueueMessageBody, options?: QueueSendOptions): Promise<string>;
+  sendBatch(messages: QueueBatchMessage[]): Promise<string[]>;
+}
+```
+
+### メソッドの挙動と上限
+
+- **`send(body, options?)`:** 単一メッセージを送信し、受理・永続化に成功するとHost発行の1〜256文字の `messageId`（`string`）で解決する。
+  - `body`: `ArrayBuffer`、`ArrayBufferView`（`byteOffset`..`byteOffset + byteLength` のbyte範囲）、またはUTF-8文字列（UTF-8 byte列として保存）。byte長は **`0..127,000` byte** とし、空の0-byte本文（`""` および `new Uint8Array(0)` 等）を許容する。JSONデータを送る場合は呼出側が文字列またはbyte列へ直列化して渡す（任意のJavaScriptオブジェクトの暗黙JSON直列化は行わない）。
+  - `options`: 省略可能。`{ delaySeconds?: number }` のみを受け付ける。`delaySeconds` は整数 `0..43,200` 秒で、省略時はResourceの現在の `deliveryDelaySeconds` を適用する。
+- **`sendBatch(messages)`:** 1〜100件の `QueueBatchMessage` を順序付きで原子的に受理・永続化し、入力順に対応する1〜100件の `messageId`（各1〜256文字）配列で解決する。
+  - 各要素の `body` は `0..127,000` byte、`delaySeconds` は省略可能で整数 `0..43,200` 秒（省略時はResourceの `deliveryDelaySeconds`）。
+  - バッチ全体の合計本文サイズに個別のより小さい上限は設けず、100件 × 各127,000 byte（合計最大 `12,700,000` byte）までを単一 `sendBatch` 呼出しで受理できなければならない。
+  - いずれか1要素でも検証失敗または上限超過がある場合はバッチ全体を拒否し、1件も受理してはならない（部分受理を禁止する）。
+
+成功した `send` / `sendBatch` はHostによる受理と永続化を意味し、消費済みや処理完了を意味しない。配信は後続し、重複し、送信順と異なる順序になり得る。
+
+### エラー境界の完全対応
+
+JavaScript呼出しの失敗はすべてPromise rejectionで通知する。これはHost API v2のResource管理HTTPステータス、Problem Details、Operation状態とは別のエラー境界である。`Error.message` の文面は固定しない。曖昧な結果で送信を繰り返すと重複配信され得るため、利用者は `messageId` と業務上の重複排除を用いる。
+
+**`TypeError` で拒否する条件（JavaScript引数型・形状の不正）:**
+
+- `sendBatch` の `messages` が配列でない、または配列要素がplain objectでない。
+- `send` の `options` が `undefined` 以外でplain objectでない。
+- `send` の `options` または `sendBatch` の各メッセージobjectに未定義の未知キーが含まれる場合。
+- 関数の余分な位置引数。
+- `body` がdetached（切り離された）`ArrayBuffer`、またはdetached `ArrayBuffer` を参照する `ArrayBufferView`、あるいは孤立サロゲート（unpaired surrogate）を含む文字列。
+- `delaySeconds` が `undefined` 以外で有限整数でない値（小数、`NaN`、`Infinity`、`-Infinity`、数値以外の型）。
+
+**`Error`（`Error.name` に以下の閉じたコードを設定）で拒否する条件:**
+
+| `Error.name` | 発生条件 |
+| --- | --- |
+| `invalid_body` | `sendBatch` に空配列 `[]` を渡した場合、`body` が欠落または `string` / `ArrayBuffer` / `ArrayBufferView` 以外の型である場合、または `delaySeconds` が整数だが `0` 未満もしくは `43,200` 超過の場合。 |
+| `message_too_large` | 単一メッセージの本文（`send` の `body`、または `sendBatch` 内のいずれかのメッセージの `body`）が127,000 byteを超える場合。 |
+| `batch_too_large` | `sendBatch` の `messages` 配列が100件を超える場合。 |
+| `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、保存上限到達等により送信を受理・永続化できない場合。 |
+
+## 8. 未知のフィールド、旧版との境界、非保証
+
+`spec`、`observed`、`QueueSendOptions`、`QueueBatchMessage`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。入力や挙動の意味を増やす・変更する場合は新しいForm URLで契約を定義する。
+
+本版（`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/0.2.0/` から独立した契約である。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行わない。
+
+本仕様の公開は、特定Hostまたは特定Providerによる対応・実装、容量、配信遅延、可用性、料金、アプリケーション稼働を保証しない。
