@@ -11,7 +11,7 @@ Worker、ストレージ、イベント処理に使う資源の仕様です。
 
 ## 何を作りますか
 
-- **Workerを動かす** — [アプリの識別](/forms/ModuleWorker/0.3.0/)、[コード](/forms/WorkerBundle/0.2.0/)、[静的ファイル](/forms/StaticAssetBundle/0.2.0/)、[実行する版](/forms/WorkerVersion/0.5.0/)、[配信切替](/forms/WorkerDeployment/0.4.0/)、[公開先](/forms/WorkerEndpoint/0.3.0/)。
+- **Workerを動かす** — [アプリの識別](/forms/ModuleWorker/0.3.0/)、[コード](/forms/WorkerBundle/0.2.0/)、[静的ファイル](/forms/StaticAssetBundle/0.2.0/)、[実行バージョン](/forms/WorkerVersion/0.5.0/)、[配信切替](/forms/WorkerDeployment/0.4.0/)、[公開先](/forms/WorkerEndpoint/0.3.0/)。
 - **データを保存する** — [KV](/forms/EdgeKVNamespace/0.2.0/)、[オブジェクト](/forms/ObjectBucket/0.2.0/)（長さ未申告stream対応は[0.3.0](/forms/ObjectBucket/0.3.0/)）、[SQLite](/forms/SQLiteDatabase/0.2.0/)。
 - **イベントと定期処理を動かす** — [Queue](/forms/AtLeastOnceQueue/0.2.0/)、[Cron](/forms/WorkerCronTrigger/0.3.0/)、[Actor](/forms/ActorNamespace/0.3.0/)、[Workflow](/forms/DurableWorkflow/0.3.0/)。
 - **コンテナを動かす** — [Container 0.2.0](/forms/Container/0.2.0/)（実行対応はHost依存）。
