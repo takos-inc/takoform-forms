@@ -13,21 +13,28 @@ Edge Formsは、Workerアプリケーション、データ保存、イベント�
 共通の通信方法は[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http)、
 各資源の意味は以下の個別仕様、実行先と提供条件は利用するHostが定めます。
 
-## 目的から選ぶ
+## 目的から選ぶ（公開済み18種類）
 
-- **Workerのアプリケーションを作る** — [ModuleWorker](/forms/ModuleWorker/0.3.0/)がアプリの識別と実行モデルを定めます。
-- **コードを登録する** — [WorkerBundle](/forms/WorkerBundle/0.2.0/)に、検証できるコードとファイルの組を渡します。
-- **静的ファイルを使う** — [StaticAssetBundle](/forms/StaticAssetBundle/0.2.0/)を[WorkerVersion](/forms/WorkerVersion/0.5.0/)へ接続します。
-- **コードと設定を固定する** — [WorkerVersion](/forms/WorkerVersion/0.5.0/)がbundle、ハンドラー、環境変数、資源への接続をまとめます。
-- **稼働する版を切り替える** — [WorkerDeployment](/forms/WorkerDeployment/0.4.0/)がWorkerVersionへのトラフィック配分を選びます。
-- **HTTPSで公開する** — Hostが割り当てる[WorkerEndpoint](/forms/WorkerEndpoint/0.3.0/)、または所有する名前の[WorkerCustomDomain](/forms/WorkerCustomDomain/0.3.0/)を使います。
-- **key/valueを保存する** — [EdgeKVNamespace](/forms/EdgeKVNamespace/0.2.0/)は結果整合のバイト列ストアです。即時に同じ値が読める保証とは異なります。
+### Workerの構築と公開
+
+- **アプリの識別を作る** — [ModuleWorker 0.3.0](/forms/ModuleWorker/0.3.0/)がWorkerの同一性と実行モデルを定めます。
+- **コード・静的ファイルを登録する** — [WorkerBundle 0.2.0](/forms/WorkerBundle/0.2.0/)がコード、 [StaticAssetBundle 0.2.0](/forms/StaticAssetBundle/0.2.0/)が静的ファイルの配布物を定めます。
+- **コードと設定を版に固定する** — [WorkerVersion 0.5.0](/forms/WorkerVersion/0.5.0/)がbundle、ハンドラー、環境変数、Bindingをまとめます（長さ未申告`ObjectBucket 0.3.0`向けは[0.7.0](/forms/WorkerVersion/0.7.0/)、Container接続向けは[0.6.0](/forms/WorkerVersion/0.6.0/)・[0.8.0](/forms/WorkerVersion/0.8.0/)）。
+- **稼働する版を切り替える** — [WorkerDeployment 0.4.0](/forms/WorkerDeployment/0.4.0/)が`WorkerVersion`へのトラフィック配分を選びます（[0.5.0](/forms/WorkerDeployment/0.5.0/)・[0.6.0](/forms/WorkerDeployment/0.6.0/)・[0.7.0](/forms/WorkerDeployment/0.7.0/)は各後継`WorkerVersion`に対応）。
+- **HTTPSで公開する** — Hostが割り当てる[WorkerEndpoint 0.3.0](/forms/WorkerEndpoint/0.3.0/)、または所有する名前の[WorkerCustomDomain 0.3.0](/forms/WorkerCustomDomain/0.3.0/)を使います。
+
+### データを保存する
+
+- **key/valueを保存する** — [EdgeKVNamespace 0.2.0](/forms/EdgeKVNamespace/0.2.0/)は結果整合のバイト列ストアです。即時に同じ値が読める保証とは異なります。
 - **ファイルを保存する** — [ObjectBucket 0.2.0](/forms/ObjectBucket/0.2.0/)はstreamの正確なbyte長を要求します。[0.3.0](/forms/ObjectBucket/0.3.0/)は長さ未申告のstreamも受け付けます。[版とBindingの選び方](/v2/use-host/#長さが分からないobject-streamを保存する)を確認してください。
-- **SQLでデータを扱う** — [SQLiteDatabase](/forms/SQLiteDatabase/0.2.0/)がデータベース、[SQLiteMigrationSet](/forms/SQLiteMigrationSet/0.2.0/)が変更履歴、[SQLiteMigrationApplication](/forms/SQLiteMigrationApplication/0.2.0/)がその適用です。
-- **非同期にメッセージを処理する** — [AtLeastOnceQueue](/forms/AtLeastOnceQueue/0.2.0/)へ送り、[QueueConsumer](/forms/QueueConsumer/0.3.0/)でWorkerへ届けます。重複配信を前提にします。
-- **定期処理を実行する** — [WorkerCronTrigger](/forms/WorkerCronTrigger/0.3.0/)がUTCのスケジュールでWorkerを呼び出します。
-- **IDごとの状態を持つ処理を動かす** — [ActorNamespace](/forms/ActorNamespace/0.3.0/)がActorのID空間と実行を定めます。
-- **中断から続行する処理を動かす** — [DurableWorkflow](/forms/DurableWorkflow/0.3.0/)がステップの保存、再実行、完了結果を定めます。
+- **SQLでデータを扱う** — [SQLiteDatabase 0.2.0](/forms/SQLiteDatabase/0.2.0/)がデータベース、[SQLiteMigrationSet 0.2.0](/forms/SQLiteMigrationSet/0.2.0/)（後継[0.3.0](/forms/SQLiteMigrationSet/0.3.0/)・[0.4.0](/forms/SQLiteMigrationSet/0.4.0/)）が変更履歴、[SQLiteMigrationApplication 0.2.0](/forms/SQLiteMigrationApplication/0.2.0/)（後継[0.3.0](/forms/SQLiteMigrationApplication/0.3.0/)・[0.4.0](/forms/SQLiteMigrationApplication/0.4.0/)）がその適用です。
+
+### イベント処理・状態・定期実行・コンテナ
+
+- **非同期にメッセージを処理する** — [AtLeastOnceQueue 0.2.0](/forms/AtLeastOnceQueue/0.2.0/)へ送り、[QueueConsumer 0.3.0](/forms/QueueConsumer/0.3.0/)でWorkerへ届けます。重複配信を前提にします。
+- **定期処理を実行する** — [WorkerCronTrigger 0.3.0](/forms/WorkerCronTrigger/0.3.0/)がUTCのスケジュールでWorkerを呼び出します。
+- **IDごとの状態を持つ処理を動かす** — [ActorNamespace 0.3.0](/forms/ActorNamespace/0.3.0/)がActorのID空間と実行を定めます。
+- **中断から続行する処理を動かす** — [DurableWorkflow 0.3.0](/forms/DurableWorkflow/0.3.0/)がステップの保存、再実行、完了結果を定めます。
 - **コンテナを実行する** — [Container 0.1.0](/forms/Container/0.1.0/)・[0.2.0](/forms/Container/0.2.0/)がWorkerから接続するコンテナの仕様を定めます。実行対応はHostによって異なります。
 
 ### Queue、Actor、Workflowの違い
@@ -40,7 +47,7 @@ Workflowは一つの実行の進み具合を保存し、中断後に続けます
 
 1. **HTTPで直接試す場合**: [Hostで資源を作る](/v2/use-host/)で対応確認から作成・更新・削除・`ObjectBucket 0.3.0`利用までの流れを確認します（実行可能な`curl`手順は[TakoformのUsing v2](https://takoform.com/use/)にあります）。
 2. 個別Formの入力、出力、削除範囲を読みます。入力例のUIDやartifact URLは説明用です。
-3. **OpenTofu / Terraformで導入する場合**: [Terraform/OpenTofuで使う](/v2/providers/)でProvider 5が対応する18 exact Form URL、Hostの`support`確認、Registryの公開状況、およびv4 stateが自動移行されない境界を確認します。
+3. **OpenTofu / Terraformで導入する場合**: [OpenTofu / Terraformで使う](/v2/providers/)でProvider 5が対応する18 exact Form URL、Hostの`support`確認、Registryの公開状況、およびv4 stateが自動移行されない境界を確認します。
 4. 既存v1の資源がある場合だけ、[移行と既存資料](/v2/migration/)を読みます。
 
 ## 仕様と利用できる状態
