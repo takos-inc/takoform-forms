@@ -9,7 +9,7 @@ hostApi: forms.takoform.com/v2
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-この Form は、一つの [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`）が export する単一の Workflow class について、その論理的な同一性、instance ID 空間、durable step 履歴、および待機イベントキューを定める。個別の Workflow instance はこの Resource が所有する実行データであり、個別の Takoform Resource ではない。実行コードは当該 Worker の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL）が選択する weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) から得る。
+この Form は、一つの [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`）が export する単一の Workflow class について、その論理的な同一性、instance ID 空間、durable step 履歴、および待機イベントキューを定める。個別の Workflow instance はこの Resource が所有する実行データであり、個別の Takoform Resource ではない。実行コードは当該 Worker の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL）が選択する weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）から得る。
 
 この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。一方、Caller Binding の `create`・`get`・`status`・`sendEvent`・`terminate` および実行時の `step.do`・`step.sleep`・`step.waitForEvent` はデータ面の実行契約であり、Host API v2 の管理 Operation や `Idempotency-Key` を引数に取らない。
 
@@ -19,7 +19,7 @@ Canonical Form URL は `https://edge.forms.takoform.com/forms/DurableWorkflow/1.
 
 本仕様における「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容（MAY）を表す。「例（非規範）」または「注記（非規範）」と明示した記述、ならびに JSON コード例は理解を助けるための参考情報であり、規範的な要件を追加・緩和・変更しない。
 
-Host が `GET /support` でこの Form URL に対する `supported: true` を宣言するには、本仕様の CRUD、instance ライフサイクル、durable step、決定的 replay、owner fencing、物理的停止検証、および削除 purge の全条件を一体として満たさなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
+Host が `GET /support` でこの Form URL に対する `supported: true` を宣言するには、本仕様の CRUD、instance ライフサイクル、durable step、決定的 replay、owner fencing、安全な停止・退役検証、および削除 purge の全条件を一体として満たさなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
 
 ## 2. 入力と既定値 {#input}
 
@@ -36,9 +36,9 @@ Host が `GET /support` でこの Form URL に対する `supported: true` を宣
 
 Host は CREATE 要求を受理する前に、副作用を起こさず次をすべて検証しなければならない。
 
-1. **参照先 Worker の検証:** `worker.resourceUid` が同一 Host・同一 Space の削除未完了の Resource を指し、その Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` に完全一致し、かつ呼出者にその Worker の利用権限があること。UID 参照を名前や「最新」へ再解決してはならない。
-2. **`(worker, className)` の一意性:** 同一の `worker.resourceUid` と `className` の組を持つ削除未完了の `DurableWorkflow`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズおよび受理済み作成 Operation を含む）は高々一つとする。重複作成は副作用前に `409 dependency_conflict` で拒否しなければならない。
-3. **有効 Deployment と適用予定配分の ABI 検査:** Workflow 作成要求の受理前に、Host は「現在有効な Deployment の配分」と「先に受理された未完了の Deployment 作成・配分更新の適用予定」（[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) および `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL を含む）に含まれるすべての weighted Version について、この `className` が第 7.2 節の Workflow class ABI を満たすことを検証しなければならない。
+1. **参照先 Worker の検証:** `worker.resourceUid` が同一 Host・同一 Space の削除未完了の Resource を指し、その Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に完全一致し、かつ呼出者にその Worker の利用権限があること（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。UID 参照を名前や「最新」へ再解決してはならない。
+2. **`(worker, className)` の一意性:** 同一の `worker.resourceUid` と `className` の組を持つ削除未完了の `DurableWorkflow`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズおよび受理済み作成 Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`observedGeneration === 0`、非終端 Operation なし、かつ外部 instance 空間・履歴・custody が一切生じていないことが証明済みの未成立 `error` Resource を除く）は高々一つとする。重複作成は副作用前に `409 dependency_conflict` で拒否しなければならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に `(worker, className)` の一意性に加えて、下記第 3 項の有効 Deployment および適用予定配分の Workflow class ABI 検査を改めて検証しなければならない。
+3. **有効 Deployment と適用予定配分の ABI 検査:** Workflow 作成要求の受理前に、Host は「現在有効な Deployment の配分」と「先に受理された未完了の Deployment 作成・配分更新の適用予定」（[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) および受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL を含む）に含まれるすべての weighted Version（[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) およびその Deployment が対応するバージョン）について、この `className` が第 7.2 節の Workflow class ABI を満たすことを検証しなければならない。
    - 対象 Version に `className` の欠落または ABI 不適合が確定した場合は、副作用前に `409 dependency_conflict` で拒否し、既存の Deployment とその配分を変更してはならない。
    - 対象 Version の検証が未完了で判定できない場合、または競合する Deployment 変更の進行中は、副作用前に `409 resource_busy` で拒否しなければならない。未検証を不適合と断定してはならない。
    - 有効な Deployment も、先に受理された未完了の Deployment 作成・配分更新も存在しない場合は、Deployment に先行する Workflow 作成を許可しなければならない。この場合、全 weighted Version に適合する class が揃う有効な Deployment が成立するまで `observed.ready` を `true` にしてはならない。
@@ -100,8 +100,8 @@ Host は CREATE 要求を受理する前に、副作用を起こさず次をす�
 - **DELETE（削除）:**
   1. 削除が完了していない [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（または本 Form URL を参照する削除未完了の WorkerVersion）の `workflowBindings` から本 Resource UID への参照が残る間、Host は副作用前に `409 dependency_conflict` で拒否しなければならない。その Version が weighted であるかどうかを問わない。
   2. Binding 参照がすべて解消された後、本 Resource の明示的な `DELETE` は、この UID に属する `queued`、`running`、`sleeping`、`waiting` を含むすべての instance を一括して廃止できる。利用者が事前に各 instance へ `terminate()` を呼んだり、terminal 状態への遷移を待ったりする必要はない。
-  3. Host はまず新規の `create`、`sendEvent`、および起床（wake）の受理を閉じ、全実行 owner を fence し、将来の continuation を取消し、すべての child 実行 context の物理的停止を確認してから、この UID に属する全 instance ID、step 履歴、および未一致 event を完全に purge する。
-  4. Host は停止、fence、および purge を証明できるまで DELETE Operation を成功にしてはならない。古い owner token は fence 後にいかなる commit も行えてはならない。
+  3. Host はまず新規の `create`、`sendEvent`、および起床（wake）の受理を閉じ、全実行 owner を fence し、将来の continuation を取消し、すべての child 実行 context の安全な停止・退役（ランタイムによる物理的終了確認、または単調 owner fencing token が全 step 履歴・イベントキュー・Binding・外部副作用 capability で同期的に強制遮断され有界実行リース満了もしくは権威ある失効が確認された強制フェンス付きリース境界）を確認してから、この UID に属する全 instance ID、step 履歴、および未一致 event を完全に purge する。
+  4. Host は停止・退役、fence、および purge を証明できるまで DELETE Operation を成功にしてはならない。古い owner token は fence 後にいかなる commit も行えてはならない。単なる Promise rejection や未強制の DB フラグだけを停止・退役の証明としてはならない。
   5. 削除完了後に同じ Resource 名で再作成しても、それは新しい Resource UID と空の履歴である。
 
 ### 応答喪失時の回復と並行制御 {#recovery}
@@ -120,13 +120,13 @@ Resource が `phase: "error"` になった場合でも、クライアントは�
 | --- | --- |
 | `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の `workflowBindings` 参照または重複 Workflow 等の依存競合が確定した。 |
 | `class_abi_mismatch` | 受理後の照合において、有効 Deployment の weighted Version が本 `className` の Workflow class ABI を満たさないことが確定した。 |
-| `retirement_failed` | 削除時に実行中 context の物理的停止または owner fencing を確認できなかった。 |
+| `retirement_failed` | 削除時に実行中 context の安全な停止・退役（物理的終了または強制フェンス付きリース境界）または owner fencing を確認できなかった。 |
 | `cleanup_failed` | 削除または失敗後の後始末において、この Workflow UID の instance ID、step 履歴、または未一致 event の purge を完了できなかった。 |
 | `backend_unavailable` | 基盤障害または恒常的な到達不能により、Workflow の確保、再照合、または解放を完了できなかった。 |
 
 ## 6. 参照、所有、削除の範囲 {#ownership}
 
-この Resource が所有するのは、本 Workflow UID、その instance ID 空間、step 履歴、未一致 event キュー、および continuation である。`worker` 参照は同一 Host・同一 Space の `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` に UID で固定され、参照の存在自体は管理操作やデータ面操作の認可を付与しない。
+この Resource が所有するのは、本 Workflow UID、その instance ID 空間、step 履歴、未一致 event キュー、および continuation である。`worker` 参照は同一 Host・同一 Space の `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または第 2 節の規則に従い `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に UID および受理済み exact Form URL で固定され、参照の存在自体は管理操作やデータ面操作の認可を付与しない。
 
 - **`workflowBindings` による本 Resource の削除保護:** 削除未完了の `WorkerVersion` の `workflowBindings` が本 UID を参照している間（weighted か否かを問わない）、Host は本 `DurableWorkflow` の DELETE を副作用前に `409 dependency_conflict` で拒否しなければならない。
 - **参照先 ModuleWorker の削除保護:** 本 `DurableWorkflow` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての非削除フェーズ）、Host は参照先 `ModuleWorker` の DELETE を副作用前に `409 dependency_conflict` で拒否しなければならない。
@@ -187,7 +187,7 @@ interface WorkflowInstance {
 - **`status()`:** 状態は正確に `queued`、`running`、`sleeping`、`waiting`、`complete`、`errored`、`terminated` の 7 値である。`output` は `complete` かつ戻り値が `undefined` でない場合のみ存在し、`error` は `errored` の場合のみ存在する。失敗（`errored`）または強制終了（`terminated`）した instance でも `status()` 自体は成功（resolve）する。`error.reason` は正確に `run_threw`、`step_failed`、`step_limit_exceeded`、`lifetime_exceeded`、`step_definition_mismatch` の 5 値に限る。
 - **`sendEvent(input)` と応答喪失境界:** `type`（1〜256 個の有効な Unicode スカラー値）と任意の `payload`（`DataDocument`）を永続受理し、instance ごとの受理順序を確定してから resolve する。消費完了までは保証しない。terminal instance への送信は `instance_terminal`、未知 ID は `unknown_instance` で拒否する。待機中の一致 wait へ直接引き渡せる場合を除き、未消費イベントは instance あたり最大 **1,024 件** かつ保存形式 `{ type, payload? }` の RFC 8785 canonical UTF-8 総量最大 **1,048,576 bytes** とし、超過時は受理せず `event_queue_full` で拒否する。terminal 遷移時には未一致イベントをすべて purge する。
   - **応答喪失時の重複境界:** `create({ id })` が `instance_exists` による重複排除を提供するのとは異なり、`sendEvent` には重複排除キーが存在しない。したがって、応答喪失後にクライアントが `sendEvent` を再試行した場合、同一内容のイベントが複数回配送され得る（at-least-once）。重複排除が必要なアプリケーションは、`payload` または `type` にアプリケーション固有の識別子を含めて冪等に処理しなければならない。
-- **`terminate()`:** 実行 owner を fence し、将来の continuation を取消し、実行 context が物理的に停止したことを確認してから `terminated` を公開して resolve する。停止を証明できない間は成功を返してはならない。すでに terminal 状態の instance に対する `terminate()` は冪等に成功する。
+- **`terminate()`:** 実行 owner を fence し、将来の continuation を取消し、実行 context の安全な停止・退役（物理的終了確認、または単調 owner fencing token が全 step 履歴・イベントキュー・Binding・外部副作用 capability で同期的に強制遮断され有界実行リース満了もしくは権威ある失効が確認された強制フェンス付きリース境界）を確認してから `terminated` を公開して resolve する。停止・退役を証明できない間は成功を返してはならない。すでに terminal 状態の instance に対する `terminate()` は冪等に成功する。
 
 #### `DataDocument` の厳密な値モデル
 
@@ -260,7 +260,7 @@ interface WorkflowInstanceRun {
 
 - **コンテキスト生成と決定的 Replay:** Host は新しい実行 context ごとに `new Export(env)` を生成し、`instance.run({ instanceId, params? }, step)` を 1 回だけ呼び出す。`env` は選択された Version の宣言済み環境のみを含み（[ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) に従って隔離される）、Host の管理 control を含めない。`run` の戻り値は `DataDocument | undefined`（直接または Promise）であり、`{ output: ... }` のような wrapper を要求しない。`run` が不正な非 `DataDocument` 値（または上限超過）を返却した場合は `run_threw` として terminal `errored` に遷移する。
 - constructor および module 評価を含む step 外のコードは、履歴に対して決定的かつ副作用を持たないように記述しなければならない。replay は常に新しいオブジェクト・クロージャ・module state から開始し、前 context のインメモリ変数や未 settle Promise は引き継がない。
-- 各実行 context は開始時点の有効 Deployment 配分から 1 版を選択して固定する。retry や wake は新しい版を選択し得るため、履歴の step name・効果・出力の互換性はアプリケーション作者の責任とする。Host は履歴を暗黙に書き換えず、検証不能な互換性を保証しない。
+- 各実行 context は開始時点の有効 Deployment 配分から 1 バージョンを選択して固定する。retry や wake は新しいバージョンを選択し得るため、履歴の step name・効果・出力の互換性はアプリケーション作者の責任とする。Host は履歴を暗黙に書き換えず、検証不能な互換性を保証しない。
 - **`step` の共通規則と上限:** `step` は現在の instance / context に束縛され、アプリケーションから `instanceId` を渡さない。`name` およびイベント `type` は 1〜256 個の有効な Unicode スカラー値（孤立サロゲートなし）とする。
   - 同時に重なる複数 step の開始、未 settle の step を残した `run` の settlement、および未完了 step 名の異種再利用は、アプリケーションが catch できない `step_definition_mismatch` として実行を終了する。
   - 完了済みの step 名は、成功・失敗を問わず履歴に記録された結果で replay し、新たな副作用を起こしてはならない。Host は `name` を先に検証し、完了済み名に対する残りの引数は評価・使用しない。
@@ -273,16 +273,16 @@ interface WorkflowInstanceRun {
   - 各試行の結果を履歴へ commit してから次へ進む。失敗後の retry は delay が `0` 秒であっても新しい実行 context で行う。効果の実行後、結果 commit 前に Host が障害停止した場合は効果が重複し得るため、`effect` は冪等に設計しなければならない。
   - **非 `DataDocument` 戻り値の扱い:** `effect()` が `undefined` でも有効な `DataDocument` でもない値（非 plain ルート、関数、`BigInt`、循環参照、孤立サロゲート、上限超過等）を返却した場合、Host は暗黙の型変換や自動リトライを行ってはならず、即座に**再試行不能な終端 step エラー**として `step_failed` を履歴へ記録し、当該 step Promise を `step_failed` で拒否しなければならない。
   - 最終試行まで失敗した場合は `step_failed` を履歴へ記録して拒否する。
-- **`step.sleep(name, seconds)`:** `seconds` は `0..31,536,000` の整数とし、初回実行時に起床期限を固定する。未来の sleep では、Host はまず実行 context を物理的に停止してから `sleeping` を公開し、その context 内の Promise は resolve しない。期限到達後に新しい context で履歴へ成功を記録して resolve する。`0` 秒の sleep は現在の context でそのまま完了する。期限が instance 寿命を超える場合でも、寿命より手前へ短縮してはならない。
-- **`step.waitForEvent(name, { type, timeoutSeconds })`:** オプションオブジェクトは閉じた形であり、`type`（1〜256 Unicode スカラー値）および `timeoutSeconds`（整数 `1..31,536,000`）の双方を必須とする。未知キーまたは不正引数は `TypeError` とする。一致する未消費イベントが存在すれば最古の 1 件を原子的に消費して step 結果と共に commit し、イベントの `payload` そのもの（payload が無ければ `undefined`；`{ payload: ... }` 等の wrapper は返さない）で resolve する。他 type のイベントは保持され、1 イベントを複数の wait へ重複配送してはならない。該当イベントがなければ実行 context を物理的に停止してから `waiting` を公開する。イベント受理時刻と timeout 時刻が同時刻の場合は、timeout 時刻に受理されたイベントが優先される。期限経過後は `wait_timeout` を履歴へ記録し、新しい context で拒否する。
+- **`step.sleep(name, seconds)`:** `seconds` は `0..31,536,000` の整数とし、初回実行時に起床期限を固定する。未来の sleep では、Host はまず実行 context の安全な停止・退役（下記「停止先行の公開と owner fencing」に従う）を確認してから `sleeping` を公開し、その context 内の Promise は resolve しない。期限到達後に新しい context で履歴へ成功を記録して resolve する。`0` 秒の sleep は現在の context でそのまま完了する。期限が instance 寿命を超える場合でも、寿命より手前へ短縮してはならない。
+- **`step.waitForEvent(name, { type, timeoutSeconds })`:** オプションオブジェクトは閉じた形であり、`type`（1〜256 Unicode スカラー値）および `timeoutSeconds`（整数 `1..31,536,000`）の双方を必須とする。未知キーまたは不正引数は `TypeError` とする。一致する未消費イベントが存在すれば最古の 1 件を原子的に消費して step 結果と共に commit し、イベントの `payload` そのもの（payload が無ければ `undefined`；`{ payload: ... }` 等の wrapper は返さない）で resolve する。他 type のイベントは保持され、1 イベントを複数の wait へ重複配送してはならない。該当イベントがなければ実行 context の安全な停止・退役（下記「停止先行の公開と owner fencing」に従う）を確認してから `waiting` を公開する。イベント受理時刻と timeout 時刻が同時刻の場合は、timeout 時刻に受理されたイベントが優先される。期限経過後は `wait_timeout` を履歴へ記録し、新しい context で拒否する。
 - **Step Host Error の由来とプロパティ規約:** `step_failed` および `wait_timeout` の Host Error は、正確な snake_case 文字列の `name` を own・読取専用（`writable: false`）・非列挙（`enumerable: false`）プロパティとして持ち、その由来は当該 Error オブジェクトおよび実行 context に非公開で紐づけられる。同一 Error オブジェクトの再 throw は由来を保持するが、`name` 文字列だけをコピーした別の `Error` オブジェクトは由来を持たない。未捕捉の本物の `step_failed` のみが terminal `errored` の `reason: "step_failed"` となり、未捕捉の `wait_timeout`、`TypeError`、または偽造・通常エラーは `reason: "run_threw"` となる。アプリケーションが step エラーを catch して適切に処理すれば、`run` は継続して `complete` に至ることができる。
-- **停止先行の公開と owner fencing:** `sleeping`、`waiting`、または任意の terminal 状態（`complete`、`errored`、`terminated`）を公開する前に、Host は実行コードの物理的停止を確認し、古い owner の commit を fence しなければならない。遷移後の状態を先に公開してから実行コードを停止してはならない。
+- **停止先行の公開と owner fencing:** `sleeping`、`waiting`、または任意の terminal 状態（`complete`、`errored`、`terminated`）を公開する前に、Host は実行コードの安全な停止・退役（物理的終了確認、または単調 owner fencing token の同期強制遮断と有界リース／失効境界）を確認し、古い owner の commit を fence しなければならない。遷移後の状態を先に公開してから実行コードを停止してはならない。
 - **terminal 履歴の保持期間:** terminal 遷移した instance の ID および履歴は、terminal 遷移から**少なくとも 2,592,000 秒（30 日）**保持しなければならない。保持期間経過後は Host が破棄してよく、以後の `get()` は `unknown_instance` を返し得る。本 `DurableWorkflow` Resource に対する明示的な DELETE の成功のみが、保持期間満了前の早期 purge を許す唯一の例外である。
 
-## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
 `spec`、参照オブジェクト、`observed`、`output`、Caller Binding 入力オブジェクト、および step オプションオブジェクトは閉じた形であり、未知のフィールドを拒否しなければならない（無視・保存・転送してはならない）。本 Form URL に新しい入力、status、step 種別、または失敗意味を暗黙に追加してはならず、契約変更には新しい Form URL を発行する。
 
-本版（`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/DurableWorkflow/0.3.0/` から完全に独立した契約である。旧版 URL との同一視、リダイレクト、暗黙の読み替え、および自動移行を行ってはならない。本版と旧版の Resource は別個の Resource UID、別個の instance ID 空間、および別個の step 履歴・イベントキューを持つ。
+本バージョン（`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/DurableWorkflow/0.3.0/` から完全に独立した契約である。旧バージョン URL との同一視、リダイレクト、暗黙の読み替え、および自動移行を行ってはならない。本バージョンと旧バージョンの Resource は別個の Resource UID、別個の instance ID 空間、および別個の step 履歴・イベントキューを持つ。
 
 本仕様の公開は、いかなる Host または Provider による対応、実装、容量、性能、可用性、料金、またはアプリケーション稼働も保証しない。

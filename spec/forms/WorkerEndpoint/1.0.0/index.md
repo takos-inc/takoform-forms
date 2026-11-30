@@ -13,7 +13,7 @@ hostApi: forms.takoform.com/v2
 
 この Resource の CRUD、認可、世代管理、Problem Details、Operation 状態遷移、および管理操作の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。特定の Host 実装、DNS 事業者、証明書発行機関、またはクラウド基盤を前提としない。
 
-この版の正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（create、read、update、delete、単一占有、不変出力、回復および所有境界）を実装し適合する場合に限り、この Form URL に対する `GET /support` で `supported: true` を宣言しなければならない。
+このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（create、read、update、delete、単一占有、不変出力、回復および所有境界）を実装し適合する場合に限り、この Form URL に対する `GET /support` で `supported: true` を宣言しなければならない。
 
 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」等の表現は規範要件を表す。「例（非規範）」または「注記（非規範）」と明示した記述および JSON 例は理解を助ける情報提供であり、規範ではない。
 
@@ -23,7 +23,7 @@ hostApi: forms.takoform.com/v2
 
 | フィールド | 要件、既定値、範囲 | 作成後の変更 |
 | --- | --- | --- |
-| `worker` | 必須の `{ "resourceUid": "<uid>" }`。同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) Resource を参照する。`resourceUid` は Host API v2 の非空 UID 文字列でなければならない。既定値なし。 | Attachment UID の存続中不変。変更するには既存 Resource を削除し、新しい Resource を作成しなければならない。 |
+| `worker` | 必須の `{ "resourceUid": "<uid>" }`。同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）Resource を参照する。`resourceUid` は Host API v2 の非空 UID 文字列でなければならない。既定値なし。 | Attachment UID の存続中不変。変更するには既存 Resource を削除し、新しい Resource を作成しなければならない。 |
 
 `spec` に未知のフィールド、重複キー、`null`、配列、プリミティブ値、または不正な参照オブジェクトが含まれる場合、Host は副作用を起こす前に `400 invalid_request`（HTTP / JSON 構文・エンベロープ違反）または `422 invalid_spec`（スキーマ・型・値違反）で拒否しなければならない。同一 `spec` の比較は `worker.resourceUid` の厳密一致で行う。Host が Offering を提供する場合も、それは Host API v2 共通の選択であり `spec` の一部ではない。
 
@@ -37,7 +37,7 @@ hostApi: forms.takoform.com/v2
 }
 ```
 
-参照先 `ModuleWorker` には、有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）が、宣言・export 済みの `fetch` handler または検証済みの `assets` によって HTTP 要求へ応答できなければならない。
+参照先 `ModuleWorker` には、有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）が、宣言・export 済みの `fetch` handler または検証済みの `assets` によって HTTP 要求へ応答できなければならない。
 
 ## 3. 秘密入力 {#private-inputs}
 
@@ -67,7 +67,7 @@ CREATE が受理された（`202`）後、Host は次の 2 フィールドから
 }
 ```
 
-ホスト名のサフィックス、DNS 事業者、内部配置、および IP アドレスはポータブルな契約値ではなく、クライアントが依存してはならない。`hostname` と `url` は Resource UID の存続中不変であり、[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) の版切替、Host の内部移動、または基盤移行によって変化してはならない。Host が同一 UID に対して割当て済みアドレスを維持できない場合、アドレスを暗黙に差し替えてはならず、既存 Attachment を削除した上で利用者が新しい Resource UID として作り直す手順を取らなければならない。
+ホスト名のサフィックス、DNS 事業者、内部配置、および IP アドレスはポータブルな契約値ではなく、クライアントが依存してはならない。`hostname` と `url` は Resource UID の存続中不変であり、[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) のバージョン切替、Host の内部移動、または基盤移行によって変化してはならない。Host が同一 UID に対して割当て済みアドレスを維持できない場合、アドレスを暗黙に差し替えてはならず、既存 Attachment を削除した上で利用者が新しい Resource UID として作り直す手順を取らなければならない。
 
 ### 4.2 観測状態と利用可能状態 {#readiness}
 
@@ -96,16 +96,16 @@ CREATE が受理された（`202`）後、Host は次の 2 フィールドから
 ## 5. 操作とライフサイクル {#lifecycle}
 
 - **CREATE（作成）:** Host API v2 の認可および入力検証に加え、Host は副作用を起こす前に次をすべて検証しなければならない。
-  1. `spec.worker.resourceUid` が同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) を指し、呼出主体が利用権限を持つこと。
-  2. **単一 Endpoint 占有:** 参照先 `ModuleWorker` に対して削除未完了の `WorkerEndpoint`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ、および受理済み未完了の CREATE Operation を含む）が他に存在しないこと。1 つの `ModuleWorker` に存在できる未削除の `WorkerEndpoint` は最大 1 つであり、2 つ目の CREATE は副作用前に `409 dependency_conflict` で拒否し、既存 Endpoint を変更してはならない。
-  3. **Deployment 整合性:** 参照先 `ModuleWorker` に有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または `ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) が宣言・export 済み `fetch` または検証済み `assets` で HTTP 要求に応答できること。有効な Deployment が存在しない場合、または HTTP 応答能力を欠く weighted Version が含まれる場合は、副作用前に `409 dependency_conflict` で拒否しなければならない。対象 Deployment が非終端の更新・削除 Operation を進行中で整合性を確定できない場合は、副作用前に `409 resource_busy` で拒否しなければならない。
+  1. `spec.worker.resourceUid` が同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）を指し、呼出主体が利用権限を持つこと（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。
+  2. **単一 Endpoint 占有:** 参照先 `ModuleWorker` に対して削除未完了の `WorkerEndpoint`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ、および受理済み未完了の CREATE Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`observedGeneration === 0`、非終端 Operation なし、かつホスト名予約・外部経路・TLS の副作用が一切生じていないことが証明済みの未成立 `error` Resource を除く）が他に存在しないこと。上記例外を除き、1 つの `ModuleWorker` に存在できる未削除の `WorkerEndpoint` は最大 1 つであり、枠が占有されている間の 2 つ目の CREATE は副作用前に `409 dependency_conflict` で拒否し、既存 Endpoint を変更してはならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に単一 Endpoint 占有と有効 Deployment 整合性を改めて検証しなければならない。
+  3. **Deployment 整合性:** 参照先 `ModuleWorker` に有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）が宣言・export 済み `fetch` または検証済み `assets` で HTTP 要求に応答できること。有効な Deployment が存在しない場合、または HTTP 応答能力を欠く weighted Version が含まれる場合は、副作用前に `409 dependency_conflict` で拒否しなければならない。対象 Deployment が非終端の更新・削除 Operation を進行中で整合性を確定できない場合は、副作用前に `409 resource_busy` で拒否しなければならない。
   受理後、Host は一意な `hostname` と `url` を永続的に割り当て、TLS および active Deployment への経路を収束させる。
 - **READ（取得）:** Attachment の管理記録、`spec`、最後に確定した `observed`、および割当て済みの `output` を返す。`GET` は経路や TLS の変更、新規割当て、または強制的なバックエンド変更を起こしてはならない。管理記録が存在する間、経路側の一時的な不在や障害を `404` に置き換えてはならない。
 - **UPDATE（更新）:** `spec` の全体置換を行う。`worker.resourceUid` の変更は副作用前に `422 invalid_spec` で拒否しなければならない。同一 `worker.resourceUid` かつ新しい `Idempotency-Key` による `PUT` は、Host API v2 に従い新しい generation と Operation を作成し、有効な `WorkerDeployment` の全 weighted Version の HTTP 応答条件を再確認した上で、既存の `hostname` と `url` を保ったまま TLS と経路状態を収束させる。UPDATE によって `hostname` やスキームを変更してはならない。
 - **DELETE（削除）:** この Attachment が管理する Worker 固有の経路、ホスト名バインディング、およびホスト名予約を解除する。参照先 `ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、および他の Attachment を削除・変更してはならない。
   - **削除完了と共有ワイルドカード TLS の境界:** Host は Worker 固有の経路およびホスト名予約の不在を確実に確認するまで DELETE を `succeeded` にしてはならず、確認できない間（`deleting` / `reconciling` / `effect: "unknown"`）は単一 Endpoint 占有を当該 UID 上に維持しなければならない。一方で、Host が複数 Endpoint 間で共有するワイルドカード TLS 証明書自体は、当該 Worker 固有の経路・バインディング・ホスト名予約が完全に解除された後も Host 上に残存してよい。DELETE が完了して初めて単一 Endpoint 占有が解放され、利用者は必要に応じて新しい UID と新しい割当てアドレスで `WorkerEndpoint` を再作成できる。
 
-**Deployment 変更・削除との結合:** 削除未完了の `WorkerEndpoint` が存在する間、参照先 `ModuleWorker` の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（および `ModuleWorker/1.0.0/` を明示的対象とする将来の有効な `WorkerDeployment` Form URL）を HTTP 応答能力のない Version 構成へ更新する要求、および当該有効 `WorkerDeployment` 自体を削除する要求は、いずれも副作用前に `409 dependency_conflict` で拒否しなければならない。これにより、公開中の固定経路が宛先のない孤児経路になることを防ぎ、入口（Endpoint）を先に削除してから Deployment を削除する安全な後始末順序を保証する。
+**Deployment 変更・削除との結合:** 削除未完了の `WorkerEndpoint`（ただし上記 CREATE 第 2 項の未成立・無効果の `error` フェーズ例外に該当する Resource を除く）が存在する間、参照先 `ModuleWorker` の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（および受理済み `spec.worker` の Form URL を明示的対象とする将来の有効な `WorkerDeployment` Form URL）を HTTP 応答能力のない Version 構成へ更新する要求、および当該有効 `WorkerDeployment` 自体を削除する要求は、いずれも副作用前に `409 dependency_conflict` で拒否しなければならない。これにより、公開中の固定経路が宛先のない孤児経路になることを防ぎ、入口（Endpoint）を先に削除してから Deployment を削除する安全な後始末順序を保証する。
 
 ## 6. 応答喪失時の回復、並行制御、エラーコード {#recovery}
 
@@ -131,9 +131,9 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 この Resource が所有するのは、Host が割り当てた 1 つの HTTPS endpoint、そのホスト名予約、および当該 Attachment が管理する経路バインディングだけである。
 
-`spec.worker` は `{ "resourceUid": "<uid>" }` の閉じた参照オブジェクトであり、同一 Host・同一 Space に存在し Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` と完全一致する Resource だけを指す。Host は参照先を名前や内部 ID から再解決してはならない。参照の存在自体は Host 管理操作やデータ面の認可を付与しない。
+`spec.worker` は `{ "resourceUid": "<uid>" }` の閉じた参照オブジェクトであり、同一 Host・同一 Space に存在し Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）と完全一致する Resource だけを指す（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。Host は参照先を名前や内部 ID から再解決してはならない。参照の存在自体は Host 管理操作やデータ面の認可を付与しない。
 
-削除の影響範囲はこの Endpoint Attachment とそれが管理する経路・ホスト名予約の解除だけに限定される。`ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、および他の Attachment を連鎖削除・変更してはならない。逆に、削除未完了の `WorkerEndpoint` が存在する間、参照先 `ModuleWorker` およびその有効 `WorkerDeployment` の削除は副作用前に `409 dependency_conflict` で拒否されなければならない。
+削除の影響範囲はこの Endpoint Attachment とそれが管理する経路・ホスト名予約の解除だけに限定される。`ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、および他の Attachment を連鎖削除・変更してはならない。逆に、削除未完了の `WorkerEndpoint` が存在する間、参照先 `ModuleWorker` の削除は副作用前に `409 dependency_conflict` で拒否されなければならず、有効 `WorkerDeployment` の削除も第 5 節の未成立・無効果の `error` フェーズ例外を除き `409 dependency_conflict` で拒否されなければならない。
 
 ## 8. Interface、Binding、未知のフィールド {#interface}
 
@@ -141,8 +141,8 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 `spec`、参照オブジェクト（唯一の許容キーは `resourceUid`）、`observed`、および `output` はすべて閉じたスキーマである。未知のフィールドは拒否しなければならず、無視・保存・転送してはならない。
 
-## 9. 旧版との境界および非保証 {#compatibility}
+## 9. 旧バージョンとの境界および非保証 {#compatibility}
 
-`https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/` は版固定の独立した規範仕様であり、旧版 `https://edge.forms.takoform.com/forms/WorkerEndpoint/0.3.0/` のバイト列や意味を変更しない。旧版 Resource の本版への自動移行、読み替え、または旧版 `ModuleWorker` 参照の暗黙受入れを行ってはならない。将来の入力、`observed`、`output`、または動作意味の変更には新しい Form URL を発行する。
+`https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/` はバージョン固定の独立した規範仕様であり、旧バージョン `https://edge.forms.takoform.com/forms/WorkerEndpoint/0.3.0/` のバイト列や意味を変更しない。旧バージョン Resource の本バージョンへの自動移行、読み替え、または旧バージョン `ModuleWorker` 参照の暗黙受入れを行ってはならない。将来の入力、`observed`、`output`、または動作意味の変更には新しい Form URL を発行する。
 
 本文書の存在・公開は、いかなる Host または Provider の対応、稼働、容量、SLA、または外部ネットワークからの到達性も保証しない。

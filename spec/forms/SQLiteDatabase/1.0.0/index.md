@@ -108,7 +108,7 @@ Database Resourceは自身のdatabase、schema、migration ledger、全行およ
 
 ## 7. Worker Binding 契約 {#interface}
 
-[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `sqliteBindings` からこのResourceをUIDで参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterface版やデータ操作用のHost HTTP endpointを持たない。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `sqliteBindings` からこのResourceをUIDで参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterfaceバージョンやデータ操作用のHost HTTP endpointを持たない。
 
 ```ts
 type EdgeSqlBlobValue = {
@@ -228,10 +228,10 @@ HostはSQLiteのparserおよびauthorizer等の構文・実作用検査機構に
 | `busy` | 書込み競合またはロック競合により呼出し全体をrollbackした再試行可能な競合結果。 |
 | `backend_unavailable` | 実行先databaseバックエンド障害、到達不能、タイムアウト等で操作を完了できない場合。 |
 
-## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
 `spec`、`observed`、`Statement`、`EdgeSqlBlobValue` object、および各位置引数は閉じた形であり、未定義の未知フィールドや未知引数を拒否する（無視・保持・転送しない）。`Row` の列名はSQL結果ごとに異なるが、128 UTF-8 byte以内の重複のない有効なUTF-8文字列と許可された `EdgeSqlValue` のみを含む。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。SQL値モデルやtransactionの意味を変更する場合は新しいForm URLを公開する。
 
-本版（`https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/SQLiteDatabase/0.2.0/` から独立した契約である。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行わない。
+本バージョン（`https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/SQLiteDatabase/0.2.0/` から独立した契約である。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行わない。
 
 本仕様の公開は、特定Hostまたは特定Providerによる対応・実装、容量、性能、可用性、料金、アプリケーション稼働を保証しない。

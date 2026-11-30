@@ -11,7 +11,7 @@ hostApi: forms.takoform.com/v2
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-`SQLiteMigrationSet` は、順序付きSQL migration fileの正確なバイト列をcontent-addressedに検証・保管する不変Resourceである。本Formはバイト列の保管（custody）だけを所有し、SQL文の解析、PRAGMAやschema introspectionの許可判定、および対象database上での実行可否の検査を行わない。そのため、custodyおよび入力の契約に変更がない限り、将来の `SQLiteMigrationApplication/1.x` 版が本Form（`SQLiteMigrationSet/1.0.0`）をそのまま参照してよく、SQL実行規則の改定だけで `SQLiteMigrationSet` の不要な版上げを要求しない。
+`SQLiteMigrationSet` は、順序付きSQL migration fileの正確なバイト列をcontent-addressedに検証・保管する不変Resourceである。本Formはバイト列の保管（custody）だけを所有し、SQL文の解析、PRAGMAやschema introspectionの許可判定、および対象database上での実行可否の検査を行わない。そのため、custodyおよび入力の契約に変更がない限り、将来の `SQLiteMigrationApplication/1.x` バージョンが本Form（`SQLiteMigrationSet/1.0.0`）をそのまま参照してよく、SQL実行規則の改定だけで `SQLiteMigrationSet` の不要なバージョン更新を要求しない。
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/` である。末尾スラッシュまで含む完全な文字列一致を識別子とし、URLの正規化、リダイレクト、または別名による置換を行ってはならない。
 
@@ -141,10 +141,10 @@ Hostは入力URLだけを根拠に取得権限を得てはならない。バイ�
 - 選択ポリシーの許可先を確認し、実接続IPを許可範囲内へ固定または照合すること。
 - HTTPS hostname検証およびTLS証明書検証を維持すること。
 - 許可されないprivate、loopback、link-local、multicast、reserved、およびmetadata-service address（IPv4-mapped IPv6表記を含む）への接続を拒否すること。
-- userinfo、query、fragmentを拒否し、呼出者の認証情報を送信せず、Host保持認証を別originへ転送しないこと。
-- HTTP redirectを追従しないこと。
+- 入力 `spec.artifact.url` および manifest 内 `files[].url` で userinfo、query、fragment を拒否し、呼出者の認証情報を送信せず、Host 保持認証を別 origin へ転送しないこと。
+- 公開 HTTPS からの取得（GitHub Releases 等の CDN 配信を含む）において、次の全条件を毎ホップ強制する場合に限り、HTTP `301`・`302`・`303`・`307`・`308` リダイレクトを追従してよい（かつ公開 HTTPS では追従を推奨する）：(a) 最大 5 ホップ以内、(b) すべての遷移先が `https:` スキームかつ userinfo なし（`http:` へのダウングレード禁止）、(c) 毎ホップで DNS 解決・admission policy・TLS 検証・上記禁止 IP 範囲拒否を再実施、(d) 呼出者認証および Host 保持認証をリダイレクト先へ一切転送しない（Host 保持認証を用いる private allowlist origin からの別 origin リダイレクトは拒否）、(e) 遷移先 URL に含まれ得る一時的な CDN クエリ文字列を `spec`・`observed`・通常ログへ露出せず、最終 HTTP `200` 応答本文を厳密な `sha256` と照合すること。条件を満たさないリダイレクトは失敗（`artifact_unavailable`）とすること。
 - `Accept-Encoding: identity` 相当を要求し、`identity` 以外の `Content-Encoding` を拒否すること。
-- HTTP `200` 以外を失敗とすること。
+- 最終 HTTP `200` 以外を失敗とすること。
 - SHA-256計算はHTTP transfer framing除去後、文字デコード前の厳密な応答本文バイト列に対して行うこと。
 - 有限のHostタイムアウトを設け、manifest `1 MiB`、各ファイル `16 MiB`、全ファイル合計 `128 MiB` の上限を超過する前に読取りを停止すること。
 - 到達不能またはポリシー不適合の取得元を拒否してよいが、別内容で代替してはならない。
@@ -166,7 +166,7 @@ HTTP受付時の同期拒否はHost API v2のProblem Details（`400 invalid_requ
 | `error.code` | 発生条件 |
 | --- | --- |
 | `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元Resource（`SQLiteMigrationApplication` 等）が残存していることが確定した場合。 |
-| `artifact_unavailable` | ネットワーク障害、タイムアウト、HTTP `200` 以外の応答、redirect、ポリシー拒否、または取得元到達不能によりmanifestもしくはファイルを取得できない場合。 |
+| `artifact_unavailable` | ネットワーク障害、タイムアウト、最終 HTTP `200` 以外の応答、許容されない redirect（ホップ上限超過・HTTPS ダウングレード・認証転送・ポリシー違反等）、ポリシー拒否、または取得元到達不能によりmanifestもしくはファイルを取得できない場合。 |
 | `artifact_invalid` | digest不一致、不正JSON、重複キー、manifestまたはファイルのUTF-8 BOM・不正UTF-8、未知フィールド、不正 `path`、重複 `path`、`"application/sql"` 以外の `mediaType`、空 `files` 配列、または `identity` 以外の `Content-Encoding`。 |
 | `artifact_too_large` | manifestが `1 MiB`、個別ファイルが `16 MiB`、全ファイル合計が `128 MiB`、または `files` 要素数が `512`（あるいはHostの公開上限）を超過した場合。 |
 | `backend_unavailable` | Hostの永続保管領域障害または内部基盤障害により、永続保持・再照合を完了できなかった場合。 |
@@ -184,10 +184,10 @@ HTTP受付時の同期拒否はHost API v2のProblem Details（`400 invalid_requ
 
 本Formが必要とする、または提供する実行時InterfaceおよびWorker JavaScript Bindingは存在しない。Hostのartifact取得能力はHost実装側の責任であり、このResourceがportableな通信権限や実行権限を付与するものではない。利用者は明示的な [SQLiteMigrationApplication 1.0.0](../../SQLiteMigrationApplication/1.0.0/) の管理操作を通じてのみ、保持されたSQLファイルをdatabaseへ適用する。
 
-## 8. 未知フィールド、旧版との境界、拡張 {#compatibility}
+## 8. 未知フィールド、旧バージョンとの境界、拡張 {#compatibility}
 
 `spec`、`artifact`、manifest、manifest内の各file object、`observed`、および `output` は閉じた形であり、未知のフィールドがあれば拒否しなければならない（無視・保存・転送してはならない）。ResourceおよびOperation共通エンベロープの未知フィールドは [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。`files` 配列の順序はmigration順として意味を持ち、厳密に保持しなければならない。拡張用フィールドは存在しない。
 
-本版（`https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`）は、旧版 `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/0.2.0/`、`https://edge.forms.takoform.com/forms/SQLiteMigrationSet/0.3.0/`、および `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/0.4.0/` とは独立した版固定Form URLである。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行ってはならない。
+本バージョン（`https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`）は、旧バージョン `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/0.2.0/`、`https://edge.forms.takoform.com/forms/SQLiteMigrationSet/0.3.0/`、および `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/0.4.0/` とは独立したバージョン固定Form URLである。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行ってはならない。
 
-本FormはSQL文を解析しないため、将来の `SQLiteMigrationApplication/1.x` 版が保管契約を変えずに本版を参照してよい。一方、構造、サイズ上限、`path` 規則、またはcustodyのライフサイクル意味を変更する場合は新しいForm URLを発行しなければならず、既存の版固定Form URLのバイト列および意味を変更してはならない。本仕様の公開は、いかなるHostまたはProviderによる対応・実装、容量、可用性、または取得元へのアクセス許可も保証しない。
+本FormはSQL文を解析しないため、将来の `SQLiteMigrationApplication/1.x` バージョンが保管契約を変えずに本バージョンを参照してよい。一方、構造、サイズ上限、`path` 規則、またはcustodyのライフサイクル意味を変更する場合は新しいForm URLを発行しなければならず、既存のバージョン固定Form URLのバイト列および意味を変更してはならない。本仕様の公開は、いかなるHostまたはProviderによる対応・実装、容量、可用性、または取得元へのアクセス許可も保証しない。

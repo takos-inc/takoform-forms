@@ -29,8 +29,8 @@ Hostは `create`、`read`、`update`、`delete` の全管理操作および §5 
 
 | フィールド | 型・制約 | 既定値 | 作成後 |
 | --- | --- | --- | --- |
-| `database` | `{ "resourceUid": string }`。Host API v2で定義する不透明で空でないUID。参照先ResourceのForm URLは [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/` と完全一致しなければならない。 | なし（必須）。 | 不変。 |
-| `migrationSet` | `{ "resourceUid": string }`。不透明で空でないUID。参照先ResourceのForm URLは [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/` と完全一致しなければならない。 | なし（必須）。 | 不変。 |
+| `database` | `{ "resourceUid": string }`。Host API v2で定義する不透明で空でないUID。参照先ResourceのForm URLは [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`（または `SQLiteDatabase/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであって、Hostが双方の正規Form URLを明示的に実装するもの。受理時はそのexact Form URLを封入・固定し暗黙昇格しない）と完全一致しなければならない。 | なし（必須）。 | 不変。 |
+| `migrationSet` | `{ "resourceUid": string }`。不透明で空でないUID。参照先ResourceのForm URLは [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`（または `SQLiteMigrationSet/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであって、Hostが双方の正規Form URLを明示的に実装するもの。受理時はそのexact Form URLを封入・固定し暗黙昇格しない）と完全一致しなければならない。 | なし（必須）。 | 不変。 |
 
 UIDは大文字・小文字を区別する不透明な文字列であり、内容を解釈し直したり、名前・path・slug・digestで置き換えたりしてはならない。各参照objectは `resourceUid` のみを持たなければならない。別のdatabaseまたは別のMigration Setへの差替えを更新として受け付けてはならず、新しい組合せには別の `SQLiteMigrationApplication` Resourceを作成しなければならない。
 
@@ -206,7 +206,7 @@ migration fileのbyte上限は [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationS
 両参照の形は `{ "resourceUid": string }` である。UIDは不透明で空でなく、Hostは参照ごとに次のすべてを検査しなければならない。
 
 - 参照先Resourceが同一Host・同一Spaceに属すること。
-- 参照先ResourceのForm URLが §2 で定める版固定 `1.0.0` URLと完全一致すること。
+- 参照先ResourceのForm URLが §2 で定めるバージョン固定 `1.0.0` URL（または対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであってHostが双方の正規Form URLを明示的に実装するもの）と完全一致し、受理時のexact Form URLで固定されていること。
 - 呼出者にその個別Resourceを読み取る・利用する権限があること。
 - 参照先Resourceが削除中・削除済みでないこと（`SQLiteMigrationSet` については全ファイルのバイト列とdigestを検証できること）。
 
@@ -233,10 +233,10 @@ DELETE /resources/{resourceUid} (expectedGeneration, idempotencyKey): Operation<
 
 HTTP path、header名、Operationフィールド、HTTP status、およびProblem Detailsの完全な構文は [Host API v2](https://takoform.com/spec/host-api/v2/http) が定める。本Formは別のHTTP routeを追加しない。同一 `spec` の `PUT` も新しいgenerationとOperationを必ず生成し、両参照とdatabaseのmigration ledgerを再照合・再調整する。`DELETE` はApplication Resourceだけに作用し、schema、データ、およびledgerを巻き戻さない。
 
-## 8. 未知フィールド、旧版との境界、拡張 {#compatibility}
+## 8. 未知フィールド、旧バージョンとの境界、拡張 {#compatibility}
 
 `spec` は `database` と `migrationSet` のみ、各参照objectは `resourceUid` のみを持つ閉じた形である。未知フィールド、余分な `name` / `kind` / `apiVersion` / locator、`privateInputs` を拒否しなければならない。`observed` は未観測時の空object `{}`、または §4 で定める全5フィールド（および各entryの `path`・`sha256` のみ）を持つ閉じたobjectに限られ、Hostは余分な観測フィールドや不完全な配列を返してはならない。`output` は常に `{}` である。Host API Resource/Operation共通エンベロープの未知拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
 
-本版（`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`）は、旧版 `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.2.0/`、`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.3.0/`、および `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.4.0/` とは独立した版固定Form URLである。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行ってはならない。
+本バージョン（`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`）は、旧バージョン `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.2.0/`、`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.3.0/`、および `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.4.0/` とは独立したバージョン固定Form URLである。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行ってはならない。
 
 参照形式、履歴・ledgerの意味、許可SQL/PRAGMA/introspectionの境界、または削除の意味を変更する場合は、新しいForm URLを発行しなければならない。本仕様の公開は、いかなるHostまたはProviderによる対応・実装、容量、可用性、またはアプリケーション稼働も保証しない。

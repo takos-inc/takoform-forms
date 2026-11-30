@@ -31,10 +31,10 @@
 
 `0.x` 系では段階的な機能追加と後方保持の過程で、参照先バージョンの複線分岐が累積した（例: `ObjectBucket 0.2.0 | 0.3.0`、`Container 0.1.0 | 0.2.0`、`WorkerVersion 0.5.0..0.8.0`、`WorkerDeployment 0.4.0..0.7.0`、`SQLiteMigrationSet 0.2.0..0.4.0`）。全 18 種の `1.0.0` 仕様書候補ではこれら過渡的な複線分岐を持ち込まず、**Clean `1.0.0` Cohort** として整理した。
 
-- **相互参照の `1.0.0/` 一本化**: `1.0.0` の各 Form は、他 Form を参照するとき `https://edge.forms.takoform.com/forms/<Kind>/1.0.0/` の完全 URL のみを対象とする。
-  - [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) は [`ObjectBucket 1.0.0`](../spec/forms/ObjectBucket/1.0.0/index.md) および [`Container 1.0.0`](../spec/forms/Container/1.0.0/index.md) を含む全 10 種の参照先を `1.0.0/` に一本化した。
-  - [`WorkerDeployment 1.0.0`](../spec/forms/WorkerDeployment/1.0.0/index.md) は [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) のみを選択対象とする。
-- **将来 `1.x` 拡張向け不変原則の維持**: `1.0.0` 時点の参照先を単一化しつつも、「参照対象 UID と exact Form URL の封じ込みおよび不変 snapshot 保持」「同一 `ModuleWorker` 上の single-active fence」「`SQLiteMigrationSet` の custody 専用境界」といった原則自体は規範として維持し、将来の `1.x` 拡張時に不要な連鎖バンプや参照破壊を起こさない設計とした。
+- **相互参照の `1.0.0/` 既定一本化**: `1.0.0` の各 Form は、他 Form を参照するときの既定対象を `https://edge.forms.takoform.com/forms/<Kind>/1.0.0/` の完全 URL に一本化し、`0.x` の複線分岐を持ち込まない。
+  - [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) は [`ObjectBucket 1.0.0`](../spec/forms/ObjectBucket/1.0.0/index.md) および [`Container 1.0.0`](../spec/forms/Container/1.0.0/index.md) を含む全 10 種の既定参照先を `1.0.0/` に一本化した。
+  - [`WorkerDeployment 1.0.0`](../spec/forms/WorkerDeployment/1.0.0/index.md) は [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) を既定の選択対象とする。
+- **将来 `1.x` 拡張向け不変原則と明示的後方互換ルール**: `1.0.0` 時点の既定参照先を `1.0.0/` に一本化しつつ、「参照対象 UID と受理済み exact Form URL の封じ込みおよび不変 snapshot 保持」「同一 `ModuleWorker` 上の single-active fence」「`SQLiteMigrationSet` の custody 専用境界」に加え、将来の `1.x` Form が自身の規範仕様で `1.0.0/` 対象契約に対する後方互換な追加的後継であることを明示宣言し、Host が双方の正規 Form URL を明示的に実装する場合に exact URL 一致で受理・封入する規則を統一し、将来の `1.x` 拡張時の連鎖バージョン更新爆発を防止した。
 
 ### 2.2 6 観点の統一レビュー基準
 
@@ -46,7 +46,7 @@
 | 2. 出力（`output` / `observed`） | 初期値・更新境界・確定時点・不変 snapshot の一致範囲を明記する。未設定や未確定と空値の区別を曖昧にしない。 |
 | 3. ライフサイクル（CREATE / PUT / DELETE） | 不変フィールド変更時の副作用前拒否と置換（Replace）手順を明記する。同一 `spec` PUT の冪等・非再取得再照合、削除保護（依存先存在時の `409 dependency_conflict`）、削除後の再登録境界を対称化する。 |
 | 4. 失敗と応答喪失回復 | 管理面 lost-ACK、`reconciling` 状態遷移、`effect` の厳密定義、受理後 Operation の `error.code` 閉集合、および副作用前拒否と受理後失敗の切り分けを完備する。 |
-| 5. Interface / Binding | TypeScript 型定義、ランタイム引数検証エラー（`TypeError` とドメインエラーの分離）、空入力・上限超過境界、退役・ドレイン時の隔離（例: `ctx.waitUntil` 隔離、in-flight batch 世代分離、物理退役ソケット終端）を明記する。 |
+| 5. Interface / Binding | TypeScript 型定義、ランタイム引数検証エラー（`TypeError` とドメインエラーの分離）、空入力・上限超過境界、退役・ドレイン時の隔離（例: `ctx.waitUntil` 隔離、in-flight batch 世代分離、安全な退役・強制フェンス付きリース境界、Container ソケット物理終端）を明記する。 |
 | 6. `0.x` 境界 | `0.x` の誤記（旧 `v1` 記法・他 Form コピペ等）を修正し、`0.x` との非自動移行および完全 URL 独立性を明記する。Host 固有語彙を排除し Host 中立な表現に整える。 |
 
 ### 2.3 W3C TR / ActivityPub 水準の引用可能仕様規約
@@ -58,15 +58,29 @@
 - **規範記述と非規範記述の明示分離**: 「〜しなければならない」（MUST）、「〜してはならない」（MUST NOT）、「〜してよい」（MAY）の規範語と、理解補助の `例（非規範）`・`注記（非規範）`（または `注（非規範）`）を明示的に分離し、非規範記述が適合要件を追加・緩和・変更しないことを明記する。
 - **Clean `1.0.0` Cohort 相対クロスリンク**: 全 18 種を通じて他 Form へのアクティブな参照リンクはすべてクリック可能な相対リンク（`../../<Kind>/1.0.0/` および節アンカー）で統一されており、`0.x` へのアクティブな相対リンク依存は **0 件** である。
 
+### 2.4 凍結前フィードバック反映（実装・実運用に基づく 7 項目の改善）
+
+参照 Host（Takoserver WfP）・実アプリ（Yurucommu v2）・Provider 5 の実装および実機検証から得た 7 件の設計フィードバックを、凍結前の全該当 `1.0.0` 仕様書候補へ反映した。
+
+| # | 改善内容 | 反映先 `1.0.0` 仕様書候補 |
+| --- | --- | --- |
+| 1 | **`observed.requiredDnsRecords` の導入**: 未検証または失効したカスタムドメインで必要な `TXT`/`CNAME` レコードを事業者中立な閉じた配列として返せるようにし、API / CLI / OpenTofu だけで DNS 設定を完結可能にした。 | `WorkerCustomDomain` |
+| 2 | **強制フェンス付きリース境界と配備時検証／実行時ホットパスの分離**: サーバレス／isolate 基盤における安全な退役証明として「ランタイムによる物理的終了確認」に加え「単調 epoch／fencing token の同期強制遮断＋有界リース満了／権威ある失効」を明示し（`QueueConsumer` のバッチ lease 期限切れ回収を含む）、不変スナップショット検証は配備時義務・ホットパスは配備証明書＋epoch 照合（および Binding 遅延検証）で適合することを明確化した。 | `ModuleWorker`, `WorkerVersion`, `WorkerDeployment`, `ActorNamespace`, `DurableWorkflow`, `QueueConsumer`, `WorkerCronTrigger` |
+| 3 | **ポータブルデータ面上限の現実化**: 主要クラウド／エッジ基盤と整合するポータブル上限として、`AtLeastOnceQueue.sendBatch` 合計上限を `256,000` bytes（`batch_too_large`）、`ActorNamespace` WebSocket の attachment 上限を `2,048` bytes・最大フレーム／outbound queue を `1,048,576` bytes（1 MiB）・同時接続下限を `1,000`（上限 `10,000`）へ整理した。 | `AtLeastOnceQueue`, `ActorNamespace` |
+| 4 | **Artifact 取得時の安全な HTTPS→HTTPS リダイレクト許容**: GitHub Releases 等の CDN 配信を直接参照できるよう、最大 5 ホップ・HTTPS 限定・毎ホップ SSRF/TLS/admission 再検証・認証非転送・最終 `200` 本文の厳密 `sha256` 検証を条件に公開 HTTPS リダイレクト追従を許容した（Canonical Form URL のリダイレクト禁止は不変）。 | `WorkerBundle`, `StaticAssetBundle`, `SQLiteMigrationSet` |
+| 5 | **将来 `1.x` 後方互換後継の明示受理ルール**: 参照先 Form URL の既定を `1.0.0/` に保ちつつ、将来の `1.x` 仕様が自身の規範仕様で `1.0.0/` 対象契約に対する後方互換な追加的後継を明示宣言し、Host が双方の正規 Form URL を明示的に実装する場合に exact URL 一致で受理・スナップショット封入する規則を統一した。 | `WorkerVersion`, `WorkerDeployment`, `SQLiteMigrationApplication`, `ActorNamespace`, `DurableWorkflow`, `QueueConsumer`, `WorkerEndpoint`, `WorkerCustomDomain`, `WorkerCronTrigger` |
+| 6 | **未成立・無効果の失敗初期 Resource（`phase: "error"`, `observedGeneration: 0`, `effect: "none"`）の例外統一**: 初回 CREATE および後続の回復 PUT を通じて副作用・占有・custody が一切生じていないことが証明済みの未成立 `error` Attachment / Deployment / Namespace / Workflow は占有枠や親 `WorkerDeployment` の更新・削除を塞がない規則を全該当 Form に統一し、後続の回復 `PUT` 時の再検証（`ActorNamespace`/`DurableWorkflow` の ABI 再検査を含む）を義務付けた。 | `WorkerDeployment`, `QueueConsumer`, `WorkerEndpoint`, `WorkerCustomDomain`, `WorkerCronTrigger`, `ActorNamespace`, `DurableWorkflow` |
+| 7 | **`ActorNamespace` Private SQL の安全なスキーマ進化 PRAGMA / Introspection 統一**: DDL を許可する Actor private SQL でも `SQLiteMigrationApplication/1.0.0` と同じ厳格境界（`PRAGMA defer_foreign_keys` 代入・4 種読取り専用 introspection・`main.sqlite_master`/`sqlite_schema` 読取り専用 `SELECT`）を許可した。 | `ActorNamespace` |
+
 ---
 
 ## 3. 全 18 Kind 総括マトリクス（全 18 種 `1.0.0` 仕様書候補作成完了・unfrozen pending）
 
-2026-11-30 時点における全 18 Kind の `0.x` 凍結版、独立 Provider（`tako0614/takoform`、Provider 5.0.0 候補 PR #214）の固定 URL、参照 Host（Takoserver）の実装・staging 証跡、および本ブランチに作成済みの各 `1.0.0` 仕様書候補における主な規範改善は以下のとおり。
+2026-11-30 時点における全 18 Kind の `0.x` 凍結バージョン、独立 Provider（`tako0614/takoform`、Provider 5.0.0 候補 PR #214）の固定 URL、参照 Host（Takoserver）の実装・staging 証跡、および本ブランチに作成済みの各 `1.0.0` 仕様書候補における主な規範改善は以下のとおり。
 
 ### 3.1 Wave 1（被参照基盤 6 種 — `1.0.0` 仕様書候補作成済・unfrozen pending）
 
-| # | Kind（`1.0.0` 仕様書候補） | `0.x` 凍結版 | Provider 5 候補固定 URL | Takoserver 実装・staging 証跡 | 作成済み `1.0.0` 仕様書候補の主な規範改善 |
+| # | Kind（`1.0.0` 仕様書候補） | `0.x` 凍結バージョン | Provider 5 候補固定 URL | Takoserver 実装・staging 証跡 | 作成済み `1.0.0` 仕様書候補の主な規範改善 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | [`ModuleWorker 1.0.0`](../spec/forms/ModuleWorker/1.0.0/index.md) | `0.3.0` | `0.3.0` | `0.3.0` 実装・staging `033d141c` 実証済 | 応答喪失回復章を新設、`observed` 初期値/更新境界、`ExecutionContext`/`ScheduledEvent` 型定義、`#runtime`/`#modules`/`#service-binding` アンカー、`ctx.waitUntil` 退役隔離を完備 |
 | 2 | [`WorkerBundle 1.0.0`](../spec/forms/WorkerBundle/1.0.0/index.md) | `0.2.0` | `0.2.0`（`RequiresReplace` 対応済） | `0.2.0` 実装・staging 実証済 | `ModuleWorker/1.0.0/#modules` へ参照更新、旧 `v1` 誤記修正、同一 `spec` PUT の非再取得再照合、閉集合 `error.code` を完備 |
@@ -77,25 +91,25 @@
 
 ### 3.2 Wave 2（優先差分 7 種 — `1.0.0` 仕様書候補作成済・unfrozen pending）
 
-| # | Kind（`1.0.0` 仕様書候補） | `0.x` 凍結版 | Provider 5 候補固定 URL | Takoserver 実装・staging 証跡 | 作成済み `1.0.0` 仕様書候補の主な規範改善 |
+| # | Kind（`1.0.0` 仕様書候補） | `0.x` 凍結バージョン | Provider 5 候補固定 URL | Takoserver 実装・staging 証跡 | 作成済み `1.0.0` 仕様書候補の主な規範改善 |
 | --- | --- | --- | --- | --- | --- |
 | 7 | [`ObjectBucket 1.0.0`](../spec/forms/ObjectBucket/1.0.0/index.md) | `0.2.0`, `0.3.0` | **`0.2.0` 固定**（`0.3.0` 長さ未申告 stream 未対応） | `0.2.0` 実証済、`0.3.0` は未登録かつ `unknown` を返す seam のみ | `0.3.0` 準拠の長さ未申告 `ReadableStream<Uint8Array>` EOF 計数型 `put`/`uploadPart`、正常 EOF 後の応答喪失時確定所有権、9 関数 Binding 契約と閉集合エラー表、安定 ASCII アンカーを完備 |
 | 8 | [`SQLiteMigrationSet 1.0.0`](../spec/forms/SQLiteMigrationSet/1.0.0/index.md) | `0.2.0`, `0.3.0`, `0.4.0` | **`0.2.0` 固定** | `0.4.0` を公開 `forms` とし `0.2.0`/`0.3.0` は `retainedForms` 降格済（現行 Provider 5 候補から新規 CREATE 不可） | `0.4.0` ベースで custody 専用境界（SQL 非解析・将来 `SQLiteMigrationApplication/1.x` からの不要連鎖バンプ防止）、BOM/重複キー拒否、取得セキュリティと閉集合 `error.code` を完備 |
 | 9 | [`SQLiteMigrationApplication 1.0.0`](../spec/forms/SQLiteMigrationApplication/1.0.0/index.md) | `0.2.0`, `0.3.0`, `0.4.0` | **`0.2.0` 固定**（`defer_foreign_keys`・4 種 introspection 欠落、`database`/`migration_set` に `RequiresReplace` なし） | `0.4.0` 公開・`0.2.0`/`0.3.0` は `retainedForms` のみ、Core テスト済・staging 10-form 外 | `0.4.0` ベースの `PRAGMA defer_foreign_keys` 代入・4 種読取り専用 schema introspection（`table_info`/`foreign_key_list`/`index_list`/`index_info`）、1 ファイル 1 transaction・同一 DB 直列化、`SQLiteDatabase/1.0.0` 削除保護対称化を完備 |
 | 10 | [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) | `0.5.0`, `0.6.0`, `0.7.0`, `0.8.0` | **`0.5.0` 固定**（`containerBindings`・`ObjectBucket/0.3.0` 非対応） | `0.5.0` staging 実証済、`0.6.0` 未登録、`0.7.0`/`0.8.0` は `forwardFamily` 限定かつ `0.8.0` は秘密拒否・materializer 未接続 | `0.8.0` ベースで全 10 参照先を `1.0.0/` に一本化、不変スナップショット封入と再解釈禁止、Container への秘密/vars 非伝播、`privateInputs` 検証順序・非公開・保持喪失時の扱い、静的 Asset 探索規則と閉集合 `error.code` を完備 |
-| 11 | [`WorkerDeployment 1.0.0`](../spec/forms/WorkerDeployment/1.0.0/index.md) | `0.4.0`, `0.5.0`, `0.6.0`, `0.7.0` | **`0.4.0` 固定**（`WorkerVersion/0.5.0` のみ、`worker` に `RequiresReplace` なし） | `0.4.0` staging 実証済、`0.5.0` 未登録、`0.6.0`/`0.7.0` は `forwardFamily` 限定かつ `WorkerVersion/0.6.0` 選択脱落バグあり、staging 継続欠陥 #6（2 件目削除滞留）・#5（並行 `QueueConsumer` 競合）あり | `0.7.0` ベースで `WorkerVersion/1.0.0/` 一本化、全版跨ぎ single-active fence と削除済み履歴の非干渉、有効化前の全 weighted Version 整合性検証、即時配信と並行 Attachment 競合回避、原子的切替・物理退役を完備 |
+| 11 | [`WorkerDeployment 1.0.0`](../spec/forms/WorkerDeployment/1.0.0/index.md) | `0.4.0`, `0.5.0`, `0.6.0`, `0.7.0` | **`0.4.0` 固定**（`WorkerVersion/0.5.0` のみ、`worker` に `RequiresReplace` なし） | `0.4.0` staging 実証済、`0.5.0` 未登録、`0.6.0`/`0.7.0` は `forwardFamily` 限定かつ `WorkerVersion/0.6.0` 選択脱落バグあり、staging 継続欠陥 #6（2 件目削除滞留）・#5（並行 `QueueConsumer` 競合）あり | `0.7.0` ベースで `WorkerVersion/1.0.0/` 既定一本化（将来 `1.x` 後方互換後継ルール含む）、全バージョン跨ぎ single-active fence と削除済み履歴・未成立 `error` の非干渉、有効化前の全 weighted Version 整合性検証、即時配信と並行 Attachment 競合回避、原子的切替・安全な退役（強制フェンス付きリース境界含む）を完備 |
 | 12 | [`Container 1.0.0`](../spec/forms/Container/1.0.0/index.md) | `0.1.0`, `0.2.0` | `0.2.0` 単体対応済だが `WorkerVersion/0.5.0` 固定のため Worker Binding 経路未結線 | Hosted Worker 経路は `0.1.0`/`0.2.0` とも `retainedForms` 限定・WfP staging 未配備；個別 backend として CF Containers R10・Self-Host Docker 11/11・Native Linux OCI 実機 KVM `pve2` 再受入 PASS | `0.2.0` ベースで基盤中立適合要件を明文化、registry/healthPath 厳密構文と 4 種 OCI/Docker `mediaType` 閉集合、`container.http` / `module-worker.container` 双方向 streaming・無 retry、30 秒 drain とソケット・プロセス物理退役、`outboundInternet` 両モード強制境界を完備 |
 | 13 | [`ActorNamespace 1.0.0`](../spec/forms/ActorNamespace/1.0.0/index.md) | `0.3.0` | `0.3.0`（`worker`/`class_name` に `RequiresReplace` なし） | `0.3.0` staging `033d141c` 実証済（DO SQLite + WSS Hibernation 3 連続コールド起床 PASS）、ただし admission が `Deployment/0.4.0`・`Version/0.5.0` 固定 | `1.0.0/` 参照統一、Actor Class ABI・単一 writer 逐次実行・Hibernation コールド起床 ABI、Private SQL・Alarm・Host 所有 WebSocket 契約、データ面閉集合 `Error.name` 一覧と管理面 lost-ACK/並行制御を完備 |
 
 ### 3.3 Wave 3（依存・接続 5 種 — `1.0.0` 仕様書候補作成済・unfrozen pending）
 
-| # | Kind（`1.0.0` 仕様書候補） | `0.x` 凍結版 | Provider 5 候補固定 URL | Takoserver 実装・staging 証跡 | 作成済み `1.0.0` 仕様書候補の主な規範改善 |
+| # | Kind（`1.0.0` 仕様書候補） | `0.x` 凍結バージョン | Provider 5 候補固定 URL | Takoserver 実装・staging 証跡 | 作成済み `1.0.0` 仕様書候補の主な規範改善 |
 | --- | --- | --- | --- | --- | --- |
-| 14 | [`WorkerEndpoint 1.0.0`](../spec/forms/WorkerEndpoint/1.0.0/index.md) | `0.3.0` | `0.3.0`（`hostname` 非公開・`worker` に `RequiresReplace` なし） | `0.3.0` staging 実証済 | `output` 割当て境界（受理前拒否時は未割当て・確定後は UID 存続中不変）、単一占有、未削除全フェーズでの枠占有、Deployment 削除結合と `409 resource_busy`/lost-ACK 回復を完備 |
-| 15 | [`WorkerCustomDomain 1.0.0`](../spec/forms/WorkerCustomDomain/1.0.0/index.md) | `0.3.0` | `0.3.0`（正規化 `RequiresReplaceIf` 実装済） | **Host API v2 未実装・staging 証跡 0 件** | `hostname` 厳密文法・正規化、DNS 制御権の検証先行原則と TLS 結合、Host 全体・全版跨ぎ排他占有と他テナント衝突の不透明な `409 dependency_conflict` 拒否、複数ドメインおよび `WorkerEndpoint` 共存を完備 |
+| 14 | [`WorkerEndpoint 1.0.0`](../spec/forms/WorkerEndpoint/1.0.0/index.md) | `0.3.0` | `0.3.0`（`hostname` 非公開・`worker` に `RequiresReplace` なし） | `0.3.0` staging 実証済 | `output` 割当て境界（受理前拒否時は未割当て・確定後は UID 存続中不変）、単一占有（未成立・無効果の `error` 例外を除く）、Deployment 削除結合と `409 resource_busy`/lost-ACK 回復を完備 |
+| 15 | [`WorkerCustomDomain 1.0.0`](../spec/forms/WorkerCustomDomain/1.0.0/index.md) | `0.3.0` | `0.3.0`（正規化 `RequiresReplaceIf` 実装済） | **Host API v2 未実装・staging 証跡 0 件** | `hostname` 厳密文法・正規化、DNS 制御権の検証先行原則と `observed.requiredDnsRecords`・TLS 結合、Host 全体・全バージョン跨ぎ排他占有と他テナント衝突の不透明な `409 dependency_conflict` 拒否、複数ドメインおよび `WorkerEndpoint` 共存を完備 |
 | 16 | [`WorkerCronTrigger 1.0.0`](../spec/forms/WorkerCronTrigger/1.0.0/index.md) | `0.3.0` | `0.3.0`（`worker` に `RequiresReplace` なし） | `0.3.0` 実装済だが `prepareAdmission` 不在・`Version/0.5.0` 固定・単独ライブ発火未検証・`LIMIT 1` + `*/5` 競合あり | 厳密な 5 フィールド UTC cron 文法、通常運用時の 1 分粒度評価（意図的スキップ・間引き禁止）、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替と確実な DELETE drain 境界を完備 |
-| 17 | [`QueueConsumer 1.0.0`](../spec/forms/QueueConsumer/1.0.0/index.md) | `0.3.0` | `0.3.0`（自己 DLQ 未検査・`queue`/`worker` に `RequiresReplace` なし） | `0.3.0` 実装済だが不正 `spec` HTTP 500 欠陥・欠陥 #5 デッドロック・欠陥 #7 APAC 遅延・`0.4.0`/`0.5.0` 固定 | 循環 DLQ 検査（`dlq_cycle`）、4 つの削除・変更保護境界（`409 dependency_conflict`）、PUT 時の in-flight batch 世代分離、`batch` 束縛 settlement メソッドと閉集合エラー（`unknown_batch`/`unknown_message`/`already_settled`）、再試行上限到達時の DLQ 転送障害境界を完備 |
-| 18 | [`DurableWorkflow 1.0.0`](../spec/forms/DurableWorkflow/1.0.0/index.md) | `0.3.0` | `0.3.0`（`worker`/`class_name` に `RequiresReplace` なし） | `0.3.0` staging 実証済（複合 binding + `step.sleep` 再開→完了 PASS）、ただし `Deployment/0.4.0`・`Version/0.5.0` 固定 | 同一 `(worker, className)` 一意性、Caller Binding 5 操作と厳密 `DataDocument` 値モデル、`ready: false` 時の `workflow_not_ready` を含む閉集合 `Error.name`、`sendEvent` 境界、決定的 Replay・Step・owner fencing・物理停止検証を完備 |
+| 17 | [`QueueConsumer 1.0.0`](../spec/forms/QueueConsumer/1.0.0/index.md) | `0.3.0` | `0.3.0`（自己 DLQ 未検査・`queue`/`worker` に `RequiresReplace` なし） | `0.3.0` 実装済だが不正 `spec` HTTP 500 欠陥・欠陥 #5 デッドロック・欠陥 #7 APAC 遅延・`0.4.0`/`0.5.0` 固定 | 循環 DLQ 検査（`dlq_cycle`）、4 つの削除・変更保護境界（`409 dependency_conflict`）、PUT 時の in-flight batch 世代分離、強制フェンス付きリース回収、`batch` 束縛 settlement メソッドと閉集合エラー（`unknown_batch`/`unknown_message`/`already_settled`）、再試行上限到達時の DLQ 転送障害境界を完備 |
+| 18 | [`DurableWorkflow 1.0.0`](../spec/forms/DurableWorkflow/1.0.0/index.md) | `0.3.0` | `0.3.0`（`worker`/`class_name` に `RequiresReplace` なし） | `0.3.0` staging 実証済（複合 binding + `step.sleep` 再開→完了 PASS）、ただし `Deployment/0.4.0`・`Version/0.5.0` 固定 | 同一 `(worker, className)` 一意性、Caller Binding 5 操作と厳密 `DataDocument` 値モデル、`ready: false` 時の `workflow_not_ready` を含む閉集合 `Error.name`、`sendEvent` 境界、決定的 Replay・Step・owner fencing・安全な停止・退役検証を完備 |
 
 ---
 
@@ -105,7 +119,7 @@
 
 ### 4.1 参照 Host（Takoserver）の実証範囲マトリクス（2026-11-30 観測）
 
-| 実証区分 | 対象 Form（観測された `0.x` 版） | 2026-11-30 時点の確認内容・制約 |
+| 実証区分 | 対象 Form（観測された `0.x` バージョン） | 2026-11-30 時点の確認内容・制約 |
 | --- | --- | --- |
 | **Live staging (`033d141c`) 実証済み（要注意欠陥あり含む）** | `ModuleWorker/0.3.0`、`WorkerBundle/0.2.0`、`AtLeastOnceQueue/0.2.0`、`ObjectBucket/0.2.0`、`WorkerVersion/0.5.0`、`WorkerDeployment/0.4.0`、`ActorNamespace/0.3.0`、`WorkerEndpoint/0.3.0`、`QueueConsumer/0.3.0`、`DurableWorkflow/0.3.0` | `ModuleWorker`/`WorkerBundle`/`ObjectBucket/0.2.0`/`WorkerEndpoint` は staging 通過。`ActorNamespace`（DO SQLite + WSS Hibernation 3 連続コールド起床 PASS）と `DurableWorkflow`（複合 binding + `step.sleep` 再開→完了 PASS）も実証済だが admission が `Deployment/0.4.0`・`Version/0.5.0` 固定。`AtLeastOnceQueue`/`QueueConsumer` に不正 `spec` HTTP 500 欠陥、`WorkerDeployment`/`QueueConsumer` に欠陥 #5（並行競合）・#6（2 件目削除滞留）・#7（APAC 遅延）あり。 |
 | **Live staging 未検証 / Core テスト止まり** | `StaticAssetBundle/0.2.0`、`EdgeKVNamespace/0.2.0`、`SQLiteDatabase/0.2.0`、`SQLiteMigrationSet/0.4.0`、`SQLiteMigrationApplication/0.4.0`、`WorkerCronTrigger/0.3.0` | `StaticAssetBundle`・`EdgeKVNamespace`・`SQLiteDatabase` は実装済みだが staging ライブ未検証。`SQLiteMigrationSet`/`SQLiteMigrationApplication` は `0.4.0` 公開・Core テスト済だが staging 10-form 外。`WorkerCronTrigger` は `prepareAdmission` 不在・`Version/0.5.0` 固定・単独ライブ発火未検証・`LIMIT 1` + `*/5` 競合あり。 |
@@ -130,47 +144,47 @@
 
 ### 4.3 優先 7 種の詳細ギャップ分析（Wave 2）
 
-Wave 2 の 7 種は、`0.x` 最新凍結版・Provider 5.0.0 候補（PR #214）・参照 Host（Takoserver）の間で URL バージョン固定差や実装未結線が集中していた。以下では各 Kind について **(a) `0.x` 最新凍結版 vs Provider 5 候補固定 URL の差**、**(b) Takoserver 実装 vs staging 実証の差**、**(c) 作成済み `1.0.0` 仕様書候補の採用内容と分離境界** を整理する。
+Wave 2 の 7 種は、`0.x` 最新凍結バージョン・Provider 5.0.0 候補（PR #214）・参照 Host（Takoserver）の間で URL バージョン固定差や実装未結線が集中していた。以下では各 Kind について **(a) `0.x` 最新凍結バージョン vs Provider 5 候補固定 URL の差**、**(b) Takoserver 実装 vs staging 実証の差**、**(c) 作成済み `1.0.0` 仕様書候補の採用内容と分離境界** を整理する。
 
 #### 4.3.1 `ObjectBucket`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.2.0` と `0.3.0`（長さ未申告 stream 対応）が存在するが、Provider 5 候補は **`0.2.0` 固定**であり `0.3.0` の長さ未申告 stream 経路に未対応である。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.2.0` と `0.3.0`（長さ未申告 stream 対応）が存在するが、Provider 5 候補は **`0.2.0` 固定**であり `0.3.0` の長さ未申告 stream 経路に未対応である。
 - **(b) Takoserver 実装 vs staging 実証**: `0.2.0` は実装・staging 実証済みである一方、`0.3.0` は公開 Form として未登録であり、`unknown` を返す seam のみにとどまる。
 - **(c) 作成済み `1.0.0` と分離境界**: [`ObjectBucket 1.0.0`](../spec/forms/ObjectBucket/1.0.0/index.md) は `0.3.0` 相当の長さ未申告 `ReadableStream<Uint8Array>` EOF 計数型 `put` / `uploadPart` と正常 EOF 後の応答喪失時所有権を単一契約に統合した。`0.2.0` との互換や Takoserver 側の `0.3.0`/`1.0.0` 実装・Provider 側の URL 対応は各所有リポジトリの独立作業として切り分ける。
 
 #### 4.3.2 `SQLiteMigrationSet`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.2.0` / `0.3.0` / `0.4.0` の 3 版があるが、Provider 5 候補は **`0.2.0` 固定**である。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.2.0` / `0.3.0` / `0.4.0` の 3 バージョンがあるが、Provider 5 候補は **`0.2.0` 固定**である。
 - **(b) Takoserver 実装 vs staging 実証**: Takoserver は `0.4.0` を公開 `forms` とし、`0.2.0`/`0.3.0` を既存保持専用の `retainedForms` へ降格済みである。この結果、現行 Provider 5 候補と現行 Takoserver の組合せでは新規 CREATE が拒否される不整合が生じている。
 - **(c) 作成済み `1.0.0` と分離境界**: [`SQLiteMigrationSet 1.0.0`](../spec/forms/SQLiteMigrationSet/1.0.0/index.md) は `0.4.0` ベースで Operation `error.code` 閉集合を整備し、SQLite 実行側（`SQLiteMigrationApplication`）の拡張だけでバイト列保管専用の `SQLiteMigrationSet` が不要な連鎖バンプを強いられないよう custody 専用境界を明記した。Takoserver 公開登録と Provider の URL 追従は別作業である。
 
 #### 4.3.3 `SQLiteMigrationApplication`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.2.0` / `0.3.0` / `0.4.0` が存在するが、Provider 5 候補は **`0.2.0` 固定**であり、`0.3.0` の `defer_foreign_keys`、`0.4.0` の 4 種 introspection（`table_info`/`foreign_key_list`/`index_list`/`index_info`）、および不変参照フィールド（`database`/`migration_set`）の `RequiresReplace` がいずれも欠落している。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.2.0` / `0.3.0` / `0.4.0` が存在するが、Provider 5 候補は **`0.2.0` 固定**であり、`0.3.0` の `defer_foreign_keys`、`0.4.0` の 4 種 introspection（`table_info`/`foreign_key_list`/`index_list`/`index_info`）、および不変参照フィールド（`database`/`migration_set`）の `RequiresReplace` がいずれも欠落している。
 - **(b) Takoserver 実装 vs staging 実証**: Takoserver は `0.4.0` を公開し `0.2.0`/`0.3.0` は `retainedForms` のみとしている。Core テストは通過しているものの staging 10-form 検証セットには含まれておらず、ライブ運用経路の検証は未完である。
 - **(c) 作成済み `1.0.0` と分離境界**: [`SQLiteMigrationApplication 1.0.0`](../spec/forms/SQLiteMigrationApplication/1.0.0/index.md) は `0.4.0` ベースの最新仕様を取り込み、[`SQLiteDatabase 1.0.0`](../spec/forms/SQLiteDatabase/1.0.0/index.md) 側の削除保護と対称になるよう参照保護条件を揃え、1 ファイル 1 transaction 実行と同一 DB 上の直列化・0-statement の扱いを明確化した。Provider の `RequiresReplace` 追加や Host の staging ライブ検証はそれぞれ独立に実施する。
 
 #### 4.3.4 `WorkerVersion`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.5.0`〜`0.8.0` の 4 版に分岐しているが、Provider 5 候補は **`0.5.0` 固定**であり、`containerBindings` や `ObjectBucket/0.3.0` 参照に対応していない。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.5.0`〜`0.8.0` の 4 バージョンに分岐しているが、Provider 5 候補は **`0.5.0` 固定**であり、`containerBindings` や `ObjectBucket/0.3.0` 参照に対応していない。
 - **(b) Takoserver 実装 vs staging 実証**: `0.5.0` は staging 実証済みである。一方 `0.6.0` は未登録であり、`0.7.0`/`0.8.0` は `forwardFamily` 限定の登録にとどまる。さらに `0.8.0` では秘密入力拒否および materializer 未接続の状態が残っている。
 - **(c) 作成済み `1.0.0` と分離境界**: [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) は `0.8.0` ベースで機能面を揃えつつ、全 10 参照先を `1.0.0/` の完全 URL に一本化して複線分岐を解消し、不変スナップショット封入・Container への秘密/vars 非伝播・秘密入力検証順序・閉集合 `error.code` を完備した。Takoserver の materializer 結線・秘密処理対応および Provider の `containerBindings`/URL 更新は仕様策定とは別の実装作業とする。
 
 #### 4.3.5 `WorkerDeployment`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.4.0`〜`0.7.0` の 4 版があるが、Provider 5 候補は **`0.4.0` 固定**（選択対象 `WorkerVersion/0.5.0` のみ）であり、不変参照 `worker` に `RequiresReplace` が設定されていない。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.4.0`〜`0.7.0` の 4 バージョンがあるが、Provider 5 候補は **`0.4.0` 固定**（選択対象 `WorkerVersion/0.5.0` のみ）であり、不変参照 `worker` に `RequiresReplace` が設定されていない。
 - **(b) Takoserver 実装 vs staging 実証**: `0.4.0` は staging 実証済みだが、`0.5.0` は未登録、`0.6.0`/`0.7.0` は `forwardFamily` 限定であり `WorkerVersion/0.6.0` 選択脱落バグが存在する。さらに staging 継続欠陥として #6（2 件目 Deployment の削除滞留）および #5（並行 `QueueConsumer` CREATE 競合）が確認されている。
-- **(c) 作成済み `1.0.0` と分離境界**: [`WorkerDeployment 1.0.0`](../spec/forms/WorkerDeployment/1.0.0/index.md) は `0.7.0` ベースで参照先を [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) に一本化し、全版跨ぎ single-active fence と削除済み履歴の非干渉、有効化前の全 weighted Version 整合性検証、即時配信および並行 Attachment 競合回避を規範として明記した。staging 欠陥 #5/#6 の修正と Provider の `RequiresReplace` 修正は各所有側の責任範囲とする。
+- **(c) 作成済み `1.0.0` と分離境界**: [`WorkerDeployment 1.0.0`](../spec/forms/WorkerDeployment/1.0.0/index.md) は `0.7.0` ベースで参照先を [`WorkerVersion 1.0.0`](../spec/forms/WorkerVersion/1.0.0/index.md) に一本化し、全バージョン跨ぎ single-active fence と削除済み履歴の非干渉、有効化前の全 weighted Version 整合性検証、即時配信および並行 Attachment 競合回避を規範として明記した。staging 欠陥 #5/#6 の修正と Provider の `RequiresReplace` 修正は各所有側の責任範囲とする。
 
 #### 4.3.6 `Container`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.1.0` と `0.2.0` がある。Provider 5 候補は `Container/0.2.0` 単体に対応済みだが、`WorkerVersion` が `0.5.0` 固定であるため Worker Binding 経路が結線されていない。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.1.0` と `0.2.0` がある。Provider 5 候補は `Container/0.2.0` 単体に対応済みだが、`WorkerVersion` が `0.5.0` 固定であるため Worker Binding 経路が結線されていない。
 - **(b) Takoserver 実装 vs staging 実証**: Hosted Worker 経路では `0.1.0`/`0.2.0` ともに `retainedForms` 限定で WfP staging には未配備である。他方、個別 backend としては Cloudflare Containers R10、Self-Host Docker 11/11、および Native Linux OCI 実機 KVM `pve2` 再受入がいずれも PASS している。
 - **(c) 作成済み `1.0.0` と分離境界**: [`Container 1.0.0`](../spec/forms/Container/1.0.0/index.md) は `0.2.0` ベースで特定 Host に依存する表現を取り除いて基盤中立化を徹底し、registry/healthPath 構文・4 種 OCI/Docker `mediaType` 閉集合、`container.http`/`module-worker.container` 双方向 streaming、30 秒 drain とプロセス・ソケット物理退役、ならびに `outboundInternet` 両モードの強制境界を明記した。Hosted Worker 経路での配備や `WorkerVersion` 結線は Host/Provider 側の独立作業である。
 
 #### 4.3.7 `ActorNamespace`
 
-- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結版は `0.3.0` で Provider 5 候補も `0.3.0` を参照しているが、不変フィールド（`worker`/`class_name`）に `RequiresReplace` が付与されていない。
+- **(a) `0.x` 最新 vs Provider 5 候補**: 凍結バージョンは `0.3.0` で Provider 5 候補も `0.3.0` を参照しているが、不変フィールド（`worker`/`class_name`）に `RequiresReplace` が付与されていない。
 - **(b) Takoserver 実装 vs staging 実証**: `0.3.0` は staging `033d141c` で実証済み（DO SQLite + WSS Hibernation 3 連続コールド起床 PASS）である一方、Host 側 admission が `WorkerDeployment/0.4.0` および `WorkerVersion/0.5.0` に固定されており、上位 Cohort のバージョン更新に追従できていない。
 - **(c) 作成済み `1.0.0` と分離境界**: [`ActorNamespace 1.0.0`](../spec/forms/ActorNamespace/1.0.0/index.md) は `0.3.0` ベースで参照先を `1.0.0/` に更新し、管理面の lost-ACK・並行制御・Operation `error.code` を補強するとともに、単一 writer 逐次実行・Hibernation コールド起床 ABI・Private SQL・Alarm・Host 所有 WebSocket・データ面エラーコード閉集合を明文化した。Host admission のバージョン固定解除と Provider の `RequiresReplace` 整備は各実装側の別作業として扱う。
 

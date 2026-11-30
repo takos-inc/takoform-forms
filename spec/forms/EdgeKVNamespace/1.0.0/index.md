@@ -15,7 +15,7 @@ Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [
 
 `EdgeKVNamespace` はキーから不透明なbyte列（および任意のメタデータ・TTL）への対応を保持する永続名前空間である。キー単位で読み書きでき、複数キーをまたぐtransactionや強い整合性（read-after-write、linearizability、snapshot isolation）は提供しない。TTLを設定した値は指定時間の経過後に削除が進むが、正確な削除時刻は保証しない。
 
-WorkerにBindingを作る場合のJavaScript機能も本Formが直接所有し、独立したInterface版を持たない。
+WorkerにBindingを作る場合のJavaScript機能も本Formが直接所有し、独立したInterfaceバージョンを持たない。
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/` である。末尾スラッシュを含む完全なURL文字列が識別子であり、URLの正規化、リダイレクト、別名による置換を行ってはならない。
 
@@ -126,7 +126,7 @@ Worker Binding呼出しはHost管理Operationではないため、管理Operatio
 
 ## 7. Worker Binding 契約 {#interface}
 
-[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `kvBindings` からこのResourceを参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterface版やデータ操作用のHost HTTP endpointを持たない。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `kvBindings` からこのResourceを参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、独立したInterfaceバージョンやデータ操作用のHost HTTP endpointを持たない。
 
 ```ts
 type Metadata = Record<string, string>;
@@ -216,10 +216,10 @@ interface EdgeKVNamespaceBinding {
 | `invalid_cursor` | `cursor` が空文字列、4,096文字超過、不正形式、期限切れ、または異なる名前空間・異なる `prefix` での再利用。 |
 | `backend_unavailable` | バックエンド障害、到達不能、タイムアウト等により操作を完了できない場合。 |
 
-## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
 `spec`、`observed`、`PutOptions`、`ListOptions`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。入力や挙動の意味を変更する場合は新しいForm URLを公開する。
 
-本版（`https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/` から独立した契約である。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行わない。
+本バージョン（`https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/` から独立した契約である。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行わない。
 
 本仕様の公開は、特定Hostまたは特定Providerによる対応・実装、容量、複製遅延、可用性、料金、アプリケーション稼働を保証しない。

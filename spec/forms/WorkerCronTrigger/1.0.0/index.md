@@ -13,7 +13,7 @@ hostApi: forms.takoform.com/v2
 
 この Resource の CRUD、認可、世代管理、Problem Details、Operation 状態遷移、および管理操作の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。特定の Host 実装やスケジューラ基盤を前提としない。
 
-この版の正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（厳密な 5 フィールド UTC cron 文法、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替・確実な drain 境界、および回復・所有境界）を実装し適合する場合に限り、この Form URL に対する `GET /support` で `supported: true` を宣言しなければならない。
+このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（厳密な 5 フィールド UTC cron 文法、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替・確実な drain 境界、および回復・所有境界）を実装し適合する場合に限り、この Form URL に対する `GET /support` で `supported: true` を宣言しなければならない。
 
 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」等の表現は規範要件を表す。「例（非規範）」または「注記（非規範）」と明示した記述および JSON 例は理解を助ける情報提供であり、規範ではない。
 
@@ -23,7 +23,7 @@ hostApi: forms.takoform.com/v2
 
 | フィールド | 要件、既定値、範囲 | 作成後の変更 |
 | --- | --- | --- |
-| `worker` | 必須の `{ "resourceUid": "<uid>" }`。同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) Resource を参照する。`resourceUid` は Host API v2 の非空 UID 文字列でなければならない。既定値なし。 | Attachment UID の存続中不変。変更するには既存 Resource を削除し、新しい Resource を作成しなければならない。 |
+| `worker` | 必須の `{ "resourceUid": "<uid>" }`。同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）Resource を参照する。`resourceUid` は Host API v2 の非空 UID 文字列でなければならない。既定値なし。 | Attachment UID の存続中不変。変更するには既存 Resource を削除し、新しい Resource を作成しなければならない。 |
 | `cron` | 必須の ASCII 文字列。単一 ASCII 空白（`0x20`）で区切られた 5 フィールドからなり、1〜64 文字。詳細文法は §2.1 に従う。既定値なし。 | 変更可能。更新確定後に評価される将来の UTC 一致にだけ適用し、更新確定前に記録済みの一致を取り消さない（§5 参照）。 |
 
 `spec` に未知のフィールド、重複キー、`null`、配列、プリミティブ値、または不正な参照オブジェクトが含まれる場合、Host は副作用を起こす前に `400 invalid_request`（HTTP / JSON 構文・エンベロープ違反）または `422 invalid_spec`（スキーマ・型・値違反）で拒否しなければならない。同一 `spec` の比較は `worker.resourceUid` および `cron` 文字列の厳密一致で行う。Host が Offering を提供する場合も、それは Host API v2 共通の選択であり `spec` の一部ではない。
@@ -117,19 +117,19 @@ hostApi: forms.takoform.com/v2
 
 ## 5. 操作とライフサイクル {#lifecycle}
 
-- **複数 Trigger と重複 `(worker, cron)` の禁止:** 1 つの `ModuleWorker` は複数の `WorkerCronTrigger` Resource を接続してよい。ただし、同一の `ModuleWorker` を参照する削除未完了の `WorkerCronTrigger`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ、および受理済み未完了の CREATE / UPDATE Operation を含む）の間で、同一の `cron` 式を重複して登録してはならない。既存の未削除 Trigger と同一の `(worker, cron)` となる CREATE または UPDATE は、`(cron, scheduledTime)` の一致同一性を保つため副作用前に `409 dependency_conflict` で拒否しなければならない。
+- **複数 Trigger と重複 `(worker, cron)` の禁止:** 1 つの `ModuleWorker` は複数の `WorkerCronTrigger` Resource を接続してよい。ただし、同一の `ModuleWorker` を参照する削除未完了の `WorkerCronTrigger`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ、および受理済み未完了の CREATE / UPDATE Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`observedGeneration === 0`、非終端 Operation なし、かつスケジュール登録・一致記録・custody が一切生じていないことが証明済みの未成立 `error` Resource を除く）の間で、同一の `cron` 式を重複して登録してはならない。既存の未削除 Trigger と同一の `(worker, cron)` となる CREATE または UPDATE は、`(cron, scheduledTime)` の一致同一性を保つため副作用前に `409 dependency_conflict` で拒否しなければならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に重複 `(worker, cron)` および有効 Deployment 整合性を改めて検証しなければならない。
 - **CREATE（作成）:** Host API v2 の認可および入力検証に加え、Host は副作用を起こす前に次をすべて検証しなければならない。
-  1. `spec.worker.resourceUid` が同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) を指し、呼出主体が利用権限を持つこと。
+  1. `spec.worker.resourceUid` が同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）を指し、呼出主体が利用権限を持つこと（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。
   2. §2.1 に従う `spec.cron` の厳密文法と値域・非重複条件。
-  3. 同一 `ModuleWorker` 上で同じ `cron` 式を持つ他の未削除 `WorkerCronTrigger` が存在しないこと（重複時は `409 dependency_conflict`）。
-  4. **事前の `scheduled` handler 整合性検証:** 参照先 `ModuleWorker` に有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`、または `ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）が `scheduled` handler を宣言かつ export していること。有効な Deployment が存在しない場合、または `scheduled` を欠く weighted Version が含まれる場合は、副作用前に `409 dependency_conflict` で拒否しなければならず、非同期失敗する孤児 UID を暗黙に作成してはならない。対象 Deployment が非終端の更新・削除 Operation を進行中の場合は、副作用前に `409 resource_busy` で拒否しなければならない。
+  3. 上記例外に該当する未成立・無効果の `error` Resource を除き、同一 `ModuleWorker` 上で同じ `cron` 式を持つ他の未削除 `WorkerCronTrigger` が存在しないこと（重複時は `409 dependency_conflict`）。
+  4. **事前の `scheduled` handler 整合性検証:** 参照先 `ModuleWorker` に有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`、または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）が `scheduled` handler を宣言かつ export していること。有効な Deployment が存在しない場合、または `scheduled` を欠く weighted Version が含まれる場合は、副作用前に `409 dependency_conflict` で拒否しなければならず、非同期失敗する孤児 UID を暗黙に作成してはならない。対象 Deployment が非終端の更新・削除 Operation を進行中の場合は、副作用前に `409 resource_busy` で拒否しなければならない。
 - **READ（取得）:** Attachment の管理記録、`spec`、および最後に確定した `observed` を返す。`GET` は cron 発火、handler 実行、またはスケジュール変更を起こしてはならない。管理記録が存在する間、スケジューラ側の一時的な不在や障害を `404` に置き換えてはならない。
 - **UPDATE（更新）:** `spec` の全体置換を行う。`worker.resourceUid` の変更は副作用前に `422 invalid_spec` で拒否しなければならない。新しい `cron` 式について §2.1 の文法検証、同一 `ModuleWorker` 上の他 Trigger との重複 `(worker, cron)` 検証（`409 dependency_conflict`）、および有効 `WorkerDeployment` の `scheduled` 整合性検証を行う。同一 `spec` かつ新しい `Idempotency-Key` による `PUT` も、新しい generation と Operation でスケジュール登録を再照合する。
   - **原子的切替境界:** UPDATE の確定前に記録済みの一致は、旧 `cron` 式の下で完了する（`ScheduledEvent.cron` にはその旧 `cron` 式が入る）。UPDATE の確定後に評価されるすべてのスケジュール時刻は、**新しい `cron` 式だけ**を用いて評価・記録されなければならない。同一の新規評価分に対して旧式と新式が同時に有効化されてはならない。
 - **DELETE（削除）:** このスケジュール Attachment だけを解除する。参照先 `ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、および他の Attachment を削除・変更してはならない。
-  - **確実な停止・drain 境界:** DELETE を開始した時点で、Host はこの Trigger に対する新たな一致の記録を直ちに停止し、既に記録済みで未配信の一致を決定的に取消しまたは drain しなければならない。Host は、この Trigger に関して新たな `scheduled` handler 呼出しが開始され得ず、かつ開始済みの呼出しも進行中でないことを確認するまで、DELETE Operation を `succeeded` にしてはならない。解除前後の一致境界と退役状態は永続化し、再起動後に同一一致を新しい別実行として二重登録したり確定済み実行記録を喪失したりしてはならない。既に完了した過去実行の外部副作用は取り消さない。
+  - **確実な停止・drain 境界:** DELETE を開始した時点で、Host はこの Trigger に対する新たな一致の記録を直ちに停止し、既に記録済みで未配信の一致を決定的に取消しまたは drain しなければならない。Host は、この Trigger に関して新たな `scheduled` handler 呼出しが開始され得ず、かつ開始済みの呼出しについても安全な終了・退役（ランタイムによる物理的終了確認、または単調 epoch／fencing token が全 Binding・外部副作用 capability で同期的に強制遮断され有界実行リース満了もしくは権威ある失効が確認された強制フェンス付きリース境界）を確認するまで、DELETE Operation を `succeeded` にしてはならない。解除前後の一致境界と退役状態は永続化し、再起動後に同一一致を新しい別実行として二重登録したり確定済み実行記録を喪失したりしてはならない。既に完了した過去実行の外部副作用は取り消さない。
 
-**Deployment 変更・削除との結合:** 削除未完了の `WorkerCronTrigger` が存在する間、参照先 `ModuleWorker` の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（および `ModuleWorker/1.0.0/` を明示的対象とする将来の有効な `WorkerDeployment` Form URL）を `scheduled` handler を欠く weighted Version 構成へ更新する要求、および当該有効 `WorkerDeployment` 自体を削除する要求は、いずれも副作用前に `409 dependency_conflict` で拒否しなければならない。
+**Deployment 変更・削除との結合:** 削除未完了の `WorkerCronTrigger`（ただし上記「複数 Trigger と重複 `(worker, cron)` の禁止」の未成立・無効果の `error` フェーズ例外に該当する Resource を除く）が存在する間、参照先 `ModuleWorker` の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（および受理済み `spec.worker` の Form URL を明示的対象とする将来の有効な `WorkerDeployment` Form URL）を `scheduled` handler を欠く weighted Version 構成へ更新する要求、および当該有効 `WorkerDeployment` 自体を削除する要求は、いずれも副作用前に `409 dependency_conflict` で拒否しなければならない。
 
 ## 6. 応答喪失時の回復、並行制御、エラーコード {#recovery}
 
@@ -155,9 +155,9 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 この Resource が所有するのは、1 つの cron スケジュール Attachment とそのスケジュール登録・一致追跡状態だけである。
 
-`spec.worker` は `{ "resourceUid": "<uid>" }` の閉じた参照オブジェクトであり、同一 Host・同一 Space に存在し Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` と完全一致する Resource だけを指す。名前、`apiVersion`、`kind` 等による曖昧な再解決を行ってはならない。参照の存在自体は Host 管理操作や実行時の認可を付与しない。
+`spec.worker` は `{ "resourceUid": "<uid>" }` の閉じた参照オブジェクトであり、同一 Host・同一 Space に存在し Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）と完全一致する Resource だけを指す（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。名前、`apiVersion`、`kind` 等による曖昧な再解決を行ってはならない。参照の存在自体は Host 管理操作や実行時の認可を付与しない。
 
-削除は当該スケジュール Attachment の解除だけに及び、`ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、他の Attachment、および過去の handler 実行が生んだ外部効果を連鎖削除・取消ししてはならない。逆に、削除未完了の `WorkerCronTrigger` が存在する間、参照先 `ModuleWorker` およびその有効 `WorkerDeployment` の削除は副作用前に `409 dependency_conflict` で拒否されなければならない。
+削除は当該スケジュール Attachment の解除だけに及び、`ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、他の Attachment、および過去の handler 実行が生んだ外部効果を連鎖削除・取消ししてはならない。逆に、削除未完了の `WorkerCronTrigger` が存在する間、参照先 `ModuleWorker` の削除は副作用前に `409 dependency_conflict` で拒否されなければならず、有効 `WorkerDeployment` の削除も第 5 節の未成立・無効果の `error` フェーズ例外を除き `409 dependency_conflict` で拒否されなければならない。
 
 ## 8. Interface、Binding、未知のフィールド {#interface}
 
@@ -165,8 +165,8 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 `spec`、Worker 参照オブジェクト（唯一の許容キーは `resourceUid`）、`observed`、および `output` はすべて閉じたスキーマである。未知のフィールドは拒否しなければならず、無視・保存・転送してはならない。
 
-## 9. 旧版との境界および非保証 {#compatibility}
+## 9. 旧バージョンとの境界および非保証 {#compatibility}
 
-`https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` は版固定の独立した規範仕様であり、旧版 `https://edge.forms.takoform.com/forms/WorkerCronTrigger/0.3.0/` のバイト列や意味を変更しない。旧版 Resource の本版への自動移行、読み替え、または旧版 `ModuleWorker` 参照の暗黙受入れを行ってはならない。将来の入力、cron 文法、`observed`、または動作意味の変更には新しい Form URL を発行する。
+`https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` はバージョン固定の独立した規範仕様であり、旧バージョン `https://edge.forms.takoform.com/forms/WorkerCronTrigger/0.3.0/` のバイト列や意味を変更しない。旧バージョン Resource の本バージョンへの自動移行、読み替え、または旧バージョン `ModuleWorker` 参照の暗黙受入れを行ってはならない。将来の入力、cron 文法、`observed`、または動作意味の変更には新しい Form URL を発行する。
 
 本文書の存在・公開は、いかなる Host または Provider の対応、稼働、容量、SLA、exactly-once 実行、または handler 実行の成功も保証しない。

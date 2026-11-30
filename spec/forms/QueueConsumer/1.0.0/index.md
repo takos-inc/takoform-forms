@@ -42,12 +42,12 @@ Host は CREATE および PUT の受理前に、副作用を起こさず次を�
 
 1. **構文およびフィールド検証:** `spec` または入れ子参照オブジェクトの未知キー、余分なキー、型不正、範囲外、JSON 重複キーは、`400 invalid_request`（HTTP/JSON エンベロープ違反）または `422 invalid_spec`（Form 入力仕様違反）で拒否しなければならない。特に `deadLetterQueue: null` は `422 invalid_spec` で拒否しなければならない（DLQ を解除するには `PUT` の `spec` から `deadLetterQueue` キー自体を省略する）。
 2. **自己 DLQ の禁止:** `deadLetterQueue.resourceUid === queue.resourceUid` の場合、Host は副作用前に **`422 invalid_spec`** で拒否しなければならない。
-3. **参照先の一致と認可:** `queue`、`worker`、および指定時の `deadLetterQueue` は、いずれも同一 Host・同一 Space に存在する削除未完了の Resource であり、Form URL がそれぞれ `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` または `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` に完全一致し、かつ呼出者に各参照先の利用権限がなければならない。名前や「最新」からの再解決を行ってはならない。
+3. **参照先の一致と認可:** `queue`、`worker`、および指定時の `deadLetterQueue` は、いずれも同一 Host・同一 Space に存在する削除未完了の Resource であり、Form URL がそれぞれ `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` または `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（あるいはそれぞれの `1.0.0/` 対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に完全一致し、かつ呼出者に各参照先の利用権限がなければならない（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。名前や「最新」からの再解決を行ってはならない。
 4. **キュー単一占有と Worker 多重消費:**
-   - 1 つの `AtLeastOnceQueue` UID が持てる削除未完了の `QueueConsumer` は、`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ（受理済み作成 Operation を含む）を通じて**高々 1 つ**である。同一 `queue` に対する 2 つ目の `QueueConsumer` 作成は、副作用前に `409 dependency_conflict` で拒否しなければならない。
+   - 1 つの `AtLeastOnceQueue` UID が持てる削除未完了の `QueueConsumer` は、`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ（受理済み作成 Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`observedGeneration === 0`、非終端 Operation なし、かつ外部消費接続・custody・バッチ配送が一切生じていないことが証明済みの未成立 `error` Resource を除く）を通じて**高々 1 つ**である。同一 `queue` に対する 2 つ目の `QueueConsumer` 作成は、副作用前に `409 dependency_conflict` で拒否しなければならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に単一 Consumer 占有、DLQ 循環、および有効 Deployment 整合性を改めて検証しなければならない。
    - 一方、1 つの `ModuleWorker` UID は、複数の別個の `QueueConsumer` Resource を通じて複数の異なる `AtLeastOnceQueue` Resource を消費してよい。
-5. **複数段 DLQ 循環の禁止:** 削除未完了のすべての `QueueConsumer`（受理済みで未完了の作成・更新 Operation の適用予定を含む）が形成する有向辺 `queue -> deadLetterQueue` のグラフに長さ 2 以上の循環が生じる作成・更新は、副作用前に **`409 dependency_conflict`** で拒否しなければならない（DLQ 転送時に `attempts` が `1` へリセットされるため、無限ループを構造的に防止する）。
-6. **有効 Deployment と `queue` handler 検証:** 参照先 `worker` には、有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) が `queue` handler を宣言・export していなければならない。有効 Deployment が不在の場合、またはいずれかの weighted Version が `queue` handler を欠く場合は、副作用前に `409 dependency_conflict` で拒否しなければならない。対象 Worker の Deployment に対する変更または削除 Operation が並行進行中である場合は、副作用前に `409 resource_busy` で拒否し、相互デッドロックを起こしてはならない。
+5. **複数段 DLQ 循環の禁止:** 削除未完了のすべての `QueueConsumer`（受理済みで未完了の作成・更新 Operation の適用予定を含み、上記第 4 項の未成立・無効果 `error` Resource を除く）が形成する有向辺 `queue -> deadLetterQueue` のグラフに長さ 2 以上の循環が生じる作成・更新は、副作用前に **`409 dependency_conflict`** で拒否しなければならない（DLQ 転送時に `attempts` が `1` へリセットされるため、無限ループを構造的に防止する）。
+6. **有効 Deployment と `queue` handler 検証:** 参照先 `worker` には、有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）が `queue` handler を宣言・export していなければならない。有効 Deployment が不在の場合、またはいずれかの weighted Version が `queue` handler を欠く場合は、副作用前に `409 dependency_conflict` で拒否しなければならない。対象 Worker の Deployment に対する変更または削除 Operation が並行進行中である場合は、副作用前に `409 resource_busy` で拒否し、相互デッドロックを起こしてはならない。
 
 例（非規範）: `spec` の記述例（UID は説明用の架空値）。
 
@@ -100,7 +100,7 @@ Host は CREATE および PUT の受理前に、副作用を起こさず次を�
 - **UPDATE（更新）:** `spec` 全体を置換する。不変の `queue` または `worker` を変更する要求は副作用前に `422 invalid_spec` で拒否しなければならない。`deadLetterQueue` を省略した場合は DLQ 設定を解除する。他の可変設定（`maxBatchSize`、`maxBatchTimeoutSeconds`、`maxConcurrency`、`maxRetries`、`retryDelaySeconds`、`deadLetterQueue`）を変更する場合も、第 2 節の制約検証が完了するまで適用してはならない。
   - **PUT 時の進行中バッチ設定世代境界:** `PUT` により可変設定を更新する場合、旧設定世代のもとですでに claim（引当）済みの進行中バッチは、claim 時点の世代スナップショットに従って settlement・再試行・DLQ 判定を完了しなければならない（あるいは Host が旧世代の custody を安全に drain・退役させてから新世代を有効化する）。単一の進行中バッチに対して旧世代と新世代の規則を混在させて適用してはならない。
 - **DELETE（削除）:** この Attachment の接続のみを解除する。参照先 `queue`、`worker`、および `deadLetterQueue` を削除してはならず、未処理メッセージを別キューへ移してはならない。
-  - **未 settled メッセージの保護と停止境界:** キューに未 settled メッセージが残存していても、Attachment 解除によってそれらを暗黙に ACK してはならない。Host は、新規バッチの引当を閉じたうえで、進行中の全 handler 実行が終了するか、または未 settled メッセージが安全に再配信可能な状態へ戻ったこと（停止境界）を確実に証明できるまで DELETE Operation を完了にしてはならない。停止境界を証明できない間は、`reconciling` かつ `effect: "partial"` または `"unknown"` を維持しなければならない。
+  - **未 settled メッセージの保護と停止境界（強制フェンス付きリース回収を含む）:** キューに未 settled メッセージが残存していても、Attachment 解除によってそれらを暗黙に ACK してはならない。Host は、新規バッチの引当を閉じたうえで、進行中の全 handler 実行について **(a) 実行終了と settlement の確定**、または **(b) プラットフォームによる異常終了・退避（eviction）等で完了通知が失われた場合において、当該バッチの有界実行 lease が満了しかつバッチに発行された fencing token およびすべての Binding / settlement capability が同期的に失効・遮断されて旧実行が一切の観測可能な副作用や settlement を確定できない状態** を証明し、未 settled メッセージを安全に再配信可能な状態（`attempts === 1 + maxRetries` に達したものは §7.3 に従う DLQ 転送または破棄）へ戻してから DELETE Operation を完了にしなければならない。いずれの停止境界も証明できない間は、`reconciling` かつ `effect: "partial"` または `"unknown"` を維持しなければならない。
 
 ### 応答喪失時の回復と並行制御 {#recovery}
 
@@ -129,12 +129,12 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 
 ### 4 つの削除・変更保護境界
 
-本 `QueueConsumer` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての非削除フェーズ）、Host は以下のいずれの操作も副作用前に **`409 dependency_conflict`** で拒否しなければならない。
+本 `QueueConsumer` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての非削除フェーズ）、Host は以下の 1〜3 の操作を副作用前に **`409 dependency_conflict`** で拒否しなければならず、さらに第 4 項については第 2 節第 4 項に定める未成立・無効果の `error` フェーズ例外（初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`observedGeneration === 0`、非終端 Operation なし、外部消費接続・custody 0 件）に該当する場合を除き副作用前に **`409 dependency_conflict`** で拒否しなければならない。
 
 1. 参照先 **`queue`**（[AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/)）の DELETE。
 2. 参照先 **`deadLetterQueue`**（設定されている場合の [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/)）の DELETE。
 3. 参照先 **`worker`**（[ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)）の DELETE。
-4. 参照先 `worker` の有効な **`WorkerDeployment`**（[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) または `ModuleWorker/1.0.0/` を対象とする将来の `WorkerDeployment`）の DELETE、または `queue` handler を宣言していない weighted Version を選択しようとする配分更新。なお、当該 Deployment の変更・削除と本 `QueueConsumer` の管理操作が並行競合する場合は、相互デッドロックを避けつつ `409 resource_busy` で直列化しなければならない。
+4. 参照先 `worker` の有効な **`WorkerDeployment`**（[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment`）の DELETE、または `queue` handler を宣言していない weighted Version を選択しようとする配分更新。なお、当該 Deployment の変更・削除と本 `QueueConsumer` の管理操作が並行競合する場合は、相互デッドロックを避けつつ `409 resource_busy` で直列化しなければならない。
 
 本 `QueueConsumer` の削除は接続のみを外し、参照先の Queue、Worker、dead-letter Queue、または格納メッセージを一切連鎖削除してはならない。
 
@@ -169,9 +169,10 @@ settlement メソッドは当該 `batch` オブジェクトへ束縛されてお
   - `already_settled`: `acknowledge(messageId)` または `retry(messageId, ...)` を、すでに settle 済みのメッセージに対して再呼出しした（一度確定した settlement 結果は反転できない）。
   - `backend_unavailable`: 基盤障害またはタイムアウトにより durable な settlement を確定できない。
 - **`acknowledgeAll()` / `retryAll()` の冪等挙動:** これらは当該バッチ内で**まだ settle されていない残余メッセージのみ**を対象とし、すでに settle 済みのメッセージ結果を反転しない。一部またはすべてのメッセージがすでに settle 済みで残余が 0 件の場合であっても、バッチ lease が有効であれば `undefined` で resolve しなければならず、未 settle 件数が 0 であることだけを理由に `already_settled` で拒否してはならない。
-- **Handler 終了時の既定 settlement:**
+- **Handler 終了時の既定 settlement とバッチ lease 期限切れ回収:**
   - handler が例外なく return / resolve した場合、Host は当該バッチの残余未 settled メッセージをすべて acknowledge する。
   - handler が同期 throw または返却 Promise が reject した場合、Host はすでに明示的に settle された結果を維持したまま、残余未 settled メッセージをすべて `retryDelaySeconds` の遅延で retry する。
+  - 実行基盤による異常終了や退避（eviction）等で完了通知が戻らない場合であっても、バッチの有界実行 lease が満了し、かつ当該バッチの fencing token と発行済み Binding / settlement capability が失効して旧実行が二度と副作用・settlement を確定できないと保証された時点で、Host は残余未 settled メッセージを安全に retry（または上限到達時の DLQ 転送・破棄）へ進めてよい。
 
 ### 7.3 再試行上限到達と Dead-Letter Queue 転送の障害境界
 
@@ -181,10 +182,10 @@ settlement メソッドは当該 `batch` オブジェクトへ束縛されてお
 - `deadLetterQueue` が設定されている場合: 当該メッセージの元の `body` バイト列を `deadLetterQueue` へ新しいメッセージとして転送する。転送先キューでは新しい `messageId` と新しい `timestampMillis` が付与され、`attempts` は `1` にリセットされる。元メッセージとの対応を表す移植可能なメタデータは定義しない。
 - **DLQ 転送中の障害境界（二重喪失の禁止）:** `attempts === 1 + maxRetries` に達し `deadLetterQueue` が設定されているメッセージの転送途中で Host 障害やプロセス停止が発生した場合、Host は**転送元キューと `deadLetterQueue` の双方から当該メッセージを黙って消失させてはならない**。回復時には at-least-once の原則に従い、`deadLetterQueue` への重複投入または転送元キューからの再配信のいずれかが生じてよいが、双方からの暗黙喪失は厳格に禁止する。
 
-## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
 `spec`、参照オブジェクト、`observed`、`output`、および JavaScript Interface の呼出しオブジェクト・位置引数は閉じた形であり、未知のフィールドや未知の引数を拒否しなければならない（無視・保存・転送してはならない）。入力や配信意味を変更・拡張する場合は新しい Form URL を発行する。
 
-本版（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/QueueConsumer/0.3.0/` から完全に独立した契約である。旧版 URL との同一視、リダイレクト、暗黙の読み替え、および自動移行を行ってはならない。
+本バージョン（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/QueueConsumer/0.3.0/` から完全に独立した契約である。旧バージョン URL との同一視、リダイレクト、暗黙の読み替え、および自動移行を行ってはならない。
 
 本仕様の公開は、いかなる Host または Provider による対応、実装、容量、配信遅延、可用性、料金、またはアプリケーション稼働も保証しない。

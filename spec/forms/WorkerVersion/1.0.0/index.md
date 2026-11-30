@@ -11,17 +11,17 @@ hostApi: forms.takoform.com/v2
 
 この Form は、一つの [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`）に属する、配信および実行のための不変なスナップショットを定義する。任意のコード bundle、handler 宣言、非秘密変数、秘密変数の名前宣言と封入された値、型付き Binding、および任意の静的 asset 構成を一つの Resource UID として固定する。秘密値は公開 Resource には現れないが、この Version UID に結び付く実行内容の一部である。この Version が新規トラフィックやイベントを受理するかどうかは、[WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`）が独立して決定する。
 
-この Resource の作成・取得・更新・削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。この版の正規識別子は末尾スラッシュを含む完全な Form URL 文字列 `https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` である。
+この Resource の作成・取得・更新・削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。このバージョンの正規識別子は末尾スラッシュを含む完全な Form URL 文字列 `https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/` である。
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
-Host は、本仕様に定める create、read、update、delete の全操作、厳格な参照 URL 固定、実行スナップショットの封入、静的 asset 配信規則、および物理退役・所有境界のすべてを実装し適合する場合にのみ、この Form URL に対する `GET /support` 応答で `supported: true` を宣言しなければならない。秘密入力の対応可否は同応答の `privateInputs`（`true` または `false`）で別途広告する。`requiredSensitiveVars` が空（`[]`）で `privateInputs` を省略する利用は本 Form の正当かつ完全な利用であり、`privateInputs: false` を広告する Host であっても、その他の全規範要件を満たす限り適合してよい。本文書は規範仕様であり、特定の Host または Provider の対応・稼働・公開を主張しない。
+Host は、本仕様に定める create、read、update、delete の全操作、厳格な参照 URL 固定、実行スナップショットの封入、静的 asset 配信規則、および安全な退役・所有境界のすべてを実装し適合する場合にのみ、この Form URL に対する `GET /support` 応答で `supported: true` を宣言しなければならない。秘密入力の対応可否は同応答の `privateInputs`（`true` または `false`）で別途広告する。`requiredSensitiveVars` が空（`[]`）で `privateInputs` を省略する利用は本 Form の正当かつ完全な利用であり、`privateInputs: false` を広告する Host であっても、その他の全規範要件を満たす限り適合してよい。本文書は規範仕様であり、特定の Host または Provider の対応・稼働・公開を主張しない。
 
 ## 2. 入力と正規化比較 {#input}
 
 公開 `spec` は以下のキーだけを持つ閉じた JSON オブジェクトでなければならない。`spec` およびすべての入れ子オブジェクトにおいて、未知のキー、`null`（`vars` の JSON 値としての `null` を除く）、暗黙の型変換、JSON の重複キー、および不正な Unicode 文字列は、副作用を起こす前に `400 invalid_request` または `422 invalid_spec` で拒否しなければならない。省略可能フィールドに対して `null` を指定しても省略とはみなさない。
 
-他 Resource への参照値はすべて `{"resourceUid": "<非空UID文字列>"}` という 1 キーのみの閉じたオブジェクトでなければならない。Host は参照先の各 Resource について、同じ Host・同じ Space に存在すること、呼出者がその参照先を利用する権限を持つこと、および下表に定める**正確な正規 Form URL** に一致することを副作用前に検証しなければならない。名前による解決、kind の推測、URL redirect、「最新」版への再解決を行ってはならない。参照先の削除後に再作成された別 UID へ既存の参照を自動で付け替えてはならない。
+他 Resource への参照値はすべて `{"resourceUid": "<非空UID文字列>"}` という 1 キーのみの閉じたオブジェクトでなければならない。Host は参照先の各 Resource について、同じ Host・同じ Space に存在すること、呼出者がその参照先を利用する権限を持つこと、および下表に定める**正確な正規 Form URL**（または下表の `1.0.0/` 対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示的に宣言した将来の `1.x` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に完全一致することを副作用前に検証しなければならない。名前による解決、kind の推測、URL redirect、「最新」バージョンへの再解決を行ってはならない。参照先の削除後に再作成された別 UID へ既存の参照を自動で付け替えてはならない。また、将来 `1.x` 後継 URL を受理する場合であっても、Host は受理時に検証した exact Form URL をこの Version の不変スナップショットへ封入し、既存 UID を暗黙に別バージョンへ昇格・再解釈してはならない。
 
 | フィールド | 必須・既定 | 型・制約と参照先 Form URL |
 | --- | --- | --- |
@@ -181,19 +181,21 @@ Binding は参照先 Resource への型付き操作能力のみを付与する�
 | `workflowBindings` | [DurableWorkflow 1.0.0](../../DurableWorkflow/1.0.0/) | `create({id?, params?})`、`get(id)`、instance の `status()`、`sendEvent({type, payload?})`、`terminate()` |
 | `containerBindings` | [Container 1.0.0](../../Container/1.0.0/#worker-binding) | `fetch(Request): Promise<Response>` のみ。論理 Container UID への private HTTP であり、基盤のオブジェクト名前空間やプロセス管理権限を持たない |
 
-各メソッドの引数、戻り値 Promise、`Error.name`、整合性モデル、および上限は、それぞれリンク先 `1.0.0` Form の版固定 Worker Binding 節に従わなければならない。これらはデータ面の実行インターフェースであり、Host API v2 の管理 HTTP や管理 Operation とは独立している。たとえば管理 PUT の `Idempotency-Key` や Operation ID を Binding 呼出しへ渡してはならない。独立した Interface 版系列や旧 package digest を本仕様の適合条件としてはならない。
+各メソッドの引数、戻り値 Promise、`Error.name`、整合性モデル、および上限は、それぞれリンク先 `1.0.0` Form のバージョン固定 Worker Binding 節に従わなければならない。これらはデータ面の実行インターフェースであり、Host API v2 の管理 HTTP や管理 Operation とは独立している。たとえば管理 PUT の `Idempotency-Key` や Operation ID を Binding 呼出しへ渡してはならない。独立した Interface バージョン系列や旧 package digest を本仕様の適合条件としてはならない。
 
-同一の `ModuleWorker` が [ActorNamespace 1.0.0](../../ActorNamespace/1.0.0/) または [DurableWorkflow 1.0.0](../../DurableWorkflow/1.0.0/) を提供する場合、その Worker の稼働対象となる全 weighted Version の main module は、参照中のすべての `className` を named export と callable prototype ABI で提供しなければならない。`WorkerVersion` 作成時点で Namespace/Workflow がまだ存在しなくても作成を妨げず（循環した作成順序を要求しない）、後の [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) の有効化・更新時に検証する。`bundle` のない静的専用 Version は named class を提供できないため、Actor/Workflow を持つ Worker の稼働版として選択してはならない。
+同一の `ModuleWorker` が [ActorNamespace 1.0.0](../../ActorNamespace/1.0.0/) または [DurableWorkflow 1.0.0](../../DurableWorkflow/1.0.0/) を提供する場合、その Worker の稼働対象となる全 weighted Version の main module は、参照中のすべての `className` を named export と callable prototype ABI で提供しなければならない。`WorkerVersion` 作成時点で Namespace/Workflow がまだ存在しなくても作成を妨げず（循環した作成順序を要求しない）、後の [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) の有効化・更新時に検証する。`bundle` のない静的専用 Version は named class を提供できないため、Actor/Workflow を持つ Worker の稼働バージョンとして選択してはならない。
 
 ### 4.1 Container への非伝播
 
 `containerBindings` を通じて [Container 1.0.0](../../Container/1.0.0/) を呼び出す場合、Host はこの `WorkerVersion` の `vars`、封入済み秘密値、他 Binding、および呼出者・Host の credential を対象 Container へ渡してはならない。
 
-### 4.2 不変スナップショットの封入と再解釈禁止
+### 4.2 不変スナップショットの封入、配備時検証、および再解釈禁止
 
-Host は受理時に検証した固定入力、各参照先の Resource UID・Space・認可・**正確な `1.0.0/` Form URL**、Binding の投影挙動、および実行 module/asset バイト列を、一つの不変なスナップショットとしてこの Version UID に封入し永続保持しなければならない。
+Host は受理時および有効化時に検証した固定入力、各参照先の Resource UID・Space・認可・**正確な受理済み Form URL**、Binding の投影挙動、および実行 module/asset バイト列・export・named class ABI・closure digest を、一つの不変なスナップショットとしてこの Version UID に封入し永続保持しなければならない。
 
 実行時、読取時、再照合時、および障害復旧時において、Host はこの Version UID に封入済みの正確な Form URL、Binding 挙動、module バイト列、実装 identity、および closure digest に一致するものだけを使用しなければならない。将来の `1.x` 世代の参照先 Form 仕様や新しい既定コンパイラ・facade を用いて、封入済みの `WorkerVersion 1.0.0` スナップショットを暗黙に再解釈、再生成、または移行してはならない。
+
+- **配備時検証と実行時ホットパスの分離:** 不変スナップショット固有の属性（bundle digest、module graph、handler export、named Actor/Workflow class ABI、closure digest、および封入済み Form URL）の厳格検証は、Version 作成時・Deployment 配備時・明示的再照合時に行う義務である。データ面の各リクエスト実行時（ホットパス）において、Host は有効 Deployment の epoch・失効／fencing 状態・現在の認可境界を強制しなければならないが、配備時に永続検証・封印されたスナップショット証明書（publication attestation）に依拠してよく、リクエストごとに bundle 再取得、class ABI 再検査、closure 再計算、または上位制御面 API への同期読戻しを行う義務を負わない（ドリフト監査はバックグラウンドまたは管理操作時に実施してよい）。
 
 ## 5. 静的Assetの探索と配信規則 {#assets}
 
@@ -250,7 +252,7 @@ Host は受理時に検証した固定入力、各参照先の Resource UID・Sp
 - **READ（取得）:** 管理記録、`spec`、および最後に確認した `observed` を返す。`GET` のたびに新しい管理 Operation を開始せず、管理記録が存在する間は実行先の一時的な不在を `404` に置き換えてはならない。
 - **UPDATE（更新）:** **同一の正規化 `spec`**（および省略された `privateInputs`、または既設定値と完全一致する全量 `privateInputs`）による `PUT` のみを受け付ける。`worker`、`bundle`、`handlers`、`vars`、`requiredSensitiveVars`、各 Binding、または `assets` を変更する `PUT` は、副作用前に `422 invalid_spec` で拒否しなければならない。同一の正規化 `spec` に対する新しい `Idempotency-Key` での `PUT` は、Host API v2 に従い新しい generation と Operation を作成し、封入済みスナップショットの整合性を再照合する。実行内容や秘密値を変えるには新しい `WorkerVersion` を作成する。
 - **DELETE（削除）:** [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) の weighted 選択対象である間、または未退役の invocation・実行 context がこの Version を参照している間、Host は副作用前に `409 dependency_conflict` で削除を拒否しなければならない。
-  - **物理退役の完了条件:** 削除を成功にする前に、この Version を参照するすべての実行 context および外部 I/O が物理的に終了・退役したことを確認しなければならない。特に、参照先 [ObjectBucket 1.0.0](../../ObjectBucket/1.0.0/) への正常 EOF 後かつ確定結果未確定の書込所有権（Promise 拒否だけで解放・退役済みとみなさず、`ObjectBucket 1.0.0` の確定・照合所有規則に従うこと）、および参照先 [Container 1.0.0](../../Container/1.0.0/) への要求 body upload のネイティブ側の物理終了（JavaScript 要求 body stream の取消だけで終了とみなさないこと）が完了するまで DELETE を成功にしてはならない。
+  - **退役の完了条件:** 削除を成功にする前に、この Version を参照するすべての実行 context および外部 I/O が安全に終了・退役したことを確認しなければならない。単なる JavaScript の Promise 拒否や未強制の DB フラグだけを退役の証明としてはならない。isolate／実行 context の退役は、(a) ランタイムによる物理的終了確認、または (b) 単調 epoch／fencing token が全 Binding・外部副作用 capability で同期的に強制遮断され有界実行 lease が満了した（もしくは権威ある失効が確認された）強制フェンス付きリース境界によって証明する。ただし、参照先 [ObjectBucket 1.0.0](../../ObjectBucket/1.0.0/) への正常 EOF 後かつ確定結果未確定の書込所有権（`ObjectBucket 1.0.0` の確定・照合所有規則に従うこと）、および参照先 [Container 1.0.0](../../Container/1.0.0/) への要求 body upload のネイティブ側の物理終了（JavaScript 要求 body stream の取消だけで終了とみなさないこと）が完了するまで DELETE を成功にしてはならない。
   - 退役と参照消失を確認した後の DELETE は、この Version の管理記録、Host 管理の実行コピー、およびこの Version に封入された秘密値の保管のみを削除する。
   - [ActorNamespace 1.0.0](../../ActorNamespace/1.0.0/) の休眠 store・alarm・socket identity、および [DurableWorkflow 1.0.0](../../DurableWorkflow/1.0.0/) の sleeping/waiting instance や履歴は各 Resource が所有するデータであり、稼働中の実行 context が残っていない限り、古い `WorkerVersion` UID の削除を妨げる理由にはならない。
   - 削除は連鎖しない。`ModuleWorker`、`WorkerBundle`、`StaticAssetBundle`、および Binding 先の Resource やそのデータを削除してはならない。
@@ -267,7 +269,7 @@ Host は受理時に検証した固定入力、各参照先の Resource UID・Sp
 | `asset_invalid` | 参照先 `StaticAssetBundle` の未検証、破損、または `single_page_application` 指定時の root `index.html` 不在。 |
 | `binding_unavailable` | 宣言された Binding 参照先の不在、認可取消、または実行 Binding 構成の解決不能。 |
 | `secret_unavailable` | 必要な封入秘密値を復元できず、`waiting_input` による補充も行えない。 |
-| `retirement_failed` | 削除時に未完了 invocation、未確定の `ObjectBucket` 書込所有権、または `Container` 物理 upload 終了を含む物理退役を確認できなかった。 |
+| `retirement_failed` | 削除時に未完了 invocation（物理的終了または強制フェンス付きリース境界）、未確定の `ObjectBucket` 書込所有権、または `Container` 物理 upload 終了を含む安全な退役を確認できなかった。 |
 | `backend_unavailable` | Host 基盤障害または恒常的な接続不能により、スナップショット確保・再照合・解放を完了できなかった。 |
 | `cleanup_failed` | 削除または失敗後の後始末において、Host 管理の実行コピーまたは封入秘密保管の除去を完了できなかった。 |
 
@@ -287,8 +289,8 @@ CREATE / PUT / DELETE の応答を失った場合、クライアントは Host �
 
 `WorkerVersion` の明示的な DELETE が完了すると、これら参照先への依存関係と実行能力が取り除かれるが、参照先 Resource 自体は変更・削除されない。参照の存在自体は呼出者や実行コードへ管理操作権限を付与しない。
 
-## 10. 互換性、旧版との境界、非保証 {#compatibility}
+## 10. 互換性、旧バージョンとの境界、非保証 {#compatibility}
 
-本仕様は `1.0.0` コホートとして独立しており、すべての参照先を厳密にそれぞれの `1.0.0/` 正規 Form URL に固定する。旧版（`https://edge.forms.takoform.com/forms/WorkerVersion/0.5.0/`、`0.6.0/`、`0.7.0/`、`0.8.0/` 等）の定義、受理済み参照、および実行スナップショットを変更せず、旧版からの自動移行や暗黙の読み替えを行わない。
+本仕様は `1.0.0` コホートとして独立しており、既定の参照先をそれぞれの `1.0.0/` 正規 Form URL に固定する（将来、第 2 節の規則に従い `1.0.0/` 対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した `1.x` Form URL であって Host が双方の正規 Form URL を明示的に実装するものは受理しなければならず、受理時の exact Form URL をスナップショットへ封入して暗黙昇格しない）。旧バージョン（`https://edge.forms.takoform.com/forms/WorkerVersion/0.5.0/`、`0.6.0/`、`0.7.0/`、`0.8.0/` 等）の定義、受理済み参照、および実行スナップショットを変更せず、旧バージョンからの自動移行や暗黙の読み替えを行わない。
 
-`spec`、`observed`、`output` は閉じた構造である。未知のフィールドを受け入れる拡張、新しい参照先 Form URL の追加、または実行・観測の意味変更を行う場合は、新しい Form URL を発行しなければならない。本文書の存在・公開は、いかなる Host・Provider の対応、稼働、容量、SLA、または外部到達性も保証しない。
+`spec`、`observed`、`output` は閉じた構造である。未知のフィールドを受け入れる拡張、新しい参照先 Form URL の追加（第 2 節の後方互換な追加的後継 `1.x` Form URL の受理を除く）、または実行・観測の意味変更を行う場合は、新しい Form URL を発行しなければならない。本文書の存在・公開は、いかなる Host・Provider の対応、稼働、容量、SLA、または外部到達性も保証しない。

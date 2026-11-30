@@ -179,7 +179,7 @@ interface QueueProducer {
   - `options`: 省略可能。`{ delaySeconds?: number }` のみを受け付ける。`delaySeconds` は整数 `0..43,200` 秒で、省略時はResourceの現在の `deliveryDelaySeconds` を適用する。
 - **`sendBatch(messages)`:** 1〜100件の `QueueBatchMessage` を順序付きで原子的に受理・永続化し、入力順に対応する1〜100件の `messageId`（各1〜256文字）配列で解決する。
   - 各要素の `body` は `0..127,000` byte、`delaySeconds` は省略可能で整数 `0..43,200` 秒（省略時はResourceの `deliveryDelaySeconds`）。
-  - バッチ全体の合計本文サイズに個別のより小さい上限は設けず、100件 × 各127,000 byte（合計最大 `12,700,000` byte）までを単一 `sendBatch` 呼出しで受理できなければならない。
+  - 単一 `sendBatch` 呼出しに含まれる全メッセージ本文の合計byte長上限は **`256,000` byte**（256 KB）とする。合計本文byte長が `256,000` byteを超えるバッチは `batch_too_large` で拒否しなければならない（主要エッジ／クラウドキューおよび分散SQL基盤との高い移植性を保つため、単一メッセージ上限 `127,000` byteとは独立にバッチ合計上限を定める）。
   - いずれか1要素でも検証失敗または上限超過がある場合はバッチ全体を拒否し、1件も受理してはならない（部分受理を禁止する）。
 
 成功した `send` / `sendBatch` はHostによる受理と永続化を意味し、消費済みや処理完了を意味しない。配信は後続し、重複し、送信順と異なる順序になり得る。
@@ -202,13 +202,13 @@ JavaScript呼出しの失敗はすべてPromise rejectionで通知する。こ�
 | --- | --- |
 | `invalid_body` | `body` が欠落している、`string` / `ArrayBuffer` / `ArrayBufferView` 以外の型である、detached（切り離された）`ArrayBuffer` もしくはそれを参照する `ArrayBufferView` である、または孤立サロゲート（unpaired surrogate）を含む文字列である場合。 |
 | `message_too_large` | 単一メッセージの本文（`send` の `body`、または `sendBatch` 内のいずれかのメッセージの `body`）が127,000 byteを超える場合。 |
-| `batch_too_large` | `sendBatch` の `messages` 配列が100件を超える場合。 |
+| `batch_too_large` | `sendBatch` の `messages` 配列が100件を超える場合、またはバッチ内の全メッセージ本文の合計byte長が `256,000` byteを超える場合。 |
 | `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、保存上限到達等により送信を受理・永続化できない場合。 |
 
-## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
 `spec`、`observed`、`QueueSendOptions`、`QueueBatchMessage`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。入力や挙動の意味を増やす・変更する場合は新しいForm URLで契約を定義する。
 
-本版（`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`）は旧版 `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/0.2.0/` から独立した契約である。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行わない。
+本バージョン（`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/0.2.0/` から独立した契約である。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行わない。
 
 本仕様の公開は、特定Hostまたは特定Providerによる対応・実装、容量、配信遅延、可用性、料金、アプリケーション稼働を保証しない。

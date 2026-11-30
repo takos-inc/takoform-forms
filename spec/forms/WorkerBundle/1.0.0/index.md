@@ -9,7 +9,7 @@ hostApi: forms.takoform.com/v2
 
 ## 1. 目的と範囲 {#conformance}
 
-この Form は、一つの Module Worker Version が参照する、検証済みの不変なファイル集合を表す。Host は manifest と各ファイルを取得・検証・永続保持するが、Worker の作成、公開、実行、経路設定、稼働判定は行わない。Form 識別子は上記の完全な URL 文字列 `https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/` であり、[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) を使う。旧版 `https://edge.forms.takoform.com/forms/WorkerBundle/0.2.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。
+この Form は、一つの Module Worker Version が参照する、検証済みの不変なファイル集合を表す。Host は manifest と各ファイルを取得・検証・永続保持するが、Worker の作成、公開、実行、経路設定、稼働判定は行わない。Form 識別子は上記の完全な URL 文字列 `https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/` であり、[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) を使う。旧バージョン `https://edge.forms.takoform.com/forms/WorkerBundle/0.2.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。
 
 Host は create、read、update、delete の全操作を実装し、この契約全体に適合するときだけ `GET /support` で `supported: true` を宣言する。`supported: true` は技術的対応を表すだけであり、取得元へのアクセス許可や容量予約ではない。Host は個別の取得をネットワーク・origin・資源ポリシーにより副作用前に拒否できる。Offering を公開する場合、その件数・サイズ・取得範囲は Host の実際の上限を超えて約束してはならない。本文は規範仕様であり、特定の Host や Provider の対応・稼働・公開を主張しない。
 
@@ -108,7 +108,8 @@ manifest JSON に加えて、`mediaType` が `application/javascript+module` ま
 - **UPDATE（更新）と不変性:** `artifact.url` または `artifact.sha256` を変更する `PUT` は副作用前に `422 invalid_spec` で拒否する（JSON object のキー順は比較に影響しない）。内容を変えるには置換（新しい WorkerBundle Resource を作成 -> 参照元を切り替え -> 旧 Resource を削除）を用いる。すでに検証・保持済みの Resource に対する新しい `Idempotency-Key` での同一 `spec` `PUT` は、Host API v2 の規則に従い新しい generation と Operation を作成し、**外部 URL を再取得せず**、Host が保持する content-addressed 保管領域上の manifest と全ファイルバイト列が永続存在し整合することを再照合する（内容や識別子は変更しない）。一方、初回 CREATE が未検証または失敗状態（例: `phase: "error"`）にある Resource への同一 `spec` `PUT` は、同一 UID 上で取得・検証・永続保持を再実行して収束させる回復操作として扱う。
 - **DELETE（削除）:** 削除が完了していない任意の参照元 Resource（WorkerVersion 等）がこの WorkerBundle UID を参照している間は、副作用前に `409 dependency_conflict` で拒否し、Resource や保持物を変更しない。参照がすべて解消された後、この Resource だけが所有する保持物を解放する。取得元や他 Resource と共有する blob を削除せず、WorkerVersion や WorkerDeployment を変更・ロールバックしない。
 
-Host は入力 URL だけを根拠に取得権限を得ない。バイト列の解決方法は、(1) 呼出者が利用を認可された Host 内の検証済み永続保持物、(2) 公開 HTTPS からの取得、(3) Host 運用者が事前設定した正確な private origin / network allowlist と Host 保持認証、のいずれかとする。Host は明示ポート、IP リテラル、予約ドメイン、非正規化 URL の拒否を含む origin / network admission policy を副作用前に適用してよい。接続時は選択ポリシーの許可先を確認し、実接続 IP をその許可範囲に固定または照合する。HTTPS hostname と TLS 証明書検証は維持する。許可されない private、loopback、link-local、multicast、reserved、metadata-service address（IPv4-mapped IPv6 表記を含む）への接続を拒否する。userinfo、query、fragment は認めず、呼出者の認証情報を送らない。Host 保持認証を別 origin へ転送せず、redirect を追従しない。取得時は `Accept-Encoding: identity` 相当を要求し、`identity` 以外の `Content-Encoding` を拒否する。SHA-256 対象は HTTP transfer framing 除去後、文字デコード前の応答本文バイト列である。HTTP 200 以外は失敗とする。取得には有限の Host timeout を設定し、manifest 1 MiB、各ファイル 16 MiB、全ファイル合計 128 MiB の上限を超える前に読み取りを止める。Host は到達不能またはポリシー不適合の取得元を拒否できるが、別内容で代替しない。digest 不一致、不正 JSON、重複キー、UTF-8 BOM、不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、`entrypoint` 不整合、未対応 `mediaType` も検証失敗である。この Form は artifact 転送 endpoint や credential API を定義しない。
+Host は入力 URL だけを根拠に取得権限を得ない。バイト列の解決方法は、(1) 呼出者が利用を認可された Host 内の検証済み永続保持物、(2) 公開 HTTPS からの取得、(3) Host 運用者が事前設定した正確な private origin / network allowlist と Host 保持認証、のいずれかとする。Host は明示ポート、IP リテラル、予約ドメイン、非正規化 URL の拒否を含む origin / network admission policy を副作用前に適用してよい。接続時は選択ポリシーの許可先を確認し、実接続 IP をその許可範囲に固定または照合する。HTTPS hostname と TLS 証明書検証は維持する。許可されない private、loopback、link-local、multicast、reserved、metadata-service address（IPv4-mapped IPv6 表記を含む）への接続を拒否する。入力 `spec.artifact.url` および manifest 内 `files[].url` では userinfo、query、fragment を認めず、呼出者の認証情報を送らず、Host 保持認証を別 origin へ転送してはならない。
+公開 HTTPS からの取得（GitHub Releases 等の CDN 配信を含む）において、Host は次の全条件を毎ホップ強制する場合に限り、HTTP `301`・`302`・`303`・`307`・`308` リダイレクトを追従してよい（かつ公開 HTTPS では追従を推奨する）：(a) 最大 5 ホップ以内、(b) すべての遷移先が `https:` スキームかつ userinfo なし（`http:` へのダウングレード禁止）、(c) 毎ホップで DNS 解決・admission policy・TLS 検証・上記禁止 IP 範囲拒否を再実施、(d) 呼出者認証および Host 保持認証をリダイレクト先へ一切転送しない（Host 保持認証を用いる private allowlist origin からの別 origin リダイレクトは拒否）、(e) 遷移先 URL に含まれ得る一時的な CDN クエリ文字列を `spec`・`observed`・通常ログへ露出せず、最終 HTTP `200` 応答本文を厳密な `sha256` と照合する。条件を満たさないリダイレクトまたは HTTP `200` 以外の最終応答は `artifact_unavailable` とする。取得時は `Accept-Encoding: identity` 相当を要求し、`identity` 以外の `Content-Encoding` を拒否する。SHA-256 対象は HTTP transfer framing 除去後、文字デコード前の応答本文バイト列である。取得には有限の Host timeout を設定し、manifest 1 MiB、各ファイル 16 MiB、全ファイル合計 128 MiB の上限を超える前に読み取りを止める。Host は到達不能またはポリシー不適合の取得元を拒否できるが、別内容で代替しない。digest 不一致、不正 JSON、重複キー、UTF-8 BOM、不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、`entrypoint` 不整合、未対応 `mediaType` も検証失敗である。この Form は artifact 転送 endpoint や credential API を定義しない。
 
 Host は Resource または参照先が必要とする限り、検証済み manifest とファイル、または同等の content-addressed 永続保持を維持する。再起動、応答喪失、取得元消失後も同じ識別子と検証状態を回復できなければならない。digest 一致 blob の存在だけで利用を認可せず、保持物を再利用する前に当該 Resource の所有権・認可を確認する。他所有者が参照する共有 blob を GC してはならない。
 
@@ -121,7 +122,7 @@ Host は Resource または参照先が必要とする限り、検証済み mani
 | `error.code` | 条件 |
 | --- | --- |
 | `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元 Resource が残存していることが確定した。 |
-| `artifact_unavailable` | ネットワーク障害、タイムアウト、HTTP 200 以外の応答、redirect、ポリシー拒否、または取得元到達不能により manifest もしくはファイルを取得できない。 |
+| `artifact_unavailable` | ネットワーク障害、タイムアウト、最終 HTTP 200 以外の応答、許容されない redirect（ホップ上限超過・HTTPS ダウングレード・認証転送・ポリシー違反等）、ポリシー拒否、または取得元到達不能により manifest もしくはファイルを取得できない。 |
 | `artifact_invalid` | digest 不一致、不正 JSON、重複キー、UTF-8 BOM、不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、`entrypoint` 不整合、未対応 `mediaType`、または `identity` 以外の `Content-Encoding`。 |
 | `artifact_too_large` | manifest が 1 MiB、個別ファイルが 16 MiB、または全ファイル合計が 128 MiB（あるいは Host の公開上限）を超過した。 |
 | `backend_unavailable` | Host の保管領域障害または内部基盤障害により、永続保持・再照合・解放を完了できなかった。 |
@@ -136,8 +137,8 @@ Host は Resource または参照先が必要とする限り、検証済み mani
 
 この Form が必要または提供する実行時 Interface や Binding はない。Host の artifact 取得能力は実装側の責任であり、この Resource が portable な外向き通信権限を与えるわけではない。検証時に Worker コードを評価・実行してはならない。
 
-## 8. 未知のフィールド、旧版との境界、非保証 {#compatibility}
+## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
 `spec`、`artifact`、manifest、manifest 内の各 file オブジェクト、`observed`、および `output` は閉じた形である。未知のフィールドがあれば拒否し、無視・保存・転送してはならない。`files` の順序は manifest と `observed` で保持するが、Worker の module 解決順序は定めない。拡張用フィールドはない。
 
-構造、サイズ上限、`mediaType` 集合、またはライフサイクルの意味を変える場合は新しい Form URL を発行する。既存の版固定 Form URL（`https://edge.forms.takoform.com/forms/WorkerBundle/0.2.0/` 等）のバイト列や意味を変更せず、旧版からの自動移行や読み替えは行わない。本文書の存在・公開は、いかなる Host や Provider の対応、稼働、容量、または取得元へのアクセス許可も保証しない。
+構造、サイズ上限、`mediaType` 集合、またはライフサイクルの意味を変える場合は新しい Form URL を発行する。既存のバージョン固定 Form URL（`https://edge.forms.takoform.com/forms/WorkerBundle/0.2.0/` 等）のバイト列や意味を変更せず、旧バージョンからの自動移行や読み替えは行わない。本文書の存在・公開は、いかなる Host や Provider の対応、稼働、容量、または取得元へのアクセス許可も保証しない。

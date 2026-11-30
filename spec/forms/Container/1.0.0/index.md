@@ -9,7 +9,7 @@ hostApi: forms.takoform.com/v2
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) の管理契約に加えて、Interface **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` の版固定本文として直接定義する。
+この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) の管理契約に加えて、Interface **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
@@ -276,8 +276,8 @@ Host は公開ポリシーとして、濫用防止のための特定宛先ポー
 
 削除未完了の [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（未選択および作成処理中を含む）が `containerBindings` からこの UID を参照している間、本 Resource の DELETE は副作用前に `409 dependency_conflict` で拒否される。参照解消後の DELETE は本 Resource の所有物のみを削除し、他 Resource が参照中の共有 image、参照元 WorkerVersion、および外部の永続データを連鎖削除してはならない。
 
-## 11. 互換性、旧版との境界、非保証 {#compatibility}
+## 11. 互換性、旧バージョンとの境界、非保証 {#compatibility}
 
-本仕様は正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` として独立しており、旧版（`https://edge.forms.takoform.com/forms/Container/0.1.0/` および `https://edge.forms.takoform.com/forms/Container/0.2.0/`）の URL、本文、既存 Resource、および状態を変更せず、旧版からの自動移行や暗黙の読み替えを行わない。
+本仕様は正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` として独立しており、旧バージョン（`https://edge.forms.takoform.com/forms/Container/0.1.0/` および `https://edge.forms.takoform.com/forms/Container/0.2.0/`）の URL、本文、既存 Resource、および状態を変更せず、旧バージョンからの自動移行や暗黙の読み替えを行わない。
 
 本 Form を Worker から利用する場合は、`https://edge.forms.takoform.com/forms/Container/1.0.0/` を参照先として明記する WorkerVersion 仕様（[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)）を用いる。`spec`、`observed`、`output`、およびエラー語彙は閉じた構造であり、未知のフィールドを受け入れる拡張や外向き通信・Binding・観測の意味変更には新しい Form URL を発行しなければならない。本文書の存在・公開は、いかなる Host・Provider の対応、稼働、容量、SLA、永続性、または外部到達性も保証しない。

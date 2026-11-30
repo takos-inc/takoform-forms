@@ -13,7 +13,7 @@ Resourceの作成・取得・更新・削除、認可、世代、管理Operation
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-`ObjectBucket` は一つのobject集合を所有する。各objectは一つのkeyで識別され、`delimiter` は一覧表示を階層状にまとめるためだけに用いる。既存keyへの上書きは旧内容を完全に置換し、版履歴は保持しない。ETagによるobject単位の条件付き読書きを提供するが、複数keyをまたぐtransactionや一括確定は提供しない。
+`ObjectBucket` は一つのobject集合を所有する。各objectは一つのkeyで識別され、`delimiter` は一覧表示を階層状にまとめるためだけに用いる。既存keyへの上書きは旧内容を完全に置換し、バージョン履歴は保持しない。ETagによるobject単位の条件付き読書きを提供するが、複数keyをまたぐtransactionや一括確定は提供しない。
 
 本Formは、長さを事前に申告しない `ReadableStream<Uint8Array>` を含むEOF計数型の `put` / `uploadPart` と、正常EOF後の応答喪失時における確定所有権の保持を単一の規範契約として定める。
 
@@ -117,7 +117,7 @@ HTTP受付時の同期拒否（`400 invalid_request`、`409 dependency_conflict`
 
 ### 本文のEOF、取消し、公開、および応答喪失時の所有権
 
-Worker Bindingによる `put`、`uploadPart` およびmultipart関数は非冪等であり、Host APIのHTTP経路、管理Operation ID、または管理用 `Idempotency-Key` を持たない。呼出元はPromise拒否や接続切断時に管理Operationから本文操作を照合できると仮定してはならず、必要に応じてアプリケーション側で `uploadId` や各partのETagを保持し、条件付き `put` を用いて再実行の影響を制御する。同じkeyへの書込みは後勝ちであり、key間transactionや旧版復元は提供しない。
+Worker Bindingによる `put`、`uploadPart` およびmultipart関数は非冪等であり、Host APIのHTTP経路、管理Operation ID、または管理用 `Idempotency-Key` を持たない。呼出元はPromise拒否や接続切断時に管理Operationから本文操作を照合できると仮定してはならず、必要に応じてアプリケーション側で `uploadId` や各partのETagを保持し、条件付き `put` を用いて再実行の影響を制御する。同じkeyへの書込みは後勝ちであり、key間transactionや旧バージョン復元は提供しない。
 
 Hostは本文の入力固定、stream消費、EOF検証、取消し、公開、および応答喪失時の所有権について、次のすべてを満たさなければならない。
 
@@ -143,7 +143,7 @@ Hostは `ObjectBucket` の `DELETE` に対して次の二つの保護境界を�
 
 ## 7. Worker JavaScript Binding 契約 {#interface}
 
-[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `bucketBindings` がこのResourceをUIDで参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、別版のInterfaceやHost APIのdata-plane HTTP経路を持たない。Binding構築時にHostは `WorkerVersion` と `ObjectBucket` Resource双方の認可を検査しなければならない。Binding宣言は認可や容量予約を付与しない。
+[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `bucketBindings` がこのResourceをUIDで参照すると、Worker内の `env[NAME]`（`NAME` は宣言されたJavaScript識別子）に次の非同期Bindingオブジェクトが渡される。本契約は本Formが直接所有し、別バージョンのInterfaceやHost APIのdata-plane HTTP経路を持たない。Binding構築時にHostは `WorkerVersion` と `ObjectBucket` Resource双方の認可を検査しなければならない。Binding宣言は認可や容量予約を付与しない。
 
 ```ts
 type Body = string | ArrayBuffer | ReadableStream<Uint8Array>;
@@ -267,10 +267,10 @@ interface ObjectBucketBinding {
 | `upload_not_found` | `uploadPart`、`completeMultipartUpload`、または `abortMultipartUpload` で指定した `uploadId` が存在しない、または中断・完了済みで破棄されている場合。 |
 | `backend_unavailable` | バックエンド保管領域の障害、到達不能、タイムアウト、producerの読取例外（内部診断を漏らさず変換）、または正常EOF前の取消し・切断により操作を完了できない場合。 |
 
-## 8. 未知フィールド、旧版との境界、拡張 {#compatibility}
+## 8. 未知フィールド、旧バージョンとの境界、拡張 {#compatibility}
 
 `spec`、`observed`、`output`、各Binding関数のoptions object、および配列要素は閉じた形であり、未知のフィールドを拒否しなければならない（無視・保持・転送してはならない）。ResourceおよびOperation共通エンベロープの未知フィールドは [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。Hostは本文長を厳密に検査し、申告長との不一致を保存成功にしてはならない。
 
-本版（`https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/`）は、旧版 `https://edge.forms.takoform.com/forms/ObjectBucket/0.2.0/` および `https://edge.forms.takoform.com/forms/ObjectBucket/0.3.0/` とは独立した版固定Form URLである。旧版URLとの同一視、リダイレクト、自動移行、および旧版Resourceの暗黙の読み替えを行ってはならない。`WorkerVersion` は参照先Resourceの受理済みForm URLの完全一致によってBindingの挙動を選択しなければならず、呼出元フラグ、Binding名、同一kind、または既定値だけで別版へ読み替えてはならない。また、v1の `edge.objects` Interfaceおよびそのdigestを本版の別名として扱ってはならない。
+本バージョン（`https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/`）は、旧バージョン `https://edge.forms.takoform.com/forms/ObjectBucket/0.2.0/` および `https://edge.forms.takoform.com/forms/ObjectBucket/0.3.0/` とは独立したバージョン固定Form URLである。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行ってはならない。`WorkerVersion` は参照先Resourceの受理済みForm URLの完全一致によってBindingの挙動を選択しなければならず、呼出元フラグ、Binding名、同一kind、または既定値だけで別バージョンへ読み替えてはならない。また、v1の `edge.objects` Interfaceおよびそのdigestを本バージョンの別名として扱ってはならない。
 
 保管規則、サイズ上限、一貫性モデル、またはBinding契約を変更する場合は、新しいForm URLを発行しなければならない。本仕様の公開は、いかなるHostまたはProviderによる対応・実装、容量、性能、可用性、または料金も保証しない。
