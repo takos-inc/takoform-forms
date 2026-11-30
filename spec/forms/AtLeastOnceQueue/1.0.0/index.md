@@ -52,7 +52,7 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 
 本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
 
-クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合（空object `{}` を含む）、Hostは副作用前に `422 capability_required` で拒否しなければならない。`privateInputs` にobject以外の値や非文字列値など構文・型違反が渡された場合も副作用前に拒否する（HTTP/JSONエンベロープ違反は `400 invalid_request`、入力値型違反は `422 invalid_spec`）。
+クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合、Hostは副作用前にまず構文・型を検証し（HTTP/JSONエンベロープ違反やobject以外の値は `400 invalid_request`、非文字列値など入力値型違反は `422 invalid_spec`）、形式妥当な `privateInputs`（空object `{}` を含む）の存在を `422 capability_required` で拒否しなければならない。
 
 キューに投入されるメッセージ本文は通常のデータであり、秘密情報を安全に封入・保管する経路ではない。
 
@@ -82,7 +82,7 @@ HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTT
 
 - **作成 (`create`):** Host API v2の認可、名前、入力、Offeringの検証後にキューを一つ作成する。同一Host/Space内のResource名衝突、無効な値、容量や実行先の拒否は副作用前に返す。既存キューを別Resourceとして引き継いではならず、結果不明のまま別キューを盲目的に作成してはならない。
 - **取得 (`read`):** Resourceの管理記録と最後に確定した `observed` 状態を返す。Resource GETおよびOperation GETは観測のみを行い、作成・更新・削除・配信・再送を開始しない。削除済みResourceのHTTP結果はHost API v2に従う。
-- **更新 (`update`):** `spec` 全体置換として設定を更新する（`deliveryDelaySeconds` 省略時は `0` に戻る）。既定遅延の変更は既に受理したメッセージを書き換えない。保持期間は受理時刻を起点とし、現在の `messageRetentionSeconds` をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。Hostは外部状態とのずれを同一Resource UIDで収束させる。
+- **更新 (`update`):** `spec` 全体置換として設定を更新する（`deliveryDelaySeconds` 省略時は `0` に戻る）。既定遅延の変更は既に受理したメッセージを書き換えない。保持期間は受理時刻を起点とし、現在の `messageRetentionSeconds` をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。`update` は既存キューの設定を同一Resource UIDで収束させる操作であり、キューの不在が権威ある形で確認された場合にデータ喪失を隠蔽して新しい空キューを暗黙に再作成してはならない。権威ある不在を確認した場合は `observed` に `{"queueExists": false}`（`messageCount` 省略）を記録し、Operationを `failed`（`effect: "none"`、`error.code: "backend_unavailable"`）で終了する。
 - **削除 (`delete`):** キューとその格納メッセージをこのResourceの所有範囲として削除する。未削除の参照元Resourceがある場合は副作用前に `409 dependency_conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、キューとメッセージが既に不在であると権威ある形で確認できた場合は削除を完了とする。
 
 ### 応答喪失時の回復、並行制御、再起動義務
@@ -107,7 +107,8 @@ Host再起動後も、キューの受理記録と配信義務を復元しなけ�
 
 | `error.code` | 意味 |
 | --- | --- |
-| `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、配信不能、保存上限到達等により管理操作を完了できない場合。 |
+| `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元Resourceが残存していることが確定した場合。 |
+| `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、配信不能、保存上限到達、または `update` 時の権威あるキュー不在確認により管理操作を完了できない場合。 |
 | `cleanup_failed` | 削除または失敗後の後始末において、キューまたは格納メッセージの除去を完了できなかった場合。 |
 
 HTTP受付時の同期拒否コード（`400 invalid_request`、`409 dependency_conflict`、`409 resource_busy`、`422 invalid_spec`、`422 capability_required` 等）はHost API v2のProblem Detailsに従う。
@@ -179,20 +180,19 @@ interface QueueProducer {
 
 JavaScript呼出しの失敗はすべてPromise rejectionで通知する。これはHost API v2のResource管理HTTPステータス、Problem Details、Operation状態とは別のエラー境界である。`Error.message` の文面は固定しない。曖昧な結果で送信を繰り返すと重複配信され得るため、利用者は `messageId` と業務上の重複排除を用いる。
 
-**`TypeError` で拒否する条件（JavaScript引数型・形状の不正）:**
+**`TypeError` で拒否する条件（JavaScript引数型・形状・値域の不正）:**
 
-- `sendBatch` の `messages` が配列でない、または配列要素がplain objectでない。
+- `sendBatch` の `messages` が配列でない、空配列 `[]` である、または配列要素がplain objectでない。
 - `send` の `options` が `undefined` 以外でplain objectでない。
 - `send` の `options` または `sendBatch` の各メッセージobjectに未定義の未知キーが含まれる場合。
 - 関数の余分な位置引数。
-- `body` がdetached（切り離された）`ArrayBuffer`、またはdetached `ArrayBuffer` を参照する `ArrayBufferView`、あるいは孤立サロゲート（unpaired surrogate）を含む文字列。
-- `delaySeconds` が `undefined` 以外で有限整数でない値（小数、`NaN`、`Infinity`、`-Infinity`、数値以外の型）。
+- `delaySeconds` が `undefined` 以外で、有限整数でない値（小数、`NaN`、`Infinity`、`-Infinity`、数値以外の型）または `0..43,200` の範囲外である場合（[ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) の `QueueBatch` と同一の `TypeError` 境界）。
 
 **`Error`（`Error.name` に以下の閉じたコードを設定）で拒否する条件:**
 
 | `Error.name` | 発生条件 |
 | --- | --- |
-| `invalid_body` | `sendBatch` に空配列 `[]` を渡した場合、`body` が欠落または `string` / `ArrayBuffer` / `ArrayBufferView` 以外の型である場合、または `delaySeconds` が整数だが `0` 未満もしくは `43,200` 超過の場合。 |
+| `invalid_body` | `body` が欠落している、`string` / `ArrayBuffer` / `ArrayBufferView` 以外の型である、detached（切り離された）`ArrayBuffer` もしくはそれを参照する `ArrayBufferView` である、または孤立サロゲート（unpaired surrogate）を含む文字列である場合。 |
 | `message_too_large` | 単一メッセージの本文（`send` の `body`、または `sendBatch` 内のいずれかのメッセージの `body`）が127,000 byteを超える場合。 |
 | `batch_too_large` | `sendBatch` の `messages` 配列が100件を超える場合。 |
 | `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、保存上限到達等により送信を受理・永続化できない場合。 |

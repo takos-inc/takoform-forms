@@ -48,7 +48,7 @@ manifest は UTF-8 の JSON object であり、先頭の UTF-8 BOM（`0xEF 0xBB 
 
 manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`entrypoint` は必須で、`files` のいずれか一要素の `path` と完全一致し、その要素の `mediaType` は `application/javascript+module` でなければならない。`files` は必須の順序付き配列で、要素数は `1..512` とする。各要素は正確に `path`、`url`、`sha256`、`mediaType` を持ち、全フィールドが必須で既定値はない。各ファイルのバイト長は `0..16,777,216` bytes（最大 16 MiB）、全ファイル合計のバイト長は `0..134,217,728` bytes（最大 128 MiB）とする。各ファイルの `sha256` も接頭辞のない小文字 16 進 64 桁で、応答本文の厳密なバイト列を検証する。
 
-manifest JSON に加えて、`mediaType` が `application/javascript+module` または `text/plain` のファイルは妥当な UTF-8 バイト列でなければならず、先頭の UTF-8 BOM（`0xEF 0xBB 0xBF`）を含めてはならない。UTF-8 BOM を含むテキスト・JavaScript・JSON ファイルは検証失敗として拒否する。
+manifest JSON に加えて、`mediaType` が `application/javascript+module` または `text/plain` のファイルは妥当な UTF-8 バイト列でなければならず、先頭の UTF-8 BOM（`0xEF 0xBB 0xBF`）を含めてはならない。UTF-8 BOM を含む manifest JSON および `text/plain`・`application/javascript+module` ファイルは検証失敗として拒否する。
 
 `path` は空でない相対 POSIX path で、UTF-8 表現が 1024 bytes 以下とする。先頭・末尾の `/`、backslash（U+005C）、`?`、`#`、制御文字（U+0000..U+001F、U+007F）、空 segment、`.` または `..` segment を含めてはならない。比較は Unicode スカラー列の完全一致（大文字小文字を区別し Unicode 正規化しない）とし、重複 `path` を拒否する。ファイルごとの `url` も ASCII 8192 文字以下の絶対 HTTPS URL で、userinfo、query、fragment を含めてはならない。
 
@@ -58,7 +58,7 @@ manifest JSON に加えて、`mediaType` が `application/javascript+module` ま
 
 この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告する。
 
-クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合（空オブジェクト `{}` を含む）、Host は副作用を起こす前に `422 capability_required` で拒否する。`privateInputs` がオブジェクトでない場合、または値が文字列でない場合は、副作用を起こす前に `400 invalid_request`（または形式不正として `422 invalid_spec`）で拒否する。
+クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合、Host は副作用を起こす前にまず構文・型を検証し（HTTP/JSON エンベロープ違反やオブジェクト以外の値は `400 invalid_request`、非文字列値など形式不正は `422 invalid_spec`）、形式妥当な `privateInputs`（空オブジェクト `{}` を含む）の存在を `422 capability_required` で拒否する。
 
 公開者は `spec`、manifest、URL に credential、access token、署名付き URL などの秘密値を含めてはならない。Host は userinfo、query、fragment を含む URL を拒否し、呼出者の credential を転送せず、URL を通常ログへ出力しない。Host が任意の opaque path に秘密があるかを完全判定できるとは限らないため、必要に応じて追加の取得元ポリシーを適用する。
 
@@ -91,7 +91,7 @@ manifest JSON に加えて、`mediaType` が `application/javascript+module` ま
 }
 ```
 
-全バイト列の digest 照合、構文・UTF-8・BOM 検証、および永続保持が完了するまで、検証済みとして観測を報告してはならない。取得途中の部分一覧を検証済みとして返さず、失敗・中断時も Resource と Operation を Host API v2 の規則に従って保持する。`output` は常に `{}` である。
+全バイト列の digest 照合、manifest 検証・UTF-8/BOM 検証、および永続保持が完了するまで、検証済みとして観測を報告してはならない。取得途中の部分一覧を検証済みとして返さず、失敗・中断時も Resource と Operation を Host API v2 の規則に従って保持する。`output` は常に `{}` である。
 
 管理操作の成功が意味するのは、宣言された manifest とバイト列を検証し Host が永続保持したことだけである。WorkerVersion がこの Bundle を使うこと、Worker が実行中であること、または外部通信可能であることを保証しない。
 
@@ -112,6 +112,7 @@ Host は Resource または参照先が必要とする限り、検証済み mani
 
 | `error.code` | 条件 |
 | --- | --- |
+| `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元 Resource が残存していることが確定した。 |
 | `artifact_unavailable` | ネットワーク障害、タイムアウト、HTTP 200 以外の応答、redirect、ポリシー拒否、または取得元到達不能により manifest もしくはファイルを取得できない。 |
 | `artifact_invalid` | digest 不一致、不正 JSON、重複キー、UTF-8 BOM、不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、`entrypoint` 不整合、未対応 `mediaType`、または `identity` 以外の `Content-Encoding`。 |
 | `artifact_too_large` | manifest が 1 MiB、個別ファイルが 16 MiB、または全ファイル合計が 128 MiB（あるいは Host の公開上限）を超過した。 |

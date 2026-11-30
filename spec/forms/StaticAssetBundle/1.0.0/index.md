@@ -55,7 +55,7 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 
 この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告する。
 
-クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合（空オブジェクト `{}` を含む）、Host は副作用を起こす前に `422 capability_required` で拒否する。`privateInputs` がオブジェクトでない場合、または値が文字列でない場合は、副作用を起こす前に `400 invalid_request`（または形式不正として `422 invalid_spec`）で拒否する。
+クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合、Host は副作用を起こす前にまず構文・型を検証し（HTTP/JSON エンベロープ違反やオブジェクト以外の値は `400 invalid_request`、非文字列値など形式不正は `422 invalid_spec`）、形式妥当な `privateInputs`（空オブジェクト `{}` を含む）の存在を `422 capability_required` で拒否する。
 
 公開者は `spec`、manifest、URL に credential、access token、署名付き URL などの秘密値を含めてはならない。Host は userinfo、query、fragment を含む URL を拒否し、呼出者の credential を転送せず、URL を通常ログへ出力しない。Host が任意の opaque path に秘密があるかを完全判定できるとは限らないため、必要に応じて追加の取得元ポリシーを適用する。
 
@@ -97,7 +97,7 @@ manifest の最大長は 1 MiB（`1,048,576` bytes）とする。`files` は必�
 - **UPDATE（更新）と不変性:** `artifact.url` または `artifact.sha256` を変更する `PUT` は副作用前に `422 invalid_spec` で拒否する（JSON object のキー順は比較に影響しない）。内容を変えるには置換（新しい UID の StaticAssetBundle Resource を作成 -> 参照元を切り替え -> 旧 UID の Resource を削除）を用い、参照が残る旧 UID の削除は `409 dependency_conflict` で拒否される。すでに検証・保持済みの Resource に対する新しい `Idempotency-Key` での同一 `spec` `PUT` は、Host API v2 の規則に従い新しい generation と Operation を作成し、**外部 URL を再取得せず**、Host が保持する content-addressed 保管領域上の manifest と全ファイルバイト列が永続存在し整合することを再照合する（バイト列や識別子は変更しない）。一方、初回 CREATE が未検証または失敗状態（例: `phase: "error"`）にある Resource への同一 `spec` `PUT` は、同一 UID 上で取得・検証・永続保持を再実行して収束させる回復操作として扱う。
 - **DELETE（削除）:** 削除が完了していない任意の参照元 Resource（WorkerVersion 等）がこの StaticAssetBundle UID を参照している間は、副作用前に `409 dependency_conflict` で拒否し、Resource や保持物を変更しない。参照がすべて解消された後、この Resource だけが所有する保持物を解放する。取得元や他所有者の共有 blob を削除せず、WorkerVersion の配信方針や WorkerDeployment を変更・ロールバックしない。
 
-Host は入力 URL だけを根拠に取得権限を得ない。バイト列の解決方法は、(1) 呼出者が利用を認可された Host 内の検証済み永続保持物、(2) 公開 HTTPS からの取得、(3) Host 運用者が事前設定した正確な private origin / network allowlist と Host 保持認証、のいずれかとする。Host は明示ポート、IP リテラル、予約ドメイン、非正規化 URL の拒否を含む origin / network admission policy を副作用前に適用してよい。接続時は選択ポリシーの許可先を確認し、実接続 IP を許可範囲内へ固定または照合する。HTTPS hostname と TLS 証明書検証は維持する。許可されない private、loopback、link-local、multicast、reserved、metadata-service address（IPv4-mapped IPv6 表記を含む）への接続を拒否する。userinfo、query、fragment は認めず、呼出者の認証情報を送らない。Host 保持認証を別 origin へ転送せず、redirect を追従しない。取得時は `Accept-Encoding: identity` 相当を要求し、`identity` 以外の `Content-Encoding` を拒否する。SHA-256 対象は HTTP transfer framing 除去後、文字デコード前の応答本文バイト列である。HTTP 200 以外は失敗とする。有限の Host timeout を設け、manifest 1 MiB、各ファイル 16 MiB、全ファイル合計 128 MiB の上限を超える前に読み取りを止める。Host は到達不能またはポリシー不適合の取得元を拒否できるが、別内容で代替しない。digest 不一致、不正 JSON、重複キー、manifest JSON の UTF-8 BOM、不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、不正 `mediaType` も検証失敗である。この Form は artifact 転送 endpoint や credential API を定義しない。
+Host は入力 URL だけを根拠に取得権限を得ない。バイト列の解決方法は、(1) 呼出者が利用を認可された Host 内の検証済み永続保持物、(2) 公開 HTTPS からの取得、(3) Host 運用者が事前設定した正確な private origin / network allowlist と Host 保持認証、のいずれかとする。Host は明示ポート、IP リテラル、予約ドメイン、非正規化 URL の拒否を含む origin / network admission policy を副作用前に適用してよい。接続時は選択ポリシーの許可先を確認し、実接続 IP を許可範囲内へ固定または照合する。HTTPS hostname と TLS 証明書検証は維持する。許可されない private、loopback、link-local、multicast、reserved、metadata-service address（IPv4-mapped IPv6 表記を含む）への接続を拒否する。userinfo、query、fragment は認めず、呼出者の認証情報を送らない。Host 保持認証を別 origin へ転送せず、redirect を追従しない。取得時は `Accept-Encoding: identity` 相当を要求し、`identity` 以外の `Content-Encoding` を拒否する。SHA-256 対象は HTTP transfer framing 除去後、文字デコード前の応答本文バイト列である。HTTP 200 以外は失敗とする。有限の Host timeout を設け、manifest 1 MiB、各ファイル 16 MiB、全ファイル合計 128 MiB の上限を超える前に読み取りを止める。Host は到達不能またはポリシー不適合の取得元を拒否できるが、別内容で代替しない。digest 不一致、不正 JSON、重複キー、manifest JSON の UTF-8 BOM・不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、不正 `mediaType` も検証失敗である。この Form は artifact 転送 endpoint や credential API を定義しない。
 
 Host は Resource または参照先が必要とする限り、検証済み manifest とファイル、または同等の content-addressed 永続保持を維持する。再起動、応答喪失、取得元消失後も同じ識別子と検証状態を回復できなければならない。digest 一致 blob の存在だけで利用を認可せず、保持物を再利用する前に当該 Resource の所有権・認可を確認する。他所有者が参照する共有 blob を GC してはならない。
 
@@ -107,8 +107,9 @@ Host は Resource または参照先が必要とする限り、検証済み mani
 
 | `error.code` | 条件 |
 | --- | --- |
+| `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元 Resource が残存していることが確定した。 |
 | `artifact_unavailable` | ネットワーク障害、タイムアウト、HTTP 200 以外の応答、redirect、ポリシー拒否、または取得元到達不能により manifest もしくはファイルを取得できない。 |
-| `artifact_invalid` | digest 不一致、不正 JSON、重複キー、manifest JSON の UTF-8 BOM、不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、不正 `mediaType`、または `identity` 以外の `Content-Encoding`。 |
+| `artifact_invalid` | digest 不一致、不正 JSON、重複キー、manifest JSON の UTF-8 BOM・不正 UTF-8、未知フィールド、不正 `path`、重複 `path`、不正 `mediaType`、または `identity` 以外の `Content-Encoding`。 |
 | `artifact_too_large` | manifest が 1 MiB、個別ファイルが 16 MiB、または全ファイル合計が 128 MiB（あるいは Host の公開上限）を超過した。 |
 | `backend_unavailable` | Host の保管領域障害または内部基盤障害により、永続保持・再照合・解放を完了できなかった。 |
 

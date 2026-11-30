@@ -33,7 +33,7 @@ HostがOfferingを提供する場合も、それはHost API v2共通の選択で
 
 本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
 
-クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合（空object `{}` を含む）、Hostは副作用前に `422 capability_required` で拒否しなければならない。`privateInputs` にobject以外の値や非文字列値など構文・型違反が渡された場合も副作用前に拒否する（HTTP/JSONエンベロープ違反は `400 invalid_request`、入力値型違反は `422 invalid_spec`）。
+クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合、Hostは副作用前にまず構文・型を検証し（HTTP/JSONエンベロープ違反やobject以外の値は `400 invalid_request`、非文字列値など入力値型違反は `422 invalid_spec`）、形式妥当な `privateInputs`（空object `{}` を含む）の存在を `422 capability_required` で拒否しなければならない。
 
 認証情報や暗号鍵を本Formの秘密入力として受け取らない。SQLパラメータは通常の操作入力であり、秘密情報の安全な保管経路ではない。
 
@@ -82,6 +82,7 @@ Hostは元の実行先と識別子を永続化し、再起動後もバックグ�
 
 | `error.code` | 意味 |
 | --- | --- |
+| `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元Resourceが残存していることが確定した場合。 |
 | `backend_unavailable` | 外部databaseバックエンドの障害、到達不能、タイムアウト、または `update` 時の権威あるdatabase不在確認。 |
 | `cleanup_failed` | 削除または失敗後の後始末において、databaseの除去を完了できなかった場合。 |
 
@@ -153,7 +154,7 @@ const result = await env.DB.query(
 - `EdgeSqlValue` は `null`、有限binary64 `number`（絶対値 `9,007,199,254,740,991` 以下）、UTF-8文字列、または `{"encoding": "base64", "data": "..."}` のみである。
 - `boolean`、`bigint`、`undefined`、`Uint8Array` / `ArrayBuffer`、その他のobjectやtag付きobjectは入力・出力ともに許可しない。BLOB値はJavaScript BindingでもBase64 objectのまま渡し、`ArrayBuffer` やStreamへ変換しない。
 - `-0` は入力・出力ともに `0`（`+0`）へ正規化する。
-- SQLiteの `INTEGER` と `REAL` の保存形式の差は返却型で区別せず `number` として返す。Hostは範囲外の値を丸めたり、文字列化・tag化・暗黙変換してはならない。DB結果にJS安全整数範囲（`±9,007,199,254,740,991`）を超える64-bit整数または非有限実数（`NaN`、`±Infinity`）が含まれる場合は `numeric_out_of_range` で拒否し、transaction全体をrollbackする。
+- SQLiteの `INTEGER` と `REAL` の保存形式の差は返却型で区別せず `number` として返す。Hostは範囲外の値を丸めたり、文字列化・tag化・暗黙変換してはならない。DB結果に絶対値が `9,007,199,254,740,991` を超える数値（64-bit整数および実数）または非有限実数（`NaN`、`±Infinity`）が含まれる場合は `numeric_out_of_range` で拒否し、transaction全体をrollbackする。
 - Base64文字列はRFC 4648 section 4の標準アルファベット・padding付き・改行なし形式のみを受け付ける。
 
 ### プレースホルダ、結果列名、`rowsWritten`
@@ -204,7 +205,7 @@ HostはSQLiteのparserおよびauthorizer等の構文・実作用検査機構に
 - `params` が `undefined` 以外で配列でない、または100要素超過。
 - `statements` が配列でない、空配列 `[]`、または100件超過。
 - `Statement` 要素がplain objectでない、`sql` 欠落、または `sql`・`params` 以外の未知キーを含む。
-- 関数の余分な位置引数または未定義のオプションキー。
+- 関数の余分な位置引数。
 - `params` 内の要素が `EdgeSqlValue` に適合しない（`undefined`、`boolean`、`bigint`、`Uint8Array` / `ArrayBuffer`、関数、Symbol、不正なobject）。
 - 入力 `number` が非有限（`NaN`、`±Infinity`）または `|n| > 9,007,199,254,740,991`。
 - 入力文字列が孤立サロゲートを含む、または1,000,000 UTF-8 byte超過。
@@ -215,7 +216,7 @@ HostはSQLiteのparserおよびauthorizer等の構文・実作用検査機構に
 | `Error.name` | 発生条件 |
 | --- | --- |
 | `sql_error` | SQL構文エラー、制約違反、空文字列・空白のみ・複数statement、禁止文・禁止作用・禁止システムテーブル/migration ledger参照、名前付きまたは混在プレースホルダ、パラメータ数不一致・欠番、結果列名の重複、結果の行数・列数・列名長・値サイズ・rowサイズ・総出力サイズ上限超過。 |
-| `numeric_out_of_range` | DBクエリ結果にJS安全整数範囲（`±9,007,199,254,740,991`）外の64-bit整数または非有限実数が含まれる場合。 |
+| `numeric_out_of_range` | DBクエリ結果に絶対値が `9,007,199,254,740,991` を超える数値（64-bit整数および実数）または非有限実数（`NaN`、`±Infinity`）が含まれる場合。 |
 | `busy` | 書込み競合またはロック競合により呼出し全体をrollbackした再試行可能な競合結果。 |
 | `backend_unavailable` | 実行先databaseバックエンド障害、到達不能、タイムアウト等で操作を完了できない場合。 |
 

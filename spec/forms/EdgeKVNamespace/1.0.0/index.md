@@ -35,7 +35,7 @@ HostがOfferingを提供する場合も、それはHost API v2共通の選択で
 
 本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
 
-クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合（空object `{}` を含む）、Hostは副作用前に `422 capability_required` で拒否しなければならない。`privateInputs` にobject以外の値や非文字列値など構文・型違反が渡された場合も副作用前に拒否する（HTTP/JSONエンベロープ違反は `400 invalid_request`、入力値型違反は `422 invalid_spec`）。
+クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合、Hostは副作用前にまず構文・型を検証し（HTTP/JSONエンベロープ違反やobject以外の値は `400 invalid_request`、非文字列値など入力値型違反は `422 invalid_spec`）、形式妥当な `privateInputs`（空object `{}` を含む）の存在を `422 capability_required` で拒否しなければならない。
 
 KVの値とメタデータは通常のデータであり、秘密情報を安全に封入・保管する用途ではない。
 
@@ -100,6 +100,7 @@ Hostは元の実行先と識別子を永続化し、再起動後もバックグ�
 
 | `error.code` | 意味 |
 | --- | --- |
+| `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元Resourceが残存していることが確定した場合。 |
 | `backend_unavailable` | 外部KVバックエンドの障害、到達不能、タイムアウト、または `update` 時の権威ある名前空間不在確認。 |
 | `cleanup_failed` | 削除または失敗後の後始末において、対象名前空間または配下データの除去を完了できなかった場合。 |
 

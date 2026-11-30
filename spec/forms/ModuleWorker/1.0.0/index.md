@@ -29,7 +29,7 @@ hostApi: forms.takoform.com/v2
 
 この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告する。
 
-クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合（空オブジェクト `{}` を含む）、Host は副作用を起こす前に `422 capability_required` で拒否する。`privateInputs` がオブジェクトでない場合、または値が文字列でない場合は、副作用を起こす前に `400 invalid_request`（または形式不正として `422 invalid_spec`）で拒否する。Worker が実行時に必要とする秘密変数は本 Form ではなく、WorkerVersion 側の `requiredSensitiveVars` と `privateInputs` によって管理する。
+クライアントは CREATE および PUT 要求で `privateInputs` を省略する。要求に `privateInputs` が存在する場合、Host は副作用を起こす前にまず構文・型を検証し（HTTP/JSON エンベロープ違反やオブジェクト以外の値は `400 invalid_request`、非文字列値など形式不正は `422 invalid_spec`）、形式妥当な `privateInputs`（空オブジェクト `{}` を含む）の存在を `422 capability_required` で拒否する。Worker が実行時に必要とする秘密変数は本 Form ではなく、WorkerVersion 側の `requiredSensitiveVars` と `privateInputs` によって管理する。
 
 ## 4. 観測状態、出力、利用可能状態
 
@@ -174,7 +174,7 @@ interface WorkerService {
 
 この `fetch` は Host 内の**論理的な Worker UID** に届き、宛先 Worker の現在有効な Deployment が選ぶ Version の HTTP 経路（静的 asset 探索または宣言済み `fetch` handler）を、公開 endpoint と同じ WorkerVersion の配信規則で実行する。public endpoint、DNS 名、公開 HTTP route は不要であり、URL の host 名は配送先の選択に使わない。
 
-`fetch(url, init)` に相対 URL 文字列（スキームと authority を欠く文字列）や不正な URL 文字列が渡された場合、本 ABI には暗黙のベースオリジンが存在しないため、Host はベース URL を推測・補完せず返却 Promise を `TypeError` で reject する。呼出し元は絶対 HTTP(S) URL 文字列または構築済み `Request` を渡す。
+`fetch(url, init)` に相対 URL 文字列（スキームと authority を欠く文字列）、不正な URL 文字列、または `http:` / `https:` 以外のスキーム（`data:`、`ftp:` 等）が渡された場合、本 ABI には暗黙のベースオリジンや非 HTTP 配送経路が存在しないため、Host はベース URL を推測・補完せず返却 Promise を `TypeError` で reject する。呼出し元は絶対 HTTP(S) URL 文字列または構築済み `Request` を渡す。
 
 service Binding 経由の自己呼出しや複数 Worker 間の循環呼出しによる無限再帰・資源枯渇を防ぐため、Host は呼出しチェーンの最大深度または再入循環を検知・制限しなければならない。再入上限を超過した場合または禁止された循環を検出した場合、Host は新たな配送を開始せず `Error.name === "backend_unavailable"` の `Error` で返却 Promise を reject する。
 

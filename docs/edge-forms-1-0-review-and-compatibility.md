@@ -56,7 +56,7 @@
 | 1 | `ModuleWorker` | `0.3.0` | `0.3.0` | `0.3.0` 実装・staging `033d141c` 実証済 | 応答喪失回復章を新設、`observed` 初期値/更新境界、`ExecutionContext`/`ScheduledEvent` 型定義、`ctx.waitUntil` 退役隔離を補完 |
 | 2 | `WorkerBundle` | `0.2.0` | `0.2.0`（`RequiresReplace` 対応済） | `0.2.0` 実装・staging 実証済 | `ModuleWorker/1.0.0/#modules` へ参照更新、旧 `v1` 誤記修正、同一 `spec` PUT の非再取得再照合、閉集合 `error.code` を補完 |
 | 3 | `StaticAssetBundle` | `0.2.0` | `0.2.0`（`RequiresReplace` + 旧 UID DELETE テスト済） | `0.2.0` 実装・staging ライブ未検証 | 旧 `v1` 誤記修正、`mediaType` 上限・大文字小文字保持、`observed.files` 完全一致および置換手順を明記 |
-| 4 | `EdgeKVNamespace` | `0.2.0` | `0.2.0` | `0.2.0` 実装・staging ライブ未検証 | L15 の SQLite コピペ誤記を削除、`expirationTtlSeconds`/`limit`/`prefix`/`metadata` エラー表の穴埋め、`effect` と不在観測 PUT 規則を補完 |
+| 4 | `EdgeKVNamespace` | `0.2.0` | `0.2.0` | `0.2.0` 実装・staging ライブ未検証 | L10 の SQLite コピペ誤記を削除、`expirationTtlSeconds`/`limit`/`prefix`/`metadata` エラー表の穴埋め、`effect` と不在観測 PUT 規則を補完 |
 | 5 | `SQLiteDatabase` | `0.2.0` | `0.2.0` | `0.2.0` 実装・staging ライブ未検証 | 重複カラム名の `sql_error` 拒否、`TypeError` vs `numeric_out_of_range` vs `sql_error` 分離、位置 placeholder 規則、`sqlite_master`/`sqlite_temp_*` 禁止、`SQLiteMigrationApplication` 削除保護を補完 |
 | 6 | `AtLeastOnceQueue` | `0.2.0` | `0.2.0` | `0.2.0` 実装・staging 実証済（不正 `spec` で HTTP 500 欠陥あり） | Binding 章を独立化し重複削除記述を統合、`QueueProducer` TS 型定義、`delaySeconds`/空 body/空 batch エラー境界、`409 dependency_conflict` を明示 |
 
