@@ -7,6 +7,7 @@ description: 対応確認、作成、状態確認、更新、削除をHost API v
 
 以下は、EdgeKVNamespaceを一つ作る通信例です。説明用のHostを使っており、実環境での成功記録ではありません。
 HostがこのFormを実装し、利用者にSpaceへの権限があることを前提にします。認証方式、APIの接続先、料金はHostの案内で確認します。
+実行可能な`curl`コマンド一式は[TakoformのUsing v2](https://takoform.com/use/)にあります。
 
 ## 1. 接続先と対応するFormを確認する
 

@@ -37,6 +37,8 @@ v1のUIDを新しいAPIで使えばそのまま引き継げると仮定するこ
 新しいResourceの作成やimportが必要か、既存の背後資源を二重所有しないか、接続を切り替えた後に
 何を削除できるかを、Hostが明示する必要があります。このサイトは特定Hostの移行成功を保証しません。
 
+OpenTofu / Terraformを使う場合、**Provider 4（Host API v1）のstateはProvider 5（Host API v2）へ自動移行されません**（v0/v1 stateのアップグレードはHTTP送信前に拒否されます）。既存のv4ワークスペースとは別の新しいワークスペース・state・intent storeを用意し、対象Hostの手順に従って移行してください。Provider 5が対応する18 exact Form URLと境界は[TerraformとOpenTofuで使う](/v2/providers/)にまとめています。
+
 ## 公開状態を読み分ける
 
 v1側の「選択中のソース」は、署名・公開済みの集合と同じとは限りません。Actor/Workflow等には未公開の後継候補があります。

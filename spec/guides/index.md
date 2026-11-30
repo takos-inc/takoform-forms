@@ -28,6 +28,7 @@ Edge Formsは、Workerアプリケーション、データ保存、イベント�
 - **定期処理を実行する** — [WorkerCronTrigger](/forms/WorkerCronTrigger/0.3.0/)がUTCのスケジュールでWorkerを呼び出します。
 - **IDごとの状態を持つ処理を動かす** — [ActorNamespace](/forms/ActorNamespace/0.3.0/)がActorのID空間と実行を定めます。
 - **中断から続行する処理を動かす** — [DurableWorkflow](/forms/DurableWorkflow/0.3.0/)がステップの保存、再実行、完了結果を定めます。
+- **コンテナを実行する** — [Container 0.1.0](/forms/Container/0.1.0/)・[0.2.0](/forms/Container/0.2.0/)がWorkerから接続するコンテナの仕様を定めます。実行対応はHostによって異なります。
 
 ### Queue、Actor、Workflowの違い
 
@@ -37,9 +38,9 @@ Workflowは一つの実行の進み具合を保存し、中断後に続けます
 
 ## 最初に読むもの
 
-1. [Hostで資源を作る](/v2/use-host/)で、Formの選択から作成・更新・削除までの流れを確認します。
+1. **HTTPで直接試す場合**: [Hostで資源を作る](/v2/use-host/)で対応確認から作成・更新・削除・`ObjectBucket 0.3.0`利用までの流れを確認します（実行可能な`curl`手順は[TakoformのUsing v2](https://takoform.com/use/)にあります）。
 2. 個別Formの入力、出力、削除範囲を読みます。入力例のUIDやartifact URLは説明用です。
-3. [Terraform/OpenTofuで使う](/v2/providers/)で、Providerが対応する版とHCLの所有範囲を確認します。
+3. **OpenTofu / Terraformで導入する場合**: [Terraform/OpenTofuで使う](/v2/providers/)でProvider 5が対応する18 exact Form URL、Hostの`support`確認、Registryの公開状況、およびv4 stateが自動移行されない境界を確認します。
 4. 既存v1の資源がある場合だけ、[移行と既存資料](/v2/migration/)を読みます。
 
 ## 仕様と利用できる状態
@@ -49,5 +50,5 @@ Workflowは一つの実行の進み具合を保存し、中断後に続けます
 利用前に公開ページで正確なForm URLと仕様を確認し、Hostの`support`で同じURLへの対応を確かめてください。
 Offeringがある場合は容量・料金・制限も確認します。
 
-ContainerやVectorIndexの既存提案は、この17種類に含めていません。別の検討を、URLや実装が存在するだけで
+VectorIndexなどの未固定提案は、この18種類に含めていません。別の検討を、URLや実装が存在するだけで
 利用できるFormとして紹介しません。各Formの版は独立しており、この一覧全体のリリース版はありません。
