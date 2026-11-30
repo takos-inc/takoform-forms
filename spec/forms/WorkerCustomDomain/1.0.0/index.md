@@ -39,7 +39,7 @@ hostApi: forms.takoform.com/v2
 5. 各ラベルは 1〜63 ASCII 文字であり、先頭と末尾は ASCII 英数字（`[A-Za-z0-9]`）、内部は ASCII 英数字またはハイフン（`[A-Za-z0-9-]`）に限る。
 6. 正規化時にすべての ASCII 英大文字を小文字（`[a-z]`）へ変換する。
 
-Host は正規化後の小文字・末尾ドットなし文字列を正準 `hostname` として保存し、Resource 応答の `spec.hostname`、`output.hostname`、および `output.url`（`https://<hostname>/`）に常にその正規化済みの値を返さなければならない。同一 `spec` の比較および不変性判定は、この正規化済み `hostname` と `worker.resourceUid` に対して行う。したがって、既存 Resource への `PUT` において `hostname` が ASCII の大文字小文字または末尾の単一 root dot の有無だけ異なる場合は、同一の正規化 `spec.hostname` として解釈され、不変性違反（`422 invalid_spec`）ではなく同一 `spec` による冪等な再収束要求として扱わなければならない。
+Host は正規化後の小文字・末尾ドットなし文字列を正準 `hostname` として保存し、Resource 応答の `spec.hostname`、`output.hostname`、および `output.url`（`https://<hostname>/`）に常にその正規化済みの値を返さなければならない。同一 `spec` の比較および不変性判定は、この正規化済み `hostname` と `worker.resourceUid` に対して行う。したがって、既存 Resource への新しい `Idempotency-Key` による `PUT` において `hostname` が ASCII の大文字小文字または末尾の単一 root dot の有無だけ異なる場合は、同一の正規化 `spec.hostname` として解釈され、不変性違反（`422 invalid_spec`）ではなく同一 `spec` による冪等な再収束要求として扱わなければならない。なお、Host API v2 の `Idempotency-Key` による冪等再送の要求同一性比較は生の要求本文（JSON 文字列値）に対して行われるため、同一の `Idempotency-Key` で大文字小文字や末尾ドットを変えた再送は `409 idempotency_conflict` となる。
 
 例（非規範） — 入力例（`API.Example.Net.` は正規化されて `api.example.net` として保存・返却される）:
 
@@ -115,7 +115,7 @@ CREATE が受理前に拒否された場合、Host は Resource UID や `output`
 ### 5.1 多重度、共存、Host 全体の排他占有 {#exclusivity}
 
 - **複数ドメインと Endpoint との共存:** 1 つの `ModuleWorker` は、異なる正規化 `hostname` を持つ複数の `WorkerCustomDomain` Resource を同時に接続してよく、また 1 つの [WorkerEndpoint 1.0.0](../../WorkerEndpoint/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/`）と共存してもよい。
-- **Host 全体の `hostname` 排他占有:** 同一 Host 上のすべての Space およびすべてのテナントを横断して、ある正規化 `hostname` を占有できる削除未完了の `WorkerCustomDomain`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ、および受理済み未完了の CREATE Operation を含む）は最大 1 つでなければならない。
+- **Host 全体の `hostname` 排他占有:** 同一 Host 上のすべての Space およびすべてのテナントを横断して、ある正規化 `hostname` を占有できる削除未完了の `WorkerCustomDomain`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズ、および受理済み未完了の CREATE Operation を含む。ただし §5.2 に従い `CREATE` が `effect: "none"` で失敗し `hostname` 予約が解放された `error` フェーズの Resource を除く）は最大 1 つでなければならない。
 - **不透明なテナント間衝突拒否:** 別のテナント・主体または別 Space の未削除 Resource が当該正規化 `hostname` を既に占有している場合、Host は副作用前に `409 dependency_conflict` で CREATE を拒否し、先行 Attachment を変更してはならない。この拒否応答のメッセージおよび詳細には、先行所有者のテナント、主体、Space、または Resource UID を特定・推測させる情報を含めてはならず、不透明な衝突メッセージだけを返さなければならない。
 
 ### 5.2 CRUD 操作と Deployment 結合 {#crud}
@@ -124,14 +124,14 @@ CREATE が受理前に拒否された場合、Host は Resource UID や `output`
   1. §2.1 に従う `hostname` 文法と正規化。
   2. §5.1 に従う Host 全体の `hostname` 排他占有（衝突時は不透明な `409 dependency_conflict`）。
   3. `spec.worker.resourceUid` が同一 Host・同一 Space の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) を指し、呼出主体が利用権限を持つこと。
-  4. 参照先 `ModuleWorker` に有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) が宣言・export 済み `fetch` または検証済み `assets` で HTTP 要求に応答できること（不在または非 HTTP 構成は `409 dependency_conflict`、Deployment が非終端の変更中であれば `409 resource_busy`）。
+  4. 参照先 `ModuleWorker` に有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（または `ModuleWorker/1.0.0/` を明示的対象とする将来の `WorkerDeployment` Form URL）が存在し、その全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) が宣言・export 済み `fetch` または検証済み `assets` で HTTP 要求に応答できること（不在または非 HTTP 構成は `409 dependency_conflict`、Deployment が非終端の変更中であれば `409 resource_busy`）。
   5. §2.2 に従う DNS 制御権の同期検証（同期拒否方式の場合）または非同期検証の開始条件。
   CREATE Operation が `effect: "none"` で `failed` となった場合（例: 外部経路・TLS を一切変更せずに `dns_verification_failed` となった場合）、Host は当該 UID による `hostname` 予約を解放しなければならない。一方、`effect: "partial"` または `effect: "unknown"` の場合は、同一 UID に対する明示的な `PUT`（収束）または `DELETE`（後始末）が完了するまで `hostname` 予約を当該 UID 上に維持しなければならない。
 - **READ（取得）:** Attachment の管理記録、正規化済み `spec`、最後に確定した `observed`、および `output` を返す。`GET` は DNS 検証、TLS 発行、または経路変更を新たに開始してはならない。管理記録が存在する間、バックエンド側の一時的な不在や障害を `404` に置き換えてはならない。
-- **UPDATE（更新）:** `spec` の全体置換を行う。正規化後の `hostname` または `worker.resourceUid` を変更しようとする要求は副作用前に `422 invalid_spec` で拒否しなければならない（大文字小文字や末尾単一 root dot のみ異なる `hostname` は §2.1 に従い同一 `spec` とみなす）。同一の正規化 `spec` かつ新しい `Idempotency-Key` による `PUT` は、有効な `WorkerDeployment` の全 weighted Version の HTTP 応答条件を再確認した上で、既存の `hostname` 占有を保ったまま DNS 検証・TLS・経路状態を収束させる。別 `hostname` へ切り替えるには既存 Attachment を削除し新しい Resource を作成する。
+- **UPDATE（更新）:** `spec` の全体置換を行う。正規化後の `hostname` または `worker.resourceUid` を変更しようとする要求は副作用前に `422 invalid_spec` で拒否しなければならない（大文字小文字や末尾単一 root dot のみ異なる `hostname` は §2.1 に従い同一 `spec` とみなす）。同一の正規化 `spec` かつ新しい `Idempotency-Key` による `PUT` は、有効な `WorkerDeployment` の全 weighted Version の HTTP 応答条件を再確認した上で、DNS 検証・TLS・経路状態を収束させる。対象 Resource がすでに `hostname` 占有を保持している場合はその占有を維持し、`CREATE` が `effect: "none"` で失敗して `hostname` 予約を解放済みの `error` フェーズ Resource に対する `PUT` である場合は、副作用前に §5.1 の Host 全体 `hostname` 排他占有を再検証し、他 Resource が既に占有中であれば不透明な `409 dependency_conflict` で拒否しなければならない。別 `hostname` へ切り替えるには既存 Attachment を削除し新しい Resource を作成する。
 - **DELETE（削除）:** この Attachment が所有する `hostname` 占有記録、外部経路、および当該 `hostname` 用の TLS 設定・バインディングを解除する。参照先 `ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、他の Attachment、および利用者の DNS ゾーン全体を削除・変更してはならない。Host は外部経路および TLS バインディングの解除を確実に確認するまで `hostname` 占有を保持しなければならず、解除確認後に DELETE を完了して占有を解放する。削除完了後に同じ `hostname` を再び利用する場合は、新規 CREATE と必要な DNS 制御権検証を行わなければならない。
 
-**Deployment 変更・削除との結合:** 削除未完了の `WorkerCustomDomain` が存在する間、参照先 `ModuleWorker` の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) を HTTP 応答能力のない Version 構成へ更新する要求、および当該有効 `WorkerDeployment` 自体を削除する要求は、いずれも副作用前に `409 dependency_conflict` で拒否しなければならない。
+**Deployment 変更・削除との結合:** 削除未完了の `WorkerCustomDomain` が存在する間、参照先 `ModuleWorker` の有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（および `ModuleWorker/1.0.0/` を明示的対象とする将来の有効な `WorkerDeployment` Form URL）を HTTP 応答能力のない Version 構成へ更新する要求、および当該有効 `WorkerDeployment` 自体を削除する要求は、いずれも副作用前に `409 dependency_conflict` で拒否しなければならない。
 
 ## 6. 応答喪失時の回復、並行制御、エラーコード {#recovery}
 

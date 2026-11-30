@@ -219,7 +219,7 @@ Caller Binding 呼出しの失敗はすべて Promise rejection で通知する�
 | `workflow_not_ready` | `ready: false`（有効 Deployment 不在・未 Ready 等）または DELETE 受理遮断中に `create()` を呼び出した。 |
 | `instance_exists` | `create({ id })` に既存の保持中 instance ID を指定した。 |
 | `unknown_instance` | `get()`、`status()`、`sendEvent()`、または `terminate()` の対象 ID が未知または保持期限経過後に破棄済みである。 |
-| `invalid_params` | `params` または `payload` が `DataDocument` の構造制約に違反している（非 plain ルート、accessor、symbol、function、`BigInt`、非有限数、循環参照、入れ子 `undefined`、sparse array、1,024 own property 超過等）。 |
+| `invalid_params` | `params` または `payload` が `DataDocument` の構造制約に違反している（非 plain ルート、accessor、symbol、function、`BigInt`、非有限数、循環参照、入れ子 `undefined`、sparse array、1,024 own property 超過等。ただし `params` / `payload` 内のキーおよび文字列値に含まれる孤立サロゲートは上記のとおり `TypeError` とする）。 |
 | `document_too_large` | `params` または `payload` が RFC 8785 canonical UTF-8 で 1,048,576 bytes を超える。 |
 | `instance_terminal` | terminal 状態（`complete`、`errored`、`terminated`）の instance、または DELETE により廃止された instance に対して `sendEvent()` を呼び出した。 |
 | `event_queue_full` | `sendEvent()` により未消費イベント件数（1,024 件）または総容量（1,048,576 bytes）の上限を超える。 |

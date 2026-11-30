@@ -106,15 +106,18 @@ Host は副作用前に `privateInputs` を次の順序で検証しなければ�
 
 | 要求 | `requiredSensitiveVars` | `privateInputs` | 結果 |
 | --- | --- | --- | --- |
+| CREATE | 任意（空を含む） | 値形式違反（非文字列・空・NUL・上限超過） | Step 2 により常に `422 invalid_spec`（Host の `privateInputs` 広告値によらない） |
 | CREATE | 空（`[]`） | 省略 | 秘密なし（`privateInputs: false` の Host でも成功） |
-| CREATE | 空（`[]`） | `{}` | 秘密なし（Host discovery と Form support の双方が `privateInputs: true` の場合のみ成功。そうでなければ `422 capability_required`） |
-| CREATE | 非空 | 宣言名集合と完全一致する全値 | その全値を設定済み秘密マップとして保存（`privateInputs: true` 必須） |
-| CREATE | 非空 | 省略、不足、余分、または値制約違反 | 値制約・過不足は `422 invalid_spec`（`privateInputs: false` の Host では `422 capability_required`） |
-| PUT | 設定済み秘密マップの名前集合と一致 | 省略 | 設定済みの全値を新 generation へ引き継ぐ（空集合なら `privateInputs: false` の Host でも成功） |
-| PUT | 設定済み秘密マップの名前集合の真部分集合 | 省略 | 残す名前の値を新 generation へ引き継ぎ、外した名前の値を渡さない |
-| PUT | 設定済み秘密マップにない名前を 1 つでも追加 | 省略 | `422 invalid_spec`（`privateInputs: false` の Host では `422 capability_required`） |
-| PUT | 任意（空を含む） | 新しい名前集合と完全一致する全値 | 全値を置換する（rotation。`{}` を含め `privateInputs: true` 必須） |
-| PUT | 任意 | 不足、余分、または値制約違反 | `422 invalid_spec` |
+| CREATE | 空（`[]`） | `{}` | 秘密なし（Host discovery と Form support の双方が `privateInputs: true` の場合のみ成功。そうでなければ Step 3 により `422 capability_required`） |
+| CREATE | 空（`[]`） | 形式妥当な非空マップ（余分なキー） | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| CREATE | 非空 | 宣言名集合と完全一致する形式妥当な全値 | その全値を設定済み秘密マップとして保存（双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
+| CREATE | 非空 | 省略、または形式妥当だが宣言名集合と過不足・不一致 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| PUT | 任意（空を含む） | 値形式違反（非文字列・空・NUL・上限超過） | Step 2 により常に `422 invalid_spec`（Host の `privateInputs` 広告値によらない） |
+| PUT | 設定済み秘密マップの名前集合と一致 | 省略 | 設定済みの全値を新 generation へ引き継ぐ（空集合なら `privateInputs: false` の Host でも成功、非空集合なら双方 `privateInputs: true` 必須） |
+| PUT | 設定済み秘密マップの名前集合の真部分集合 | 省略 | 残す名前の値を新 generation へ引き継ぎ、外した名前の値を渡さない（残す名前が非空なら双方 `privateInputs: true` 必須） |
+| PUT | 設定済み秘密マップにない名前を 1 つでも追加 | 省略 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| PUT | 任意（空を含む） | 新しい名前集合と完全一致する形式妥当な全値 | 全値を置換する（rotation。`{}` を含め双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
+| PUT | 任意（空を含む） | 形式妥当だが新しい名前集合と不足・余分・不一致 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
 
 部分マップをマージとして扱ってはならず、名前単位の部分更新はない。省略は保持・部分集合引継ぎであり、秘密の削除は `requiredSensitiveVars` から名前を外して表す。マップを送った PUT は、値が以前と同一であっても全値置換として扱う。値が以前と同じかを Host が内部判定しても、Resource・Operation・応答の差異として表してはならない。
 
@@ -128,7 +131,7 @@ lost ACK 後の再送と要求同一性検証は Host API v2 に従い、Host �
 
 Host が保持秘密を喪失し起動に必要な全値を復元できない場合、値を欠いた環境変数や空値でプロセスを起動してはならない。稼働中の実行は退役まで配送を継続してよいが、停止後に再起動できない場合は `observed.ready: false` とし、呼出しは `backend_unavailable` とする。Operation が必要とする値をルート切替前に復元できず `waiting_input` も使えない場合、その Operation は `secret_unavailable` で失敗させる（`effect` は `"none"` または `"partial"`）。ルート切替後の喪失だけを理由にその Operation を `secret_unavailable` で失敗させてはならず、すでに完了済みなら結果を変更しない。未完了であれば旧 generation の drain と物理退役など残る完了条件を引き続き確認し、切替だけで退役や cleanup を成功扱いしない。切替後の喪失は、再起動が必要になった時点の `ready: false` と `backend_unavailable` として現れる。効果が不明な場合は共通 API に従い `reconciling` を維持し、成功した復旧を報告しない。修復はクライアントが全値を送る明示的な PUT で行う。
 
-`requiredSensitiveVars` が空の利用は本 Form の正当かつ完全な利用である。秘密入力を扱えない Host も、他の全規範要件を満たす限り `privateInputs: false` で `supported: true` を報告してよく、非空の `requiredSensitiveVars` または `privateInputs` を含む要求を `422 capability_required` で拒否する。
+`requiredSensitiveVars` が空の利用は本 Form の正当かつ完全な利用である。秘密入力を扱えない Host も、他の全規範要件を満たす限り `privateInputs: false` で `supported: true` を報告してよく、構文・値形式妥当な非空の `requiredSensitiveVars` または `privateInputs` を含む要求を §3.1 の検証順に従い `422 capability_required` で拒否する。
 
 ## 4. Interface: container.http {#interface}
 

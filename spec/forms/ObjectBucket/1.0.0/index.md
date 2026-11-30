@@ -259,7 +259,7 @@ interface ObjectBucketBinding {
 | --- | --- |
 | `invalid_key` | `key` が空、または `979` UTF-8 byteを超過した場合。 |
 | `invalid_body` | `contentLength` が `number` だが非有限・小数・負数・安全整数外・5 GiB超過の場合、実byte数が申告 `contentLength` と不一致（不足・超過）の場合、streamから非 `Uint8Array` chunkを得た場合、または **`uploadPart` がpartのbyte上限（5 GiB）を超過した場合**（`put` の上限超過 `value_too_large` と区別する）。 |
-| `value_too_large` | **`put` において**有効な申告 `contentLength` または未申告streamの実byte数が単一 `put` 上限（`314,572,800` byte）を超過した場合（有効な申告超過は本文消費前に拒否）、または `completeMultipartUpload` の完成objectが `5,368,709,120` byte（5 GiB）を超過した場合。 |
+| `value_too_large` | **`put` において**有効な申告 `contentLength`、文字列・`ArrayBuffer` の固有byte数、または未申告streamの実byte数が単一 `put` 上限（`314,572,800` byte）を超過した場合（有効な申告超過および既知長bodyの超過は本文消費前に拒否）、または `completeMultipartUpload` の完成objectが `5,368,709,120` byte（5 GiB）を超過した場合。 |
 | `precondition_failed` | `get` または `put` の `ifMatch` / `ifNoneMatch` 条件が対象objectの現状態と一致しない場合。 |
 | `range_not_satisfiable` | `get` の `range.offset` が対象objectの `size` 以上である場合。 |
 | `invalid_cursor` | `list` に渡された `cursor` がHostによって認識されない、または不正な場合。 |

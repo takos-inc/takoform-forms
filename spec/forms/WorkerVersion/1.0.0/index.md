@@ -140,15 +140,19 @@ Host は CREATE および PUT 要求の `privateInputs` を副作用前に次の
 
 | 要求 | `requiredSensitiveVars` | `privateInputs` | 結果 |
 | --- | --- | --- | --- |
+| CREATE | 任意（空を含む） | 値形式違反（非文字列・空・NUL・上限超過） | Step 2 により常に `422 invalid_spec`（Host の `privateInputs` 広告値によらない） |
 | CREATE | 空（`[]`） | 省略 | 秘密なし（`privateInputs: false` の Host でも成功） |
-| CREATE | 空（`[]`） | `{}` | 秘密なし（Host discovery と Form support の双方が `privateInputs: true` の場合のみ成功。そうでなければ `422 capability_required`） |
-| CREATE | 非空 | 宣言名集合と完全一致する全値 | 全値をこの Version UID へ封入して保存（`privateInputs: true` 必須） |
-| CREATE | 非空 | 省略、不足、余分、または値制約違反 | 値制約・過不足は `422 invalid_spec`（`privateInputs: false` の Host では `422 capability_required`） |
+| CREATE | 空（`[]`） | `{}` | 秘密なし（Host discovery と Form support の双方が `privateInputs: true` の場合のみ成功。そうでなければ Step 3 により `422 capability_required`） |
+| CREATE | 空（`[]`） | 形式妥当な非空マップ（余分なキー） | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| CREATE | 非空 | 宣言名集合と完全一致する形式妥当な全値 | 全値をこの Version UID へ封入して保存（双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
+| CREATE | 非空 | 省略、または形式妥当だが宣言名集合と過不足・不一致 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| PUT | 任意（空を含む） | 値形式違反（非文字列・空・NUL・上限超過） | Step 2 により常に `422 invalid_spec`（Host の `privateInputs` 広告値によらない） |
 | PUT | 同一の空集合 | 省略 | 秘密なしのまま再照合（`privateInputs: false` の Host でも成功） |
-| PUT | 同一の空集合 | `{}` | 秘密なしのまま再照合（双方 `privateInputs: true` の場合のみ成功、そうでなければ `422 capability_required`） |
-| PUT | 同一の非空集合 | 省略 | 既設定の封入秘密値を維持して再照合 |
-| PUT | 同一の非空集合 | 宣言名集合と完全一致する全値（全値が既設定値と一致） | 既設定値との一致を確認して再照合 |
-| PUT | 同一の非空集合 | 部分マップ、不足、余分、値制約違反、または既設定値と異なる値 | 副作用前に `422 invalid_spec` |
+| PUT | 同一の空集合 | `{}` | 秘密なしのまま再照合（双方 `privateInputs: true` の場合のみ成功、そうでなければ Step 3 により `422 capability_required`） |
+| PUT | 同一の空集合 | 形式妥当な非空マップ（余分なキー） | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| PUT | 同一の非空集合 | 省略 | 既設定の封入秘密値を維持して再照合（双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
+| PUT | 同一の非空集合 | 宣言名集合と完全一致する全値（全値が既設定値と一致） | 既設定値との一致を確認して再照合（双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
+| PUT | 同一の非空集合 | 形式妥当だが部分マップ・不足・余分・既設定値と異なる値 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
 
 ### 3.2 不変性、非公開、および保持喪失時の扱い
 

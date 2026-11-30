@@ -150,11 +150,12 @@ Workflow の step 名・副作用・出力に関する新旧コード間の履�
   - **外れた Version の退役:** 新しい配分から外れた旧 Version には、切替後の新規 invocation を割り当ててはならない。既存の実行 context は固定された Version で完了してよいが、切替から **15 分（`900,000 ms`）** を超えて残存する context は Host が取り消し、stream を閉じ、子実行の物理退役を確認しなければならない。ただし、参照先 [Container 1.0.0](../../Container/1.0.0/#lifecycle) の新規 call の generation 選択および `30,000 ms` drain 期限は Container 仕様に従い、本節の 15 分の Worker context 退役期限によって延長してはならない。
   - 外れた Version の退役待機は新しい配分の有効化を妨げないが、古い `WorkerVersion` の削除は物理退役が完了するまで `409 dependency_conflict` で拒否し続けなければならない。Host 障害・再起動時は永続化した所有記録から退役処理を再開し、未確認の退役を完了扱いしてはならない。
 - **DELETE（削除）:**
-  1. まず、この Deployment を通じた新たな HTTP 要求、`scheduled`、`queue`、Actor event、および Workflow context の選択・受理を閉じる。
-  2. 進行中の invocation へ取消シグナルを送り、HTTP body・Actor upgrade 予約・Host 所有 stream および残存する Container I/O を停止する。
-  3. 子実行の物理的な退役、参照先 [ObjectBucket 1.0.0](../../ObjectBucket/1.0.0/) の正常 EOF 後未確定書込の所有規則に従う終結、参照先 [Container 1.0.0](../../Container/1.0.0/) のネイティブ upload 終了、および古い owner の fence を確認してから削除を成功にする。**Promise rejection のみを物理退役の証明としてはならない。** 確認できない間は Operation を非終端（`reconciling`）のまま照合を続けなければならない。
-  4. 削除完了後は、新しい有効 Deployment が設置されるまで Actor の alarm / socket callback や Workflow の wake を新規配送してはならない。Actor の永続 store・alarm・socket identity、および Workflow の instance・履歴はそれぞれの Resource に残し、旧 Version UID への live context 参照は残さない。
-  5. **非連鎖削除:** DELETE は `ModuleWorker`、`WorkerVersion`、`Container`、添付先入口、および独立した永続データを連鎖削除してはならない。
+  1. **入口 Attachment 残存時の副作用前拒否:** 同じ `ModuleWorker` を参照する削除未完了の [WorkerEndpoint 1.0.0](../../WorkerEndpoint/1.0.0/)、[WorkerCustomDomain 1.0.0](../../WorkerCustomDomain/1.0.0/)、[WorkerCronTrigger 1.0.0](../../WorkerCronTrigger/1.0.0/)、または [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（受理済み未完了の CREATE Operation を含む）が 1 件でも存在する間は、副作用を起こす前に `409 dependency_conflict` で `DELETE` を拒否しなければならない（並行する入口 Attachment の CREATE と競合する場合の直列化・`409 resource_busy` 収束は第 4.4 節に従う）。
+  2. 上記の入口 Attachment がすべて削除完了していることを確認した上で、この Deployment を通じた新たな HTTP 要求、`scheduled`、`queue`、Actor event、および Workflow context の選択・受理を閉じる。
+  3. 進行中の invocation へ取消シグナルを送り、HTTP body・Actor upgrade 予約・Host 所有 stream および残存する Container I/O を停止する。
+  4. 子実行の物理的な退役、参照先 [ObjectBucket 1.0.0](../../ObjectBucket/1.0.0/) の正常 EOF 後未確定書込の所有規則に従う終結、参照先 [Container 1.0.0](../../Container/1.0.0/) のネイティブ upload 終了、および古い owner の fence を確認してから削除を成功にする。**Promise rejection のみを物理退役の証明としてはならない。** 確認できない間は Operation を非終端（`reconciling`）のまま照合を続けなければならない。
+  5. 削除完了後は、新しい有効 Deployment が設置されるまで Actor の alarm / socket callback や Workflow の wake を新規配送してはならない。Actor の永続 store・alarm・socket identity、および Workflow の instance・履歴はそれぞれの Resource に残し、旧 Version UID への live context 参照は残さない。
+  6. **非連鎖削除:** DELETE は `ModuleWorker`、`WorkerVersion`、`Container`、`ActorNamespace`、`DurableWorkflow`、および独立した永続データを連鎖削除してはならない。
 
 この Resource に対して未終了（nonterminal）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求は副作用前に `409 resource_busy` で拒否しなければならない（同一 `Idempotency-Key` かつ同一要求による冪等再送を除く）。
 
@@ -184,9 +185,9 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 
 この Resource が所有するのは、対象 `ModuleWorker` に対する有効配分の選択記録と単一有効ルーティング制御だけである。参照先のコード、bundle、Container、および永続データは各参照先 Form と Host が所有する。
 
-削除未完了の `WorkerDeployment`（および切替後の退役未完了の旧 Version 参照）が存在する間、参照先の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) および参照中・退役待ちの [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の削除は `409 dependency_conflict` で拒否される。
+削除未完了の `WorkerDeployment`（および切替後の退役未完了の旧 Version 参照）が存在する間、参照先の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) および参照中・退役待ちの [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の削除は副作用前に `409 dependency_conflict` で拒否されなければならない。逆に、同じ `ModuleWorker` を参照する削除未完了の [WorkerEndpoint 1.0.0](../../WorkerEndpoint/1.0.0/)、[WorkerCustomDomain 1.0.0](../../WorkerCustomDomain/1.0.0/)、[WorkerCronTrigger 1.0.0](../../WorkerCronTrigger/1.0.0/)、または [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/) が存在する間、本 `WorkerDeployment` の削除は副作用前に `409 dependency_conflict` で拒否されなければならない。
 
-注記（非規範）: 通常の後始末手順としては、まず Endpoint・CustomDomain・CronTrigger・QueueConsumer などの入口 Resource を削除し、次に本 `WorkerDeployment` を削除して実行を物理退役させ、不要な `WorkerVersion` を削除し、その Binding 参照がすべて消えた後に `ActorNamespace`・`DurableWorkflow`・`Container`・各データ保管 Resource を削除し、最後に `ModuleWorker` を削除する。Namespace や Workflow の休眠データを削除するのは各 Resource 自身の明示的な DELETE であり、Deployment DELETE の連鎖副作用ではない。
+注記（非規範）: 典型的な全体後始末手順としては、まず入口 Resource（Endpoint・CustomDomain・CronTrigger・QueueConsumer）を削除し、次に本 `WorkerDeployment` を削除して実行を物理退役させ、不要な `WorkerVersion` を削除し、その Binding 参照がすべて消えた後に `ActorNamespace`・`DurableWorkflow`・`Container`・各データ保管 Resource を削除し、最後に `ModuleWorker` を削除する。Namespace や Workflow の休眠データを削除するのは各 Resource 自身の明示的な DELETE であり、Deployment DELETE の連鎖副作用ではない。
 
 ## 9. 互換性、旧版との境界、非保証 {#compatibility}
 
