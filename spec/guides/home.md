@@ -1,6 +1,6 @@
 ---
 title: Edge Forms
-description: Edge Formsの概要と、公開済みHost API v1資料への入口。
+description: Edge Formsの概要と、Host API v2・公開済みv1資料への入口。
 ---
 
 # Edge Forms
@@ -12,15 +12,15 @@ Worker、ストレージ、イベント処理に使う資源の仕様です。
 ## 何を作りますか
 
 - **Workerを動かす** — [アプリの識別](/forms/ModuleWorker/0.3.0/)、[コード](/forms/WorkerBundle/0.2.0/)、[実行する版](/forms/WorkerVersion/0.5.0/)、[公開先](/forms/WorkerEndpoint/0.3.0/)。
-- **データを保存する** — [KV](/forms/EdgeKVNamespace/0.2.0/)、[オブジェクト](/forms/ObjectBucket/0.2.0/)、[SQLite](/forms/SQLiteDatabase/0.2.0/)。
+- **データを保存する** — [KV](/forms/EdgeKVNamespace/0.2.0/)、[オブジェクト](/forms/ObjectBucket/0.2.0/)（長さ未申告stream対応は[0.3.0](/forms/ObjectBucket/0.3.0/)）、[SQLite](/forms/SQLiteDatabase/0.2.0/)。
 - **イベントを処理する** — [Queue](/forms/AtLeastOnceQueue/0.2.0/)、[Cron](/forms/WorkerCronTrigger/0.3.0/)、[Actor](/forms/ActorNamespace/0.3.0/)、[Workflow](/forms/DurableWorkflow/0.3.0/)。
 
-[全17種類と組み合わせを見る →](/v2/)
+[全18種類と組み合わせを見る →](/v2/)
 
 ## 使い始める
 
-[Hostで資源を作る](/v2/use-host/)では、対応確認から作成・更新・削除までを説明します。
-OpenTofuやTerraformを使う場合は、[Providerの対応版と使い分け](/v2/providers/)を先に確認してください。
+- **HTTPで直接使う** — [Hostで資源を作る](/v2/use-host/)（対応確認から作成・更新・削除、長さ未申告の`ObjectBucket 0.3.0`利用まで）と、実行可能な`curl`手順の[Takoform Using v2](https://takoform.com/use/)を参照してください。
+- **OpenTofu / Terraformで使う** — [TerraformとOpenTofuで使う](/v2/providers/)で、Provider 5が扱う18 exact Form URL、Hostの`support`確認、およびv4 stateが自動移行されない境界を確認してください。
 
 資源の意味はこのサイト、共通の通信方法は[Takoform](https://takoform.com/)で確認できます。
 Host API v2の実行先、認証、対応状況、料金・利用条件は各Hostが定めます。このサイトの作者は`tako0614`です。
