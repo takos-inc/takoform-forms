@@ -2,14 +2,14 @@
 title: AtLeastOnceQueue 1.0.0
 description: 順序を保証しないat-least-onceメッセージキューのEdge Form契約。
 formUrl: https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/
-hostApi: forms.takoform.com/v2
+hostApi: takoform.com/v1
 ---
 
 # AtLeastOnceQueue 1.0.0
 
 このFormは、Hostが所有する一つの永続メッセージキューを表す。配信は少なくとも一度（at-least-once）であり、順序は保証されない。重複配信および送信順と異なる順序での配信があり得るため、利用者の処理は冪等でなければならない。
 
-Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。キューを受信するWorkerのイベントおよびバッチsettlement APIは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) および [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）に従う。本仕様はForm契約であり、公開だけで特定HostやProviderの対応、容量、可用性、料金、アプリケーション稼働を保証しない。
+Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。キューを受信するWorkerのイベントおよびバッチsettlement APIは [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#runtime) および [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）に従う。本仕様はForm契約であり、公開だけで特定HostやProviderの対応、容量、可用性、料金、アプリケーション稼働を保証しない。
 
 ## 1. 目的と範囲 {#conformance}
 
@@ -25,11 +25,13 @@ Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL正規化、リダイレクト、別名による置換を行ってはならない。
 
+本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host が `GET {root}/forms` の `FormSupport` に本 Form URL を掲載するには、本仕様の CRUD（`update: true`、`privateInputs: false`）、単一 Consumer 制約、参照・削除保護、回復・照合、データアクセス／離脱猶予、および producer Binding 契約のすべてに適合しなければならない。
+
 本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
 
 ## 2. 入力と既定値 {#input}
 
-`spec` は次の2フィールドだけを受け付ける閉じたJSON objectである。整数は小数、文字列、真偽値から暗黙変換しない。未知のフィールド、`null`、配列は副作用前に `422 invalid_spec`（HTTP/JSON構文違反は `400 invalid_request`）で拒否する。
+`spec` は次の2フィールドだけを受け付ける閉じたJSON objectである。整数は小数、文字列、真偽値から暗黙変換しない。未知のフィールド、`null`、配列は副作用前に `422 invalid-spec`（HTTP/JSON構文違反は `400 invalid-request`）で拒否する。クライアントは要求 JSON オブジェクト内に重複キーを送ってはならない。Host は認証後に UTF-8 JSON 本文を一度だけ解析し、重複キーを `400 invalid-request` で拒否してよいか、あるいは最後にデコードされた値を採用してよく、検証・認可・実行・冪等比較のすべてがその単一の解析済みオブジェクトを消費しなければならない（[Takoform v1 Core Protocol §1.3](https://takoform.com/spec/v1/http#13-json-and-framing)）。
 
 | フィールド | 要件、既定値、範囲 | 作成後の変更 |
 | --- | --- | --- |
@@ -48,21 +50,21 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 ### 更新時の全体置換と遅延・保持の優先順位
 
 - `PUT` による更新は `spec` 全体置換である。更新時に `deliveryDelaySeconds` を省略した場合、従前の値を維持せずForm既定値の `0` へ戻す。
-- 同一 `spec` の比較では、省略された `deliveryDelaySeconds` を `0` に展開して比較する。
+- `confirmed.spec` との同一 `spec` 比較（no-op `PUT` 判定を含む）では、省略された `deliveryDelaySeconds` を `0` に展開して比較する。
 - `deliveryDelaySeconds`（`0..43200`）と `messageRetentionSeconds`（`60..1209600`）は独立した範囲として検証するため、`deliveryDelaySeconds > messageRetentionSeconds` の組合せも有効な `spec` として受理する。ただし保持期間の満了は待機中の遅延より優先されるため、遅延満了により可視化される前に `messageRetentionSeconds` を経過したメッセージ（個別送信の `delaySeconds > messageRetentionSeconds` を含む）は期限切れとして破棄され、配信されない。
-- HostのOfferingがある場合も、それはHost API v2共通の選択であり `spec` の一部ではない。
+- Host が Settlement Profile を有効化して Offering を提供する場合も、それは Takoform v1 Settlement Profile 共通の選択であり `spec` の一部ではない。
 
 ## 3. 秘密入力 {#private-inputs}
 
-本Formは `privateInputs` を持たない。Hostは `GET /support` において本Formの `privateInputs` を `false` として広告しなければならない。
+本Formは `privateInputs` を持たない。Hostは `GET {root}/forms` の `FormSupport` において本Formの `privateInputs` を `false` として広告しなければならない（`GET /.well-known/takoform` の `Discovery.privateInputs` の値にかかわらない）。
 
-クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合、Hostは副作用前にまず構文・型を検証し（HTTP/JSONエンベロープ違反やobject以外の値は `400 invalid_request`、非文字列値など入力値型違反は `422 invalid_spec`）、形式妥当な `privateInputs`（空object `{}` を含む）の存在を `422 capability_required` で拒否しなければならない。
+クライアントは要求から `privateInputs` フィールドを省略しなければならない。`privateInputs` が存在する場合、Hostは副作用前に、HTTP/JSON エンベロープ違反、`privateInputs` が JSON オブジェクトでない値、または `privateInputs` 内の非文字列メンバー値を `400 invalid-request` で拒否し、文字列マップ（空オブジェクト `{}` を含む）の `privateInputs` の存在を `422 invalid-spec` で拒否しなければならない（[Takoform v1 Core Protocol §8](https://takoform.com/spec/v1/http#8-private-inputs)）。複数の独立したクライアント前提条件違反が同時に存在する場合は、[Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い非公開対象を漏洩しない範囲で該当するいずれかの `4xx` Problem を返してよい。
 
 キューに投入されるメッセージ本文は通常のデータであり、秘密情報を安全に封入・保管する経路ではない。
 
 ## 4. 観測状態、出力、利用可能状態 {#observed}
 
-作成直後および初回の確定観測前は `observed: {}`、`output: {}`、`observedAt: null` である。外部状態を一時的な障害やタイムアウト等で確認できない間は、未確認を空キュー（`messageCount: 0`）や不在（`queueExists: false`）として扱ってはならず、最後に確実に観測した `observed` と `observedAt` を保持する（初回観測前であれば `observed: {}`、`observedAt: null` を維持する）。
+作成直後および初回の確定観測前は `confirmed: null`、`observed: {}`、`output: {}`、`observedAt: null` である。外部状態を一時的な障害やタイムアウト等で確認できない間は、未確認を空キュー（`messageCount: 0`）や不在（`queueExists: false`）として扱ってはならず、最後に確実に観測した `observed` と `observedAt` を保持する（初回観測前であれば `observed: {}`、`observedAt: null` を維持する）。確定後は `confirmed.generation` および `confirmed.spec` が最新の確認済み構成を表す。
 
 確定観測後の `observed` は次のフィールドだけを持つ閉じたobjectであり、未知のフィールドを追加してはならない。
 
@@ -80,24 +82,28 @@ Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.
 }
 ```
 
+`GET {root}/resources/{uid}?refresh=true`（[Takoform v1 Core Protocol §5.3](https://takoform.com/spec/v1/http#53-read-and-refresh)）では、Host は実行先のライブ状態を変更せずに読み取り、管理 Operation を生成せず、`generation`・`confirmed`・`phase` を変えずに `observed` および `observedAt` を更新する。`phase` が `"pending"` または `"deleting"` の間は `409 resource-busy`（`operationId` 付き）を返し、実行先が到達不能な場合は既存の `observed` / `observedAt` を上書きせず `503 temporarily-unavailable` を返す。キューが実行先で権威ある形で不在と確認された場合は HTTP `404` ではなく `200` で `observed: {"queueExists": false}`（`messageCount` 省略）を返さなければならない。
+
 `output` は常に `{}` である。本Formは利用可能状態を定義しない。キューResourceの操作が成功しても、Consumerの存在、メッセージ処理の進行、外部サービスの健全性や到達性を保証しない。
 
 ## 5. 操作、失敗、応答喪失時の回復 {#lifecycle}
 
-HostはResourceの `create`、`read`、`update`、`delete` を実装する。HTTP受付、Problem Details、Operation状態遷移は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
+HostはResourceの `create`、`read`（`?refresh=true` を含む）、`update`（`FormSupport.update: true`）、`delete` を実装する。HTTP受付、Problem Details（`https://takoform.com/v1/problems/{name}`）、Operation 3 状態遷移（`"pending" | "succeeded" | "failed"` と `reconciling: boolean`）は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。
 
-- **作成 (`create`):** Host API v2の認可、名前、入力、Offeringの検証後にキューを一つ作成する。同一Host/Space内のResource名衝突、無効な値、容量や実行先の拒否は副作用前に返す。既存キューを別Resourceとして引き継いではならず、結果不明のまま別キューを盲目的に作成してはならない。
-- **取得 (`read`):** Resourceの管理記録と最後に確定した `observed` 状態を返す。Resource GETおよびOperation GETは観測のみを行い、作成・更新・削除・配信・再送を開始しない。削除済みResourceのHTTP結果はHost API v2に従う。
-- **更新 (`update`):** `spec` 全体置換として設定を更新する（`deliveryDelaySeconds` 省略時は `0` に戻る）。既定遅延の変更は既に受理したメッセージを書き換えない。保持期間は受理時刻を起点とし、現在の `messageRetentionSeconds` をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。`update` は既存キューの設定を同一Resource UIDで収束させる操作であり、キューの不在が権威ある形で確認された場合にデータ喪失を隠蔽して新しい空キューを暗黙に再作成してはならない。権威ある不在を確認した場合は `observed` に `{"queueExists": false}`（`messageCount` 省略）を記録し、Operationを `failed`（`effect: "none"`、`error.code: "backend_unavailable"`）で終了する。
-- **削除 (`delete`):** キューとその格納メッセージをこのResourceの所有範囲として削除する。未削除の参照元Resourceがある場合は副作用前に `409 dependency_conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、キューとメッセージが既に不在であると権威ある形で確認できた場合は削除を完了とする。
+- **作成 (`create`):** `POST {root}/resources` は `Idempotency-Key` を必須とする。Takoform v1 の認可、名前、入力（および Settlement Profile 有効時は課金・Offering）の検証後にキューを一つ作成する。同一 Host・同一 Principal 名前空間内の Resource 名衝突（`409 name-conflict`）、無効な値（`422 invalid-spec`）、容量や実行先の拒否は副作用前に返す。既存キューを別Resourceとして引き継いではならず、結果不明のまま別キューを盲目的に作成してはならない。
+- **取得 (`read`):** `GET {root}/resources/{uid}` は Resource の管理記録と最後に確定した `observed` 状態を返す（`?refresh=true` 指定時は §4 に従いライブ状態を非破壊取得する）。Resource GETおよびOperation GETは観測のみを行い、作成・更新・削除・配信・再送を開始しない。削除済みResourceのHTTP結果（`404 not-found`）は Takoform v1 に従う。
+- **更新 (`update`):** `PUT {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とし、`spec` 全体置換として設定を更新する（`deliveryDelaySeconds` 省略時は `0` に戻る）。
+  - **安全な no-op `PUT`（`204 No Content`）と `force: true`:** `FormSupport.update: true`、`phase: "idle"`、`confirmed !== null` であり、正規化後の `spec` が `confirmed.spec` と一致し、`privateInputs` が省略され、`force` が `true` でなく、拡張変更要求もない場合、すべての前提条件が満たされれば Host は新しい `generation` および `Operation` を作らず **`204 No Content`** を返さなければならない（`Idempotency-Key` の再送も `204` を再生する）。明示的な再照合・ドリフト修復を行う場合、クライアントは `force: true` を指定する（また `phase: "error"` または `confirmed: null` からの回復 `PUT` も新しい `generation` と `Operation` を作成する）。
+  - 既定遅延の変更は既に受理したメッセージを書き換えない。保持期間は受理時刻を起点とし、現在の `messageRetentionSeconds` をすべての未確定・未破棄メッセージ（配信待ち・処理中・再試行待ちを含む）の保持判定へ適用する。既に期限切れとして破棄されたメッセージは復元しない。`update` は既存キューの設定を同一Resource UIDで収束させる操作であり、キューの不在が権威ある形で確認された場合にデータ喪失を隠蔽して新しい空キューを暗黙に再作成してはならない。権威ある不在を確認した場合は `observed` に `{"queueExists": false}`（`messageCount` 省略）を記録し、Operationを `status: "failed"`（`reconciling: false`、`effect: "none"`、`error.code: "backend_unavailable"`）で終了する。
+- **削除 (`delete`):** `DELETE {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とし、キューとその格納メッセージをこのResourceの所有範囲として削除する。未削除の参照元Resourceがある場合は副作用前に `409 dependency-conflict` で拒否する（詳細は §6）。既知の部分削除は保存した進捗から再開し、キューとメッセージが既に不在であると権威ある形で確認できた場合は削除を完了とする。削除済み Resource への新しい `Idempotency-Key` による `DELETE` は `404 not-found` とする。
 
 ### 応答喪失時の回復、並行制御、再起動義務 {#recovery}
 
-作成・更新・削除の応答を失った場合の再送は [Host API v2の再試行と保持](https://takoform.com/spec/host-api/v2/http#retry) に従う。`replayWindowSeconds` 内の同一要求・同一 `Idempotency-Key` の再送は元のOperationを返す。保持期限後はResource GETおよびOperation GETで状態を照合し、結果不明のまま盲目的に再送してはならない。
+作成・更新・削除の応答を失った場合の再送は [Takoform v1 Core Protocol §7（冪等性）](https://takoform.com/spec/v1/http#7-idempotency) に従う。`GET /.well-known/takoform` が広告する `Discovery.limits.replayWindowSeconds` 内の同一要求・同一 `Idempotency-Key` の再送は元の結果（Operation または no-op `PUT` の `204`）を返す。保持期限後はResource GETおよびOperation GETで状態を照合し、結果不明のまま盲目的に再送してはならない。
 
-HostはOperation IDと作成・更新・削除の対象識別子を永続化し、再起動後も同じOperationをバックグラウンドで照合する。作成や変更の結果を安全に判定できない間は `effect: "unknown"` のまま `reconciling` を維持し、外部キューの結果を照合できないときは未知の効果として停止・報告し、別Operationで同じキューを盲目的に作成しない。非終端のOperationが存在する間、同じResourceへの新しい `PUT` / `DELETE` は副作用前に `409 resource_busy` で拒否しなければならない。
+HostはOperation IDと作成・更新・削除の対象識別子を永続化し、再起動後も同じOperationをバックグラウンドで照合する。作成や変更の結果を安全に判定できない間は `status: "pending"`・`reconciling: true`・`effect: "unknown"` を維持し（部分適用が確定して進行中の場合は `status: "pending"`・`reconciling: false`・`effect: "partial"`）、外部キューの結果を照合できないときは別Operationで同じキューを盲目的に作成しない。Host が `status: "failed"`・`reconciling: false`・`effect: "unknown"` で終了してよいのは、当該 Operation のすべての実行試行を恒久的に停止・フェンスした後（`Discovery.limits.operationTimeoutSeconds` 満了時を含む）に限る。非終端のOperationが存在する間、同じResourceへの新しい `PUT` / `DELETE`（および `GET ?refresh=true`）は副作用前に `409 resource-busy` で拒否しなければならない。
 
-元Operationが `failed` で終了した後は、最新generationを指定した新しい `PUT` / `DELETE` で同じUIDの状態を収束させる。既知の部分失敗または孤児状態はResourceの管理記録に残し、同じUIDへの明示的な更新または削除で収束・後始末できなければならない。
+元Operationが `failed` で終了した後は、`Resource.phase` が `"error"` となり、Operation 保持期限経過後も失敗要約が `Resource.lastError` に保持される（`phase: "idle"` 遷移時に `null` へ戻す）。クライアントは最新 `generation` を `Expected-Generation` に指定した新しい `PUT` / `DELETE` で同じUIDの状態を収束させる。既知の部分失敗または孤児状態はResourceの管理記録に残し、同じUIDへの明示的な更新または削除で収束・後始末できなければならない。
 
 Host再起動後も、キューの受理記録と配信義務を復元しなければならず、未確定のメッセージを破棄済みまたは未受理と推定してはならない。最大保持期間を経過した未配信メッセージは破棄される。
 
@@ -109,7 +115,7 @@ Host再起動後も、キューの受理記録と配信義務を復元しなけ�
 - `partial`: キューや設定・メッセージに部分的な変更や残存があると確定した場合に使用する。
 - `unknown`: 外部副作用の有無を確定できない場合に使用する。
 
-本Formの管理Operationが失敗時に返す `error.code` は次の閉じた集合に限る。
+本Formの管理Operationが失敗時に返す Form 定義の `error.code` は次の閉じた集合に限る（加えて Takoform v1 Core の一般失敗コード `execution_failed` を使用してよい）。
 
 | `error.code` | 意味 |
 | --- | --- |
@@ -117,23 +123,30 @@ Host再起動後も、キューの受理記録と配信義務を復元しなけ�
 | `backend_unavailable` | キュー基盤の障害、到達不能、タイムアウト、配信不能、保存上限到達、または `update` 時の権威あるキュー不在確認により管理操作を完了できない場合。 |
 | `cleanup_failed` | 削除または失敗後の後始末において、キューまたは格納メッセージの除去を完了できなかった場合。 |
 
-HTTP受付時の同期拒否コード（`400 invalid_request`、`409 dependency_conflict`、`409 resource_busy`、`422 invalid_spec`、`422 capability_required` 等）はHost API v2のProblem Detailsに従う。
+HTTP受付時の同期拒否コード（`400 invalid-request`、`401 unauthenticated`、`403 forbidden`、`404 not-found`、`409 name-conflict`、`409 dependency-conflict`、`409 resource-busy`、`409 idempotency-conflict`、`412 generation-mismatch`、`422 invalid-spec`、`429 rate-limited`、`503 temporarily-unavailable` 等）は Takoform v1 の RFC 9457 Problem Details（`https://takoform.com/v1/problems/{name}`）に従う。
 
-Host APIの `Idempotency-Key` はResource管理CRUD Operationの再送を識別するものであり、producer Bindingの `send` / `sendBatch` を一般的なexactly-once送信へ変換しない。送信の結果が不明なWorkerは、Promise結果とアプリケーション固有の重複排除を用いて再試行を判断する。
+Takoform v1 の `Idempotency-Key` はResource管理CRUD Operationの再送を識別するものであり、producer Bindingの `send` / `sendBatch` を一般的なexactly-once送信へ変換しない。送信の結果が不明なWorkerは、Promise結果とアプリケーション固有の重複排除を用いて再試行を判断する。
 
 ## 6. 参照、所有、削除 {#ownership}
 
 このFormはキュー本体とその格納メッセージを所有する。
 
-参照元Resource（[QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）および [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `queueProducerBindings` 等）はキューを所有せず、同一Host・同一Space上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によって参照する。名前からUIDを再解決したり、別Host/SpaceのResourceを参照したりしてはならない。参照自体は利用権限を与えず、Hostは参照元Resourceの作成時およびproducer Bindingの各実行時呼出しにおいて実行主体に対するQueue権限を認可する。
+参照元Resource（[QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`）および [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`）の `queueProducerBindings` 等）はキューを所有せず、同一 Host・同一 Principal 名前空間上で `{"resourceUid": "..."}` と本Formの正確なForm URL一致によって参照する。名前からUIDを再解決したり、別 Host または別 Principal 名前空間の Resource を参照したりしてはならない。参照先が存在しないか参照不能な場合は `422 reference-not-found`、参照可能でも必要な変更・接続権限を欠く場合は `403 forbidden` を返す（[Takoform v1 Core Protocol §3.1](https://takoform.com/spec/v1/http#31-authorization-and-visibility)・[§5.6](https://takoform.com/spec/v1/http#56-references)）。参照自体は利用権限を与えず、Hostは参照元Resourceの作成時およびproducer Bindingの各実行時呼出しにおいて実行主体に対するQueue権限を認可する。
 
-以下のいずれかの未削除ResourceがこのQueueを参照している間、Hostは `DELETE` を副作用前に HTTP **`409 dependency_conflict`** で拒否し、何も削除してはならない。
+以下のいずれかの未削除ResourceがこのQueueを参照している間、Hostは `DELETE` を副作用前に HTTP **`409 dependency-conflict`** で拒否し、何も削除してはならない。
 
 - このQueueを `queue` または `deadLetterQueue` として参照する未削除の `QueueConsumer`
 - このQueueを `queueProducerBindings` から参照する未削除の `WorkerVersion`（未選択・非稼働のVersion、およびまだproducer Bindingを実行していないVersionを含む）
 - その他このQueueのUIDを参照する任意の未削除Resource
 
 HostはConsumer、WorkerVersion、他のキュー、アプリケーションデータを暗黙に連鎖削除・強制削除してはならない。すべての参照元を明示的に削除した後にQueueを削除する。削除は対象キューとその格納メッセージのみに及ぶ。
+
+### データアクセスと離脱猶予（Exit Grace）
+
+本 Form は永続的なキューメッセージを所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）未確定メッセージの残存状況を確認し、排出・エクスポートできなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
+
+- **確認および排出・移行経路:** 認可された Principal は `GET {root}/resources/{uid}?refresh=true` で `queueExists` と概算件数 `messageCount` を確認し、実行が一時停止されていない間は接続済み `QueueConsumer` によるドレイン、または Host が `Discovery.extensions` で広告する `{root}/ext/...` エクスポート経路もしくはクライアント指定のデータ面認証情報を用いて未処理メッセージを読み取り・排出し、別 Host 上の代替キューへ producer 送信等で移行できる。
+- **離脱猶予中の `paused: true` 挙動:** Settlement Profile の離脱猶予中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 producer 投入（`send` / `sendBatch`）を停止してよい（`backend_unavailable`）が、保持済み未確定メッセージを削除・暗黙 ACK してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告のエクスポート経路、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない。課金が再有効化（`/fund` または `/billing`）された場合、`paused: false` に復帰し通常の投入・配信を再開する。
 
 ## 7. Worker Binding 契約 {#interface}
 
@@ -186,7 +199,7 @@ interface QueueProducer {
 
 ### エラー境界の完全対応
 
-JavaScript呼出しの失敗はすべてPromise rejectionで通知する。これはHost API v2のResource管理HTTPステータス、Problem Details、Operation状態とは別のエラー境界である。`Error.message` の文面は固定しない。曖昧な結果で送信を繰り返すと重複配信され得るため、利用者は `messageId` と業務上の重複排除を用いる。
+JavaScript呼出しの失敗はすべてPromise rejectionで通知する。これは Takoform v1 の Resource 管理 HTTP ステータス、Problem Details、Operation状態とは別のエラー境界である。`Error.message` の文面は固定しない。曖昧な結果で送信を繰り返すと重複配信され得るため、利用者は `messageId` と業務上の重複排除を用いる。
 
 **`TypeError` で拒否する条件（JavaScript引数型・形状・値域の不正）:**
 
@@ -207,7 +220,7 @@ JavaScript呼出しの失敗はすべてPromise rejectionで通知する。こ�
 
 ## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
 
-`spec`、`observed`、`QueueSendOptions`、`QueueBatchMessage`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Host API Resource/Operationの共通エンベロープ拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。入力や挙動の意味を増やす・変更する場合は新しいForm URLで契約を定義する。
+`spec`、`observed`、`QueueSendOptions`、`QueueBatchMessage`、および各引数は閉じた形であり、未定義の未知フィールドや未知の引数を拒否する（無視・保持・転送しない）。Takoform v1 Resource/Operation の共通エンベロープ拡張は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。入力や挙動の意味を増やす・変更する場合は新しいForm URLで契約を定義する。
 
 本バージョン（`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/0.2.0/` から独立した契約である。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行わない。
 

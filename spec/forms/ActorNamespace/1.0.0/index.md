@@ -2,7 +2,7 @@
 title: ActorNamespace 1.0.0
 description: 単一writerのActor ID空間、private SQL、alarm、およびHost所有WebSocketを定めるEdge Form契約。
 formUrl: https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/
-hostApi: forms.takoform.com/v2
+hostApi: takoform.com/v1
 ---
 
 # ActorNamespace 1.0.0
@@ -11,36 +11,36 @@ hostApi: forms.takoform.com/v2
 
 この Form は、一つの [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`）が export する単一の Actor class について、その論理的な Actor ID 空間、単一 writer の逐次実行、ID ごとの private SQLite store、alarm、および Host 所有 WebSocket（Hibernation を含む）を定める。個別の Actor ID、store、alarm、socket はこの Resource が所有する実行データであり、個別の Takoform Resource ではない。
 
-この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。一方、Caller Binding からの `stub.fetch`、Actor 内部の private SQL・alarm・WebSocket 操作、および Host から Actor へのイベント配送はデータ面の実行契約であり、管理用の `Idempotency-Key` や管理 Operation ID を引数に取らない。
+この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。一方、Caller Binding からの `stub.fetch`、Actor 内部の private SQL・alarm・WebSocket 操作、および Host から Actor へのイベント配送はデータ面の実行契約であり、管理用の `Idempotency-Key` や管理 Operation ID を引数に取らない。
 
-Canonical Form URL は `https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。
+Canonical Form URL は `https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
 
 ### 規範語と非規範記述の区別
 
 本仕様における「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容（MAY）を表す。「例（非規範）」または「注記（非規範）」と明示した記述、ならびに JSON コード例は理解を助けるための参考情報であり、規範的な要件を追加・緩和・変更しない。
 
-Host が `GET /support` でこの Form URL に対する `supported: true` を宣言するには、本仕様の CRUD、参照・削除保護、Actor class ABI、単一 writer 逐次実行、private SQL、alarm、隔離、および Hibernation を含む Host 所有 WebSocket を一体として実装し、すべてに適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
+Host が `GET {root}/forms` の `FormSupport` にこの Form URL（`update: true`、`privateInputs: false`）を掲載するには、本仕様の CRUD、参照・削除保護、Actor class ABI、単一 writer 逐次実行、private SQL、alarm、隔離、データアクセス／離脱猶予、および Hibernation を含む Host 所有 WebSocket を一体として実装し、すべてに適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
 
 ## 2. 入力と既定値 {#input}
 
-公開 `spec` は次の 2 フィールドのみを必須とする閉じた JSON オブジェクトである。Form 由来の既定値は存在しない。
+公開 `spec` は次の 2 フィールドのみを必須とする閉じた JSON オブジェクトである。Form 由来の既定値は存在しない。同一 `spec` の比較（no-op `PUT` 判定を含む）は `worker.resourceUid` および `className` の厳密一致で行う。
 
 | フィールド | 型・要件 | 作成後の変更 |
 | --- | --- | --- |
-| `worker` | 必須の `{"resourceUid": string}`。同一 Host・同一 Space に存在する [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) の Resource UID を指す。 | 不変。変更不可。 |
+| `worker` | 必須の `{"resourceUid": string}`。同一 Host・同一 Principal 名前空間に存在する [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) の Resource UID を指す。 | 不変。変更不可。 |
 | `className` | 必須の `string`。`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$` に一致し、かつ main ES module の有効な named export 識別子でなければならない。`"default"`、`"__proto__"`、および ECMAScript の予約語（キーワード、将来予約語、strict mode 予約語、`null`、`true`、`false` を含む export 識別子として使用できない語）は許可しない。 | 不変。変更不可。 |
 
-`spec` または入れ子の参照オブジェクトに未知のキー、`null`、配列、プリミティブ値、JSON の重複キー、あるいは上記制約に違反する値が含まれる場合、Host は副作用を起こす前に `400 invalid_request`（HTTP/JSON エンベロープ違反）または `422 invalid_spec`（Form 入力仕様違反）で拒否しなければならない。
+`spec` または入れ子の参照オブジェクトに未知のキー、`null`、配列、プリミティブ値、あるいは上記制約に違反する値が含まれる場合、Host は副作用を起こす前に `400 invalid-request`（HTTP/JSON エンベロープ違反）または `422 invalid-spec`（Form 入力仕様違反）で拒否しなければならない。クライアントは要求 JSON オブジェクト内に重複キーを送ってはならない。Host は認証後に UTF-8 JSON 本文を一度だけ解析し、重複キーを `400 invalid-request` で拒否してよいか、あるいは最後にデコードされた値を採用してよく、検証・認可・実行・冪等比較のすべてがその単一の解析済みオブジェクトを消費しなければならない（[Takoform v1 Core Protocol §1.3](https://takoform.com/spec/v1/http#13-json-and-framing)）。
 
 ### 参照検証、一意性、および Deployment ABI の事前検査
 
-Host は CREATE 要求を受理する前に、副作用を起こさず次をすべて検証しなければならない。
+Host は CREATE 要求を受理する前に、副作用を起こさず次をすべて検証しなければならない。複数の独立したクライアント前提条件違反が同時に存在する場合は、[Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い非公開対象を漏洩しない範囲で該当するいずれかの `4xx` Problem を返してよい。
 
-1. **参照先 Worker の検証:** `worker.resourceUid` が同一 Host・同一 Space の削除未完了の Resource を指し、その Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に完全一致し、かつ呼出者にその Worker の利用権限があること（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。名前や「最新」からの再解決を行ってはならない。
-2. **`(worker, className)` の一意性:** 同一の `worker.resourceUid` と `className` の組を持つ削除未完了の `ActorNamespace`（`pending`、`idle`、`reconciling`、`error`、`deleting` のすべての非削除フェーズおよび受理済み作成 Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`observedGeneration === 0`、非終端 Operation なし、かつ外部 ID 空間・実行データ・custody が一切生じていないことが証明済みの未成立 `error` Resource を除く）が他に存在しないこと。重複する場合は副作用前に `409 dependency_conflict` で拒否しなければならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に `(worker, className)` の一意性に加えて、下記第 3 項の有効 Deployment および適用予定配分の Actor class ABI 検査を改めて検証しなければならない。
+1. **参照先 Worker の検証:** `worker.resourceUid` が同一 Host・同一 Principal 名前空間の生存中（live）かつ確認済み（`confirmed !== null`、`phase !== "deleting"`）の Resource を指し、その Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に完全一致し、かつ呼出者にその Worker の読取り・参照および接続（対象への変更）権限があること（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。[Takoform v1 Core Protocol §3.1](https://takoform.com/spec/v1/http#31-authorization-and-visibility)・[§5.6](https://takoform.com/spec/v1/http#56-references) に従い、存在しない・削除済み・参照不能な参照先は `422 reference-not-found`、参照可能だが必要な接続・変更権限を欠く場合は `403 forbidden`、Form URL 不一致は `422 invalid-spec`、参照先が `confirmed: null` または `deleting` の場合は `409 dependency-conflict` で拒否しなければならない。名前や「最新」からの再解決を行ってはならない。
+2. **`(worker, className)` の一意性:** 同一の `worker.resourceUid` と `className` の組を持つ削除未完了の `ActorNamespace`（`pending`、`idle`、`error`、`deleting` のすべての生存（live）フェーズおよび受理済み作成 Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`confirmed === null`、非終端 Operation なし、かつ外部 ID 空間・実行データ・custody が一切生じていないことが証明済みの未成立 `error` Resource を除く）が他に存在しないこと。重複する場合は副作用前に `409 dependency-conflict` で拒否しなければならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に `(worker, className)` の一意性に加えて、下記第 3 項の有効 Deployment および適用予定配分の Actor class ABI 検査を改めて検証しなければならない。
 3. **有効 Deployment と適用予定配分の ABI 検査:** コードは当該 Worker に対して現在有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`）、または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL が選ぶ全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）から得る。Namespace 作成要求の受理前に、Host は「現在有効な Deployment の配分」と「先に受理された未完了の Deployment 作成・配分更新の適用予定」に含まれるすべての weighted Version について、この `className` が第 7.1 節の Actor class ABI を満たすことを検証しなければならない。
-   - 対象 Version に `className` の欠落または ABI 不適合が確定した場合は、副作用前に `409 dependency_conflict` で拒否し、既存の Deployment とその配分を変更してはならない。
-   - 対象 Version の検証が未完了で適合性を判定できない場合、または Deployment に対する競合操作により安全に確定できない場合は、副作用前に `409 resource_busy` で拒否しなければならない。未検証を ABI 不適合と断定してはならない。
+   - 対象 Version に `className` の欠落または ABI 不適合が確定した場合は、副作用前に `409 dependency-conflict` で拒否し、既存の Deployment とその配分を変更してはならない。
+   - 対象 Version の検証が未完了で適合性を判定できない場合、または Deployment に対する競合操作により安全に確定できない場合は、副作用前に `409 resource-busy` で拒否しなければならない。未検証を ABI 不適合と断定してはならない。
    - 有効な Deployment も、先に受理された未完了の Deployment 作成・配分更新も存在しない場合、Host は Deployment に先行する Namespace 作成を許可しなければならない。この場合、適合する weighted Version を持つ有効な Deployment が成立するまで `observed.ready` を `true` にしてはならない。
 4. **受理済み Operation の保護:** いったん受理した管理 Operation の結果を、後から HTTP の事前拒否へ置き換えてはならない。
 
@@ -55,13 +55,13 @@ Host は CREATE 要求を受理する前に、副作用を起こさず次をす�
 
 ## 3. 秘密入力 {#private-inputs}
 
-この Form は秘密入力を持たない。Host はこの Form URL に対する `GET /support` 応答で `privateInputs: false` を広告しなければならない。
+この Form は秘密入力を持たない。Host は `GET {root}/forms` の本 Form URL に対する `FormSupport` において `privateInputs: false` を広告しなければならない（`GET /.well-known/takoform` の `Discovery.privateInputs` の値にかかわらない）。
 
-クライアントは CREATE および PUT 要求から `privateInputs` フィールドを省略しなければならない。要求に `privateInputs` が存在する場合、Host は副作用を起こす前にまず構文・型を検証し（HTTP/JSON エンベロープ違反やオブジェクト以外の値は `400 invalid_request`、非文字列値など形式不正は `422 invalid_spec`）、そのうえで形式妥当な `privateInputs`（空オブジェクト `{}` を含む）の存在を `422 capability_required` で拒否しなければならない。
+クライアントは CREATE および PUT 要求から `privateInputs` フィールドを省略しなければならない。要求に `privateInputs` が存在する場合、Host は副作用を起こす前に、HTTP/JSON エンベロープ違反、`privateInputs` がオブジェクト以外の値、または `privateInputs` 内の非文字列メンバー値を `400 invalid-request` で拒否し、文字列マップ（空オブジェクト `{}` を含む）の `privateInputs` の存在を `422 invalid-spec` で拒否しなければならない（[Takoform v1 Core Protocol §8](https://takoform.com/spec/v1/http#8-private-inputs)）。複数の独立したクライアント前提条件違反が同時に存在する場合は、[Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い非公開対象を漏洩しない範囲で該当するいずれかの `4xx` Problem を返してよい。
 
 ## 4. 観測状態、出力、利用可能状態 {#observed}
 
-初回の確定観測が完了する前の `observed` は `{}`、`observedAt` は `null` である。確定観測後の `observed` は正確に次の 4 フィールドのみを持つ閉じたオブジェクトであり、未知のフィールドを含めてはならない。
+初回の確定観測が完了する前の `confirmed` は `null`、`observed` は `{}`、`observedAt` は `null` である。確定後は `confirmed.generation` および `confirmed.spec` が最新の確認済み構成を表す。確定観測後の `observed` は正確に次の 4 フィールドのみを持つ閉じたオブジェクトであり、未知のフィールドを含めてはならない。
 
 | フィールド | 型 | 意味 |
 | --- | --- | --- |
@@ -70,7 +70,9 @@ Host は CREATE 要求を受理する前に、副作用を起こさず次をす�
 | `pendingAlarmCount` | 非負安全整数 | 観測時点で次回配送待ちの alarm が設定されている Actor ID 件数。 |
 | `openSocketCount` | 非負安全整数 | 観測時点でこの Namespace UID に属する live / closing 状態の Host 所有 WebSocket 総数。 |
 
-各計数と `ready` は `observedAt` および `observedGeneration` 時点の観測値（point-in-time observation）であり、Host は `GET` のたびに実行先へ同期照会する義務を負わない。一時的な障害やタイムアウトにより外部状態を確定できない場合、Host は `ready: false` や `0` を捏造してはならず、最後に確定観測した `observed` と `observedAt` を保持しなければならない（初回観測前であれば `{}` と `null` を維持する）。
+各計数と `ready` は `observedAt` および `confirmed`（`confirmed.generation`・`confirmed.spec`）時点の観測値（point-in-time observation）であり、通常の `GET`（`refresh` 省略または `"false"`）で実行先へ同期照会する義務を負わない。一時的な障害やタイムアウトにより外部状態を確定できない場合、Host は `ready: false` や `0` を捏造してはならず、最後に確定観測した `observed` と `observedAt` を保持しなければならない（初回観測前であれば `{}` と `null` を維持する）。
+
+`GET {root}/resources/{uid}?refresh=true`（[Takoform v1 Core Protocol §5.3](https://takoform.com/spec/v1/http#53-read-and-refresh)）では、Host は実行先を変更せず、管理 Operation を作らず、`generation`・`confirmed`・`phase` を変えずにライブ状態を照会して `observed` と `observedAt` を更新する。`phase` が `"pending"` または `"deleting"` の間は `409 resource-busy`（`operationId` 付き）を返し、実行先が到達不能な場合は既存の `observed` / `observedAt` を上書きせず `503 temporarily-unavailable` を返す。Namespace 実体または有効 Deployment が実行先で権威ある形で不在と確認された場合は HTTP `404` ではなく `200` で `{"ready": false, "activeActorCount": 0, "pendingAlarmCount": 0, "openSocketCount": 0}` を返さなければならない。
 
 有効な Deployment が存在しない間、`ready` は必ず `false` でなければならない。`ready: true` は Host がこの Namespace に対する実行・永続化・socket 基盤を提供可能であることだけを表し、個別のアプリケーション handler の成功や外部到達性を保証しない。
 
@@ -89,23 +91,24 @@ Host は CREATE 要求を受理する前に、副作用を起こさず次をす�
 
 ## 5. 操作、ライフサイクル、管理失敗 {#lifecycle}
 
-- **CREATE（作成）:** 第 2 節の検証通過後、新しい Resource UID、初期 epoch、および空の Actor ID 空間を確保する。既存の別 Namespace のデータを引き継いではならない。
-- **READ（取得）:** Resource の管理記録、`spec`、および最後に確定観測した `observed` を返す。`GET` によって Actor を実体化したり、イベント配送や修復を開始したりしてはならない。管理記録が存在する間、実行基盤の一時的な不在や障害を `404` に置き換えてはならない。
-- **UPDATE（更新）:** `spec` の全体置換を行う。作成時と同一の `worker` および `className` のみを受け付け、異なる `worker` または `className` への変更要求は副作用前に `422 invalid_spec` で拒否しなければならない。`worker` や `className` を変更するには新しい `ActorNamespace` UID を作成する必要があり、Host は既存の Actor データを暗黙に移行してはならない。同一 `spec` に対する新しい `Idempotency-Key` での `PUT` は、Host API v2 に従い新しい generation と Operation を作成して構成と観測状態を再照合するが、進行中の Actor turn、永続化された SQL・alarm、および接続中の Host 所有 WebSocket を中断・遮断してはならない。
-- **DELETE（削除）:**
-  1. 第 6 節に定める「生きた Actor Binding」が残存する間、Host は副作用前に `409 dependency_conflict` で拒否し、状態を変更してはならない。
+- **CREATE（作成）:** `POST {root}/resources` は `Idempotency-Key` を必須とし、第 2 節の検証通過後、新しい Resource UID、初期 epoch、および空の Actor ID 空間を確保する。既存の別 Namespace のデータを引き継いではならない。
+- **READ（取得）:** `GET {root}/resources/{uid}` は Resource の管理記録、`spec`、および最後に確定観測した `observed` を返す（`?refresh=true` 指定時は §4 に従う）。`GET` によって Actor を実体化したり、イベント配送や修復を開始したりしてはならない。管理記録が存在する間、実行基盤の一時的な不在や障害を `404` に置き換えてはならない。
+- **UPDATE（更新）:** `PUT {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とし、`spec` の全体置換を行う。作成時と同一の `worker` および `className` のみを受け付け、異なる `worker` または `className` への変更要求は副作用前に `422 invalid-spec` で拒否しなければならない。`worker` や `className` を変更するには新しい `ActorNamespace` UID を作成する必要があり、Host は既存の Actor データを暗黙に移行してはならない。
+  - **安全な no-op `PUT`（`204 No Content`）と `force: true`:** `FormSupport.update: true`、`phase: "idle"`、`confirmed !== null` であり、正規化後の `spec` が `confirmed.spec` と一致し、`privateInputs` が省略され、`force` が `true` でなく、拡張変更要求もない場合、すべての前提条件が満たされれば Host は新しい `generation` および `Operation` を作成せず **`204 No Content`** を返さなければならない（`Idempotency-Key` の再送も `204` を再生する）。明示的な再照合・ドリフト確認には `force: true` を用いる（`phase: "error"` または `confirmed: null` からの回復 `PUT` も新しい `generation` と `Operation` を作成する）。これらの再照合 `PUT` は、進行中の Actor turn、永続化された SQL・alarm、および接続中の Host 所有 WebSocket を中断・遮断してはならない。
+- **DELETE（削除）:** `DELETE {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とする。
+  1. 第 6 節に定める「生きた Actor Binding」が残存する間、Host は副作用前に `409 dependency-conflict` で拒否し、状態を変更してはならない。
   2. 依存参照がない場合、Host はまずこの Namespace UID への新規イベント配送（`fetch`、alarm、WebSocket upgrade、socket callback）を閉じ、epoch を進め、進行中の実行 context・HTTP stream・WebSocket upgrade 予約を取消し、接続中の Host 所有 WebSocket を best effort で close code `1001` により閉じる。
-  3. 続いて、この Namespace UID に属するすべての private SQL store、alarm、socket attachment、および ID 空間を**この Namespace UID に限って**完全に除去する。
+  3. 続いて、この Namespace UID に属するすべての private SQL store、alarm、socket attachment、および ID 空間を**この Namespace UID に限って**完全に除去する。実行先で既に不在であると権威ある形で確認できた場合は削除を完了とする。
   4. Host は、すべての child 実行・stream・予約の安全な退役と、この Namespace UID の実行データおよび所有実体の権威ある不在確認が完了するまで DELETE Operation を成功にしてはならない。単なる Promise rejection や未強制の DB フラグだけを退役の証明としてはならない。なお、退役の証明は (a) ランタイム／プロセス監督による実行コンテキスト・stream の物理的終了確認、または (b) プロセス終了ハンドルを持たない isolate／サーバレス基盤において、単調増加する epoch／fencing token が永続的に進行して当該実行へ付与されたすべての storage・alarm・socket・Binding・外部副作用 capability で同期的に強制遮断され、かつ当該実行の有界リース／プラットフォーム実行上限が経過した（または権威ある退避・失効が確認された）強制フェンス付きリース境界のいずれかによって成立する。
-  5. 削除完了後に同じ Resource 名で再作成しても、それは新しい Resource UID・新しい epoch・空の ID 空間であり、旧 UID の ID・データ・配送を復活させてはならない。
+  5. 削除完了後に同じ Resource 名で再作成しても、それは新しい Resource UID・新しい epoch・空の ID 空間であり、旧 UID の ID・データ・配送を復活させてはならない。削除済み Resource への新しい `Idempotency-Key` による `DELETE` は `404 not-found` とする。
 
 ### 応答喪失時の回復と並行制御 {#recovery}
 
-この Resource に対して非終端（nonterminal）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求は副作用前に `409 resource_busy` で拒否しなければならない（同一の認証主体・経路・本文・`Idempotency-Key` による冪等再送を除く）。
+この Resource に対して非終端（`status: "pending"`）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求（および `GET ?refresh=true`）は副作用前に `409 resource-busy` で拒否しなければならない（同一の認証主体・経路・本文・`Expected-Generation`・`Idempotency-Key` による冪等再送を除く）。
 
-CREATE / PUT / DELETE の応答を失った場合、クライアントは Host が広告する `replayWindowSeconds` の範囲内で、同じ認証主体、同じ HTTP 経路、同じ要求本文、同じ `Idempotency-Key` を再送して元の Operation を取得する。`replayWindowSeconds` を過ぎた場合、または Operation 保持期間外になった場合は、`GET` で対象 Resource および既存 Operation の状態を照合してから次の操作を判断しなければならない。タイムアウトや接続切断だけを根拠に成功・失敗・無効果を推定してはならず、別の名前や新しい UID で盲目的に Namespace を作り直してはならない。
+CREATE / PUT / DELETE の応答を失った場合、クライアントは [Takoform v1 Core Protocol §7（冪等性）](https://takoform.com/spec/v1/http#7-idempotency) に従い、`GET /.well-known/takoform` が広告する `Discovery.limits.replayWindowSeconds` の範囲内で、同じ認証主体、同じ HTTP 経路、同じ要求本文、同じ `Expected-Generation`（必須ルートの場合）、同じ `Idempotency-Key` を再送して元の結果（Operation または no-op `PUT` の `204`）を取得する。`replayWindowSeconds` を過ぎた場合、または Operation 保持期間外になった場合は、`GET` で対象 Resource および既存 Operation の状態を照合してから次の操作を判断しなければならない。タイムアウトや接続切断だけを根拠に成功・失敗・無効果を推定してはならず、別の名前や新しい UID で盲目的に Namespace を作り直してはならない。
 
-Host は副作用を起こす前に、Resource UID、Operation ID、generation、epoch、および実行基盤との所有対応記録を永続化しなければならない。障害、再起動、またはタイムアウトにより外部効果や退役・除去の完了を確定できない場合、Host は Operation を非終端の `reconciling` に保ち、所有記録と実状態を照合し続けなければならない。特に DELETE 途中で障害が発生した場合、新規配送の遮断を維持したまま `reconciling` を継続し、安全な退役（物理的終了確認または強制フェンス付きリース境界）と権威ある不在を証明できるまで完了としてはならない。
+Host は副作用を起こす前に、Resource UID、Operation ID、generation、epoch、および実行基盤との所有対応記録を永続化しなければならない。Operation `status` は `"pending" | "succeeded" | "failed"` の 3 状態と真偽値 `reconciling` で表す。障害、再起動、またはタイムアウトにより外部効果や退役・除去の完了を確定できない場合、Host は Operation を `status: "pending"`・`reconciling: true`・`effect: "unknown"` に保ち（部分的な反映や削除進捗が確定して進行中の間は `status: "pending"`・`reconciling: false`・`effect: "partial"`）、所有記録と実状態を照合し続けなければならない。特に DELETE 途中で障害が発生した場合、新規配送の遮断を維持したまま照合を継続し、安全な退役（物理的終了確認または強制フェンス付きリース境界）と権威ある不在を証明できるまで完了としてはならない。`status: "failed"`・`reconciling: false`・`effect: "unknown"` で終了してよいのは、当該 Operation のすべての実行試行を恒久的に停止・フェンスした後（`Discovery.limits.operationTimeoutSeconds` 満了時を含む）に限る。
 
 管理 Operation の `effect` フィールドは次の規則に従わなければならない。
 
@@ -113,9 +116,9 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 - `partial`: 一部の管理状態・データ・実行実体に変更または削除残存が残っていると確定した場合に用いる。
 - `unknown`: 外部効果の有無または退役完了を安全に確定できない場合に用いる。
 
-Resource が `phase: "error"` になった場合であっても、クライアントは同一 Resource UID の最新 `generation` を指定した明示的な `PUT` または `DELETE` によって、その同一 UID 上で状態を収束または後始末できなければならない。
+Resource が `phase: "error"` になった場合、失敗要約は Operation 保持期限経過後も `Resource.lastError` に保持される（`phase: "idle"` 遷移時に `null`）。クライアントは同一 Resource UID の最新 `generation` を `Expected-Generation` に指定した明示的な `PUT` または `DELETE` によって、その同一 UID 上で状態を収束または後始末できなければならない。
 
-受理前の拒否は Host API v2 の HTTP status および Problem Details（`400 invalid_request`、`409 dependency_conflict`、`409 resource_busy`、`409 idempotency_conflict`、`422 invalid_spec`、`422 capability_required` 等）を用いる。受理後の管理 Operation が終端失敗（`failed`）となる場合、本 Form が用いる `error.code` は以下の閉じた集合に限る。
+受理前の拒否は Takoform v1 の RFC 9457 Problem Details（`https://takoform.com/v1/problems/{name}`: `400 invalid-request`、`401 unauthenticated`、`403 forbidden`、`404 not-found`、`409 name-conflict`、`409 dependency-conflict`、`409 resource-busy`、`409 idempotency-conflict`、`412 generation-mismatch`、`422 invalid-spec`、`422 reference-not-found`、`429 rate-limited`、`503 temporarily-unavailable` 等）を用いる。受理後の管理 Operation が終端失敗（`failed`）となる場合、本 Form が用いる Form 定義 `error.code` は以下の閉じた集合に限る（加えて Takoform v1 Core の一般失敗コード `execution_failed` を使用してよい）。
 
 | `error.code` | 条件 |
 | --- | --- |
@@ -127,12 +130,19 @@ Resource が `phase: "error"` になった場合であっても、クライア�
 
 ## 6. 参照、所有、削除の範囲 {#ownership}
 
-この Resource が所有するのは、本 Namespace UID、その Actor ID 空間、ID ごとの private SQL store、alarm、Host 所有 WebSocket の識別子と attachment、および epoch である。`worker` 参照は同一 Host・同一 Space の `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または第 2 節の規則に従い `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に UID および受理済み exact Form URL で固定され、参照の存在自体は管理操作やデータ面操作の認可を付与しない。
+この Resource が所有するのは、本 Namespace UID、その Actor ID 空間、ID ごとの private SQL store、alarm、Host 所有 WebSocket の識別子と attachment、および epoch である。`worker` 参照は同一 Host・同一 Principal 名前空間の `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または第 2 節の規則に従い `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に UID および受理済み exact Form URL で固定され、参照の存在自体は管理操作やデータ面操作の認可を付与しない。
 
-- **生きた Actor Binding による本 Resource の削除保護:** 「生きた Actor Binding」とは、削除が完了していない [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（または本 Form URL を参照する削除未完了の WorkerVersion）の `actorBindings` に本 Namespace UID への参照が残っている状態を指し、その Version が現在 weighted であるかどうかを問わない。生きた Actor Binding が 1 件でも存在する間、Host は本 `ActorNamespace` の DELETE を副作用前に `409 dependency_conflict` で拒否しなければならない。
-- **参照先 ModuleWorker の削除保護:** 本 `ActorNamespace` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての非削除フェーズ）、Host は参照先 `ModuleWorker` の DELETE を副作用前に `409 dependency_conflict` で拒否しなければならない。
+- **生きた Actor Binding による本 Resource の削除保護:** 「生きた Actor Binding」とは、削除が完了していない [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（または本 Form URL を参照する削除未完了の WorkerVersion）の `actorBindings` に本 Namespace UID への参照が残っている状態を指し、その Version が現在 weighted であるかどうかを問わない。生きた Actor Binding が 1 件でも存在する間、Host は本 `ActorNamespace` の DELETE を副作用前に `409 dependency-conflict` で拒否しなければならない。
+- **参照先 ModuleWorker の削除保護:** 本 `ActorNamespace` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての生存（live）フェーズ）、Host は参照先 `ModuleWorker` の DELETE を副作用前に `409 dependency-conflict` で拒否しなければならない。
 - **休眠データと旧 WorkerVersion 削除の独立性:** 休眠中の WebSocket、待機中の alarm、および private SQL store はこの `ActorNamespace` UID の Host 管理データであり、稼働中の実行 context がない限り古い `WorkerVersion` UID への参照を保持しない。したがって、これらは古い `WorkerVersion` の削除を妨げてはならない。有効な Deployment が存在しない間、Host は新しい socket callback や alarm event を配送してはならない。
 - **連鎖削除の禁止:** 本 Resource の削除は、他の Worker、WorkerVersion、WorkerDeployment、他 Namespace、または外部 Resource を一切削除してはならない。
+
+### データアクセスと離脱猶予（Exit Grace）
+
+本 Form は Actor ID ごとの永続 private SQLite store、alarm、および socket attachment を所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）永続データを読み取り・エクスポートし、別 Host 上の代替 `ActorNamespace` へ移行できなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
+
+- **確認およびエクスポート・移行経路:** 認可された Principal は `GET {root}/resources/{uid}?refresh=true` で Namespace の観測状態を確認し、実行が一時停止されていない間は既存 Actor の読取専用 `fetch` 経路、または Host が `Discovery.extensions` で広告する `{root}/ext/...` エクスポート経路（もしくはクライアント指定のデータ面認証情報）を用いて Actor ID ごとの private SQLite データおよび alarm 状態を読み取り・エクスポートし、移行先の `ActorNamespace` へアプリケーション経路またはインポート手段で復元できる。
+- **離脱猶予中の `paused: true` 挙動:** Settlement Profile の離脱猶予中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 `stub.fetch`・alarm 配送・WebSocket upgrade および callback 実行を一時停止し（`backend_unavailable`、接続中 WebSocket は close code `1001` または `1012` で終了してよい）、永続 private SQLite store および alarm 記録を破壊せずに保持したまま、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告の `{root}/ext/...` エクスポート経路、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない。課金が再有効化（`/fund` または `/billing`）されると `paused: false` へ復帰し、保持済みデータを失わずに Actor 実行・alarm・WebSocket 受付を再開する。
 
 ## 7. 実行モデル、Caller Binding、SQL・Alarm、WebSocket {#interface}
 
@@ -329,7 +339,7 @@ interface ActorSocketRegistry {
 
 ### 7.5 データ面エラーコード一覧
 
-本 Form のデータ面（Caller Binding、Actor 実行、private SQL、Host 所有 WebSocket）で用いる `Error.name` の閉じた集合は次のとおりである。これらは Host API v2 の管理 HTTP Problem Details や管理 `Operation.error` とは別のエラー境界である。
+本 Form のデータ面（Caller Binding、Actor 実行、private SQL、Host 所有 WebSocket）で用いる `Error.name` の閉じた集合は次のとおりである。これらは Takoform v1 の管理 HTTP Problem Details や管理 `Operation.error` とは別のエラー境界である。
 
 | `Error.name` | 適用領域 | 意味 |
 | --- | --- | --- |

@@ -39,13 +39,22 @@ function git(root, ...args) {
   return result.stdout.trim();
 }
 
-function formSource(kind, version, body = "Normative Form definition.") {
-  return `---\ntitle: ${kind} ${version}\ndescription: Authored Form for testing.\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: forms.takoform.com/v2\n---\n\n# ${kind} ${version}\n\n${body}\n`;
+function defaultHostApi(version) {
+  return version.startsWith("0.") ? "forms.takoform.com/v2" : "takoform.com/v1";
 }
 
-function writeForm(root, kind, version, body) {
+function formSource(
+  kind,
+  version,
+  body = "Normative Form definition.",
+  hostApi = defaultHostApi(version),
+) {
+  return `---\ntitle: ${kind} ${version}\ndescription: Authored Form for testing.\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: ${hostApi}\n---\n\n# ${kind} ${version}\n\n${body}\n`;
+}
+
+function writeForm(root, kind, version, body, hostApi) {
   const path = `spec/forms/${kind}/${version}/index.md`;
-  write(root, path, formSource(kind, version, body));
+  write(root, path, formSource(kind, version, body, hostApi));
   return path;
 }
 
@@ -538,6 +547,41 @@ describe("Edge Form immutable URL source freeze", () => {
         "INVALID",
       );
     }
+  });
+
+  test("enforces hostApi by Form major version during candidate derivation", () => {
+    const { root } = createFixture();
+    writeForm(root, "ModuleWorker", "1.0.0");
+    const candidates = deriveEdgeFormFreezeCandidates(root);
+    expect(candidates.map(({ url }) => url)).toEqual([
+      "https://edge.forms.takoform.com/forms/ModuleWorker/0.3.0/",
+      "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/",
+      "https://edge.forms.takoform.com/forms/WorkerVersion/0.5.0/",
+    ]);
+
+    const legacyBad = createFixture();
+    writeForm(
+      legacyBad.root,
+      "ModuleWorker",
+      "0.3.0",
+      "Mismatched 0.x hostApi.",
+      "takoform.com/v1",
+    );
+    expect(() => deriveEdgeFormFreezeCandidates(legacyBad.root)).toThrow(
+      "Form hostApi must be forms.takoform.com/v2",
+    );
+
+    const v1Bad = createFixture();
+    writeForm(
+      v1Bad.root,
+      "ModuleWorker",
+      "1.0.0",
+      "Mismatched 1.0.0 hostApi.",
+      "forms.takoform.com/v2",
+    );
+    expect(() => deriveEdgeFormFreezeCandidates(v1Bad.root)).toThrow(
+      "Form hostApi must be takoform.com/v1",
+    );
   });
 });
 

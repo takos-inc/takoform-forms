@@ -258,8 +258,16 @@ function validateAuthoredDocument({ source, route, isForm, file }) {
       throw new Error(
         `Form formUrl must match canonical route ${expectedUrl}: ${file}`,
       );
-    if (frontmatter.hostApi !== "forms.takoform.com/v2")
-      throw new Error(`Form hostApi must be forms.takoform.com/v2: ${file}`);
+    const majorMatch = /^\/forms\/[^/]+\/(\d+)\.\d+\.\d+\/$/u.exec(route);
+    if (!majorMatch)
+      throw new Error(`invalid Form route version: ${route} (${file})`);
+    const major = Number.parseInt(majorMatch[1], 10);
+    const expectedHostApi =
+      major === 0 ? "forms.takoform.com/v2" : "takoform.com/v1";
+    if (frontmatter.hostApi !== expectedHostApi)
+      throw new Error(
+        `Form hostApi must be ${expectedHostApi} for ${route}: ${file}`,
+      );
   }
   for (const match of body.matchAll(
     /^(`{3,}|~{3,})json[^\n]*\n([\s\S]*?)\n\1\s*$/gmu,

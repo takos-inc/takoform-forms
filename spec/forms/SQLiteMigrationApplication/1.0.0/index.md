@@ -2,14 +2,14 @@
 title: SQLiteMigrationApplication 1.0.0
 description: UIDで固定したSQLiteDatabaseへ順序付きのSQLiteMigrationSetを適用し、適用済み履歴を不変に保つEdge Form契約。
 formUrl: https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/
-hostApi: forms.takoform.com/v2
+hostApi: takoform.com/v1
 ---
 
 # SQLiteMigrationApplication 1.0.0
 
 このFormは、UIDで固定した [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) を、UIDで固定した [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) へ順序どおりに適用し、進行状況を永続的に記録する。database内の永続migration ledgerを基準として、適用済みmigrationの内容や順序の書換えをSQL実行前に拒否し、未適用分だけを1ファイル1transactionで実行する。`SQLiteMigrationApplication` Resourceを削除しても、databaseのschema、データ、およびmigration ledgerは巻き戻さない。
 
-Resourceの作成・取得・更新・削除、認可、世代、管理Operation、失敗応答と再送規則は [Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。この仕様の公開は、特定HostやProviderによる対応・実装・稼働を示すものではない。
+Resourceの作成・取得・更新・削除、認可、世代、管理Operation、失敗応答と再送規則は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。この仕様の公開は、特定HostやProviderによる対応・実装・稼働を示すものではない。
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
@@ -19,7 +19,9 @@ Resourceの作成・取得・更新・削除、認可、世代、管理Operation
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/` である。末尾スラッシュまで含む完全な文字列一致を識別子とし、URLの正規化、リダイレクト、または別名による置換を行ってはならない。
 
-Hostは `create`、`read`、`update`、`delete` の全管理操作および §5 に定めるSQL実行・履歴保護・PRAGMA/introspection制限のすべてを実装し、本書に定めるすべての規範要件に適合する場合に限り、`GET /support` で `supported: true` を宣言してよい。
+本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（リポジトリ直下の `LICENSE`）の下で提供する。Hostが実行時に本仕様URLを取得する必要はない。
+
+Hostは `create`、`read`（`?refresh=true` を含む）、`update`、`delete` の全管理操作および §5 に定めるSQL実行・履歴保護・PRAGMA/introspection制限のすべてを実装し、本書に定めるすべての規範要件に適合する場合に限り、`GET {root}/forms` の `FormSupport` に本Form（`form: "https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載してよい。`FormSupport` への掲載は技術的対応のみを示し、容量予約や個別Principalへの認可を意味しない。
 
 本書において、「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容要件（MAY）を表す。本文中で「非規範」と明示した例（`例（非規範）:`）および注記（`注（非規範）:`）は参考情報であり、適合性判定の規範要件ではない。
 
@@ -29,10 +31,12 @@ Hostは `create`、`read`、`update`、`delete` の全管理操作および §5 
 
 | フィールド | 型・制約 | 既定値 | 作成後 |
 | --- | --- | --- | --- |
-| `database` | `{ "resourceUid": string }`。Host API v2で定義する不透明で空でないUID。参照先ResourceのForm URLは [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`（または `SQLiteDatabase/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであって、Hostが双方の正規Form URLを明示的に実装するもの。受理時はそのexact Form URLを封入・固定し暗黙昇格しない）と完全一致しなければならない。 | なし（必須）。 | 不変。 |
-| `migrationSet` | `{ "resourceUid": string }`。不透明で空でないUID。参照先ResourceのForm URLは [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`（または `SQLiteMigrationSet/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであって、Hostが双方の正規Form URLを明示的に実装するもの。受理時はそのexact Form URLを封入・固定し暗黙昇格しない）と完全一致しなければならない。 | なし（必須）。 | 不変。 |
+| `database` | `{ "resourceUid": Identifier }`。Takoform v1で定義する不透明で空でない `Identifier`。参照先ResourceのForm URLは [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`（または `SQLiteDatabase/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであって、Hostが双方の正規Form URLを明示的に実装するもの。受理時はそのexact Form URLを封入・固定し暗黙昇格しない）と完全一致しなければならない。本参照は対象databaseのschema・データ・migration ledgerを変更するため、Principalに読取・参照権限に加えて対象databaseへの変更権限を要求する。 | なし（必須）。 | 不変。 |
+| `migrationSet` | `{ "resourceUid": Identifier }`。Takoform v1で定義する不透明で空でない `Identifier`。参照先ResourceのForm URLは [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) の `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`（または `SQLiteMigrationSet/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであって、Hostが双方の正規Form URLを明示的に実装するもの。受理時はそのexact Form URLを封入・固定し暗黙昇格しない）と完全一致しなければならない。本参照は読取専用であり、対象 `SQLiteMigrationSet` を変更しない。 | なし（必須）。 | 不変。 |
 
-UIDは大文字・小文字を区別する不透明な文字列であり、内容を解釈し直したり、名前・path・slug・digestで置き換えたりしてはならない。各参照objectは `resourceUid` のみを持たなければならない。別のdatabaseまたは別のMigration Setへの差替えを更新として受け付けてはならず、新しい組合せには別の `SQLiteMigrationApplication` Resourceを作成しなければならない。
+UIDは大文字・小文字を区別する不透明な文字列であり、内容を解釈し直したり、名前・path・slug・digestで置き換えたりしてはならない。各参照objectは `resourceUid` のみを持たなければならない。余分なメンバー・未知フィールド・型違反・不変メンバーの変更は `422 invalid-spec`（Coreエンベロープの構文・型違反やHTTP/JSONリクエスト構文違反は `400 invalid-request`）で拒否しなければならない。別のdatabaseまたは別のMigration Setへの差替えを更新として受け付けてはならず、新しい組合せには別の `SQLiteMigrationApplication` Resourceを作成しなければならない。
+
+Core API要求JSON（`spec` を含む）において、Clientは同一JSON object内に重複キーを送ってはならない。Hostは重複キーを `400 invalid-request` で拒否するか、最後にデコードされた値を採用してよく、検証・認可・実行・冪等性判定のすべてはその単一のパース済みobjectを消費しなければならない（[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http#13-json-and-framing)）。no-op `PUT` 判定における正規化後 `spec`（`confirmed.spec` との比較）では、`database.resourceUid` と `migrationSet.resourceUid` の双方が作成時と完全一致するとき等価と判定する。
 
 例（非規範）:
 
@@ -45,15 +49,15 @@ UIDは大文字・小文字を区別する不透明な文字列であり、内�
 
 ## 3. 秘密入力 {#private-inputs}
 
-本Formは `privateInputs` を持たない。Hostは本Formに対する `GET /support` 応答において、`privateInputs: false` を広告しなければならない。
+本Formは `privateInputs` を持たない。Hostは `GET {root}/forms` の `FormSupport` において本Formの `privateInputs` を `false` として広告しなければならない（`GET /.well-known/takoform` の `Discovery.privateInputs` が `true` であるHostであっても同様）。
 
-クライアントは作成・更新要求から `privateInputs` フィールドを省略しなければならない。要求に `privateInputs` が存在する場合、Hostは副作用を起こす前にまず構文と型を検証し（HTTP/JSONエンベロープ違反やJSON object以外の値は `400 invalid_request`、非文字列値など値型・形状違反は `422 invalid_spec`）、形式妥当な `privateInputs`（空object `{}` を含む）の存在を副作用前に `422 capability_required` で拒否しなければならない。
+クライアントは作成・更新要求から `privateInputs` フィールドを省略しなければならない（[Takoform v1 Core Protocol の privateInputs](https://takoform.com/spec/v1/http#8-private-inputs)）。要求に `privateInputs` が存在する場合、Hostは副作用を起こす前に拒否しなければならない。`privateInputs` がJSON objectでない場合やその値に文字列以外を含む場合は `400 invalid-request`、形式上妥当な `privateInputs`（空object `{}` を含む）の存在は `422 invalid-spec` で拒否しなければならない。複数の独立したクライアント前提条件違反が同時に生じた場合、Hostは [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い、非公開対象の存在を漏らさない任意の該当 `4xx` Problemを返してよい。
 
 Migration SQL、配布ファイル、および認証情報を秘密入力として受け付けてはならない。SQLおよび操作文書は公開入力として扱う。Hostが配布物へアクセスする際も呼出者の認証情報を転送してはならない。
 
 ## 4. 観測状態、出力、利用可能状態 {#observed}
 
-作成直後および2つの参照先とdatabase履歴をすべて確認する前は、`observed: {}`、`output: {}`、`observedAt: null` でなければならない。
+作成直後および2つの参照先とdatabase履歴をすべて確認する前は、`confirmed: null`、`observed: {}`、`output: {}`、`observedAt: null` でなければならない。初回の作成（または失敗からの回復 `update`）が成功して確定すると、`confirmed` に `{ generation, spec }`（`confirmed.generation`、`confirmed.spec`）が記録される。
 
 2つのResource参照とdatabase内のmigration ledgerをすべて確定確認した後、`observed` は次の5フィールドすべてを持つ閉じたJSON objectでなければならず、未知のフィールドを含めてはならない。
 
@@ -91,13 +95,13 @@ Migration SQL、配布ファイル、および認証情報を秘密入力とし�
 }
 ```
 
-`appliedEntries` および `targetEntries` の各要素は `path`（`1..1024` UTF-8 byteの相対POSIX path）と `sha256`（接頭辞なし小文字16進64桁）の2フィールドのみを持ち、未知フィールドを含めてはならない。`ready: true` の判定において、件数だけの一致やprefix一致だけでは不十分である。参照先またはdatabase履歴を確認できないときは部分観測を合成してはならず、最後に確定した完全観測とその `observedAt` を保持しなければならない（初回観測前であれば `observed: {}` および `observedAt: null` を維持する）。
+`appliedEntries` および `targetEntries` の各要素は `path`（`1..1024` UTF-8 byteの相対POSIX path）と `sha256`（接頭辞なし小文字16進64桁）の2フィールドのみを持ち、未知フィールドを含めてはならない。`ready: true` の判定において、件数だけの一致やprefix一致だけでは不十分である。参照先またはdatabase履歴を確認できないときは部分観測を合成してはならず、最後に確定した完全観測とその `observedAt` を保持しなければならない（初回観測前であれば `observed: {}` および `observedAt: null` を維持する）。`GET {root}/resources/{uid}?refresh=true` は対象 `SQLiteDatabase` のmigration ledgerと参照先 `SQLiteMigrationSet` を変更せずに読み取り、Operationを作成せず、`generation`・`confirmed`・`phase` を変えずに最新の `observed` を返す。参照先またはdatabaseが到達不能な場合、`?refresh=true` は古いキャッシュを返さず `observed`・`output`・`observedAt` を上書きせずに `503 temporarily-unavailable` を返さなければならない。
 
 `output` は常に `{}` でなければならない。`ready: true` はmigration履歴が目標Setと一致したことのみを示し、アプリケーションの稼働や外部到達性を保証しない。
 
 ## 5. 操作と失敗 {#lifecycle}
 
-HostはResourceの `create`、`read`、`update`、`delete` を実装しなければならない。`create` 受付前に、Hostは両UIDが同一Host・同一Spaceに存在すること、参照先Form URLが §2 の期待値と完全一致すること、呼出者に各Resourceを個別に利用する権限があること、および両Resourceが削除中・削除済みでないことを検査しなければならない。UID参照文字列の提示だけで利用権限は得られない。Hostは参照先ResourceをUIDに固定し、以後名前で再解決してはならない。
+HostはResourceの `create`、`read`（`?refresh=true` を含む）、`update`、`delete` を実装しなければならない。`PUT` および `DELETE` は `Idempotency-Key` と `Expected-Generation` を必須とする（欠落・不正形式は `400 invalid-request`、現在世代との不一致は `412 generation-mismatch`）。`create`（および `update`）受付前に、Hostは [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http#56-references) に従い、両UIDが同一Host・同一Principal名前空間（同一Host上の同一Principalが所有・参照可能なResource）に存在し読取・参照可能であること（不在・削除済み・権限なしは `422 reference-not-found`）、対象 `SQLiteDatabase` に対する変更権限があること（読取・参照可能だが変更権限不足は `403 forbidden`）、参照先Form URLが §2 の期待値と完全一致し循環を生じないこと（違反は `422 invalid-spec`）、および両Resourceが確定済み（`confirmed !== null`）かつ削除中（`phase: "deleting"`）でないこと（未確定・削除中・未検証は `409 dependency-conflict`、Formロック中は `409 resource-busy`）を検査しなければならない。UID参照文字列の提示だけで利用権限は得られない。Hostは参照先ResourceをUIDに固定し、以後名前で再解決してはならない。
 
 ### 履歴整合性と 1ファイル 1transaction 実行
 
@@ -175,21 +179,21 @@ SELECT source.name, fk."from", fk."table"
 
 | 操作 | 成功時の意味 | 失敗・復旧 |
 | --- | --- | --- |
-| `create` | 2つのUIDを固定し、未適用ファイルを1ファイル1transactionで順に実行する。 | 参照・認可・履歴prefixをSQL実行前に検査。不明結果は元Operationとdatabase履歴を照合し、最初の未記録ファイルから継続する。 |
-| `read` | 固定参照、検証済み `targetEntries`、`appliedEntries`、および `ready` を返す。 | 参照先またはdatabaseが一時利用不可なら最後の完全観測を保持し、`observedAt` を更新しない。 |
-| `update` | 現在の2つのUIDと同一の `spec` のみを受理する。新generation・新Operationを必ず作り、参照と履歴を再照合・再調整する。 | UID変更は副作用前に `422 invalid_spec` で拒否。別の組合せには新しいApplication Resourceを作成する。 |
-| `delete` | `SQLiteMigrationApplication` Resourceだけを削除する。 | 管理状態の不確実さを照合する。database、履歴、Migration Set、ファイルを削除せず、down migrationや連鎖削除を行わない。 |
+| `create` | 2つのUIDを固定し、未適用ファイルを1ファイル1transactionで順に実行する。初回成功時に `confirmed`（`confirmed.generation`、`confirmed.spec`）と `phase: "idle"`・`lastError: null` を確定する。 | 参照・認可・履歴prefixをSQL実行前に検査。失敗時は `confirmed: null`・`phase: "error"`・`Resource.lastError` を記録する。不明結果は元Operationとdatabase履歴を照合し、最初の未記録ファイルから継続する。 |
+| `read` / `?refresh=true` | `GET {root}/resources/{uid}` は固定参照、検証済み `targetEntries`、`appliedEntries`、および `ready` を返す。`?refresh=true` は実行先の最新状態を変更・migration実行なしで読み取り、Operationを作らず `observed` と `observedAt` を更新する。 | `?refresh=true` で参照先またはdatabaseが到達不能なら `observed`/`observedAt` を上書きせず `503 temporarily-unavailable` を返す。`phase` が `"pending"` または `"deleting"` の間は `409 resource-busy`（`operationId` 付き）、不正な `refresh` 値は `400 invalid-request`。 |
+| `update` | `Idempotency-Key` と `Expected-Generation`（不一致は `412 generation-mismatch`）を必須とし、現在の2つのUIDと同一の `spec` のみを受理する。`FormSupport.update: true`・`phase: "idle"`・`confirmed !== null`・同一正規化 `spec`・`privateInputs` 省略・`force` が `true` でない場合は安全no-opとして新 `generation`・新Operationを作らず `204 No Content` を返す（`Idempotency-Key` 再送も `204`）。明示的な再照合・再調整は `force: true` を指定し、`phase: "error"` または `confirmed: null` からの回復は最新 `Expected-Generation` で `PUT` して新 `generation`・新Operationを作る。 | UID変更は副作用前に `422 invalid-spec` で拒否。別の組合せには新しいApplication Resourceを作成する。 |
+| `delete` | `Idempotency-Key` と `Expected-Generation` を必須とし（本文不可）、`SQLiteMigrationApplication` Resourceだけを削除し成功時に `name` を解放する。 | 管理状態の不確実さを照合する。database、履歴、Migration Set、ファイルを削除せず、down migrationや連鎖削除を行わない。 |
 
 ### 応答喪失時の回復と並行制御 {#recovery}
 
-- **同一 `SQLiteDatabase` 上の直列化:** 複数の `SQLiteMigrationApplication` が同一の `SQLiteDatabase` を参照する場合を含め、Hostは対象 `SQLiteDatabase` ごとにmigration実行を直列化し、毎回migration ledgerのprefix一致を確認しなければならない。別のmigration transactionがロックを保持しておりHostの有界なロック待機時間を超過した場合（または即時に直列化できない場合）、Hostはmigration ledgerを変更せずに当該Operationを `database_busy` で失敗させなければならない。
-- **同一Application UID上の並行制御と削除保護:** 同一の `SQLiteMigrationApplication` UIDに対して非終端（nonterminal: `pending`、`running`、`reconciling`）の `CREATE`、`UPDATE`、または `DELETE` Operationが存在する間、Hostは別の新しい `PUT` および **`DELETE`** を副作用前に **`409 resource_busy`** で拒否しなければならない（`replayWindowSeconds` 内の同一 `Idempotency-Key` かつ同一要求による冪等再送を除く）。進行中の `CREATE` / `UPDATE` に対して `DELETE` を受理してはならず、実行中のSQL migration transactionが孤児化することを防がなければならない。
-- **応答喪失と非冪等性:** migration適用は永続schemaおよびデータを変更する非冪等操作である。応答不明を新しいApplicationの作成や新しい `Idempotency-Key` による最初からのやり直しで解決してはならない。`replayWindowSeconds` 内は元の `Idempotency-Key` で元のOperationを特定し、期限後はResource GET、Operation GET、およびdatabaseの永続履歴を照合して、最初の未記録ファイルから収束させる。
-- **Operation の `effect` と閉じた `error.code` 集合:** 効果が不明な間は `reconciling`（`effect: "unknown"`）を維持し、一部ファイルのみ適用済みの状態で失敗した場合は `failed`（`effect: "partial"`）を記録しなければならない。未完了または不明の状態を `ready: true` に偽装してはならない。副作用が生じていないと確実に確認できた場合のみ `effect: "none"` を用いる。
+- **同一 `SQLiteDatabase` 上の直列化:** 複数の `SQLiteMigrationApplication` が同一の `SQLiteDatabase` を参照する場合を含め、Hostは対象 `SQLiteDatabase` ごとにmigration実行を直列化し、毎回migration ledgerのprefix一致を確認しなければならない。別のmigration transactionがロックを保持しておりHostの有界なロック待機時間を超過した場合（または即時に直列化できない場合）、Hostはmigration ledgerを変更せずに当該Operationを `status: "failed"`（`error.code: "database_busy"`）で失敗させなければならない。
+- **同一Application UID上の並行制御と削除保護:** 同一の `SQLiteMigrationApplication` UIDに対して非終端（`status: "pending"`、`reconciling` の真偽を問わない）の `create`、`update`、または `delete` Operationが存在する間、Hostは別の新しい `PUT`、**`DELETE`**、および `GET ?refresh=true` を副作用前に **`409 resource-busy`**（`operationId` 付き）で拒否しなければならない（`GET /.well-known/takoform` で広告される `Discovery.limits.replayWindowSeconds` 内の同一 `Idempotency-Key` かつ同一要求による冪等再送を除く）。進行中の `create` / `update` に対して `DELETE` を受理してはならず、実行中のSQL migration transactionが孤児化することを防がなければならない。
+- **応答喪失と非冪等性:** migration適用は永続schemaおよびデータを変更する非冪等操作である。応答不明を新しいApplicationの作成や新しい `Idempotency-Key` による最初からのやり直しで解決してはならない。[Takoform v1 Core Protocol の冪等性](https://takoform.com/spec/v1/http#7-idempotency) に従い、`Discovery.limits.replayWindowSeconds` 内は元の `Idempotency-Key` で現在の結果（元のOperation、または安全no-op `PUT` であれば `204`）を特定し、期限後は `GET {root}/resources/{uid}`、`GET {root}/operations` / `GET {root}/operations/{id}`、およびdatabaseの永続履歴を照合して、最初の未記録ファイルから収束させる。
+- **Operation の3状態、`effect`、および `Resource.lastError`:** Operationの `status` は `"pending" | "succeeded" | "failed"` の3状態であり、boolean の `reconciling` と組み合わせて表現する。効果が不明な間は `status: "pending"` かつ `reconciling: true` かつ `effect: "unknown"` を維持し、一部ファイルのみ適用済みの状態で失敗した場合は `status: "failed"`（`effect: "partial"`）を記録しなければならない。未完了または不明の状態を `ready: true` に偽装してはならない。副作用が生じていないと確実に確認できた場合のみ `effect: "none"` を用いる。終端失敗により `phase: "error"` となったResourceは `Resource.lastError` を保持し（Operation保持期限の経過後も `phase: "error"` の間維持、`phase: "idle"` 遷移時に `null`）、回復または後始末は最新 `generation` を `Expected-Generation` に指定した `PUT` または `DELETE` で行う。
 
-Operation受付前の入力・権限・参照・並行制御の失敗は、Host API v2のProblem Details（`400 invalid_request`、`403 forbidden`、`404 not_found`、`409 dependency_conflict`、`409 resource_busy`、`409 idempotency_conflict`、`422 invalid_spec`、`422 capability_required` 等）としてSQL実行前に拒否しなければならない。
+Operation受付前の入力・権限・参照・並行制御の失敗は、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http#10-errors) のRFC 9457 Problem Details（`https://takoform.com/v1/problems/{name}`: `400 invalid-request`、`401 unauthenticated`、`403 forbidden`、`404 not-found`、`409 name-conflict`、`409 dependency-conflict`、`409 resource-busy`、`409 idempotency-conflict`、`412 generation-mismatch`、`422 invalid-spec`、`422 reference-not-found`、`429 rate-limited`、`503 temporarily-unavailable` 等）としてSQL実行前に拒否しなければならない。複数の独立したクライアント前提条件違反が同時に生じた場合、Hostは [Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い、非公開対象の存在を漏らさない任意の該当 `4xx` Problemを返してよい。
 
-受理後のOperationが終端失敗（`failed`）となる場合、本Formが返す `error.code` は次の閉じた集合に限らなければならない。
+受理後のOperationが終端失敗（`status: "failed"`）となる場合、本Formが返すForm固有の `error.code`（`snake_case`）は次の閉じた集合に限らなければならない。
 
 | `error.code` | 発生条件 |
 | --- | --- |
@@ -203,39 +207,43 @@ migration fileのbyte上限は [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationS
 
 ## 6. 参照、所有、削除 {#ownership}
 
-両参照の形は `{ "resourceUid": string }` である。UIDは不透明で空でなく、Hostは参照ごとに次のすべてを検査しなければならない。
+両参照の形は `{ "resourceUid": Identifier }` である。UIDは不透明で空でなく、Hostは参照ごとに [Takoform v1 Core Protocol §5.6](https://takoform.com/spec/v1/http#56-references) に従い次のすべてを検査しなければならない。
 
-- 参照先Resourceが同一Host・同一Spaceに属すること。
-- 参照先ResourceのForm URLが §2 で定めるバージョン固定 `1.0.0` URL（または対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであってHostが双方の正規Form URLを明示的に実装するもの）と完全一致し、受理時のexact Form URLで固定されていること。
-- 呼出者にその個別Resourceを読み取る・利用する権限があること。
-- 参照先Resourceが削除中・削除済みでないこと（`SQLiteMigrationSet` については全ファイルのバイト列とdigestを検証できること）。
+- 参照先Resourceが同一Host・同一Principal名前空間（同一Host上の同一Principalが所有・参照可能なResource）に属し、呼出者に読取・参照権限があること（不在・削除済み・読取または参照権限なしは `422 reference-not-found`）。
+- 対象 `SQLiteDatabase` に対して呼出者に変更権限（schema・データ・migration ledgerの変更権限）があること（読取・参照可能だが変更権限が不足する場合は `403 forbidden`）。`SQLiteMigrationSet` への参照は読取専用である。
+- 参照先ResourceのForm URLが §2 で定めるバージョン固定 `1.0.0` URL（または対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` Form URLであってHostが双方の正規Form URLを明示的に実装するもの）と完全一致し、受理時のexact Form URLで固定されていること、および参照グラフに循環を生じないこと（違反は `422 invalid-spec`）。
+- 参照先Resourceが確定済み（`confirmed !== null`）かつ削除中（`phase: "deleting"`）でないこと（`SQLiteMigrationSet` については全ファイルのバイト列とdigestを検証済みであること。違反は `409 dependency-conflict`、Formロック中は `409 resource-busy`）。
 
-参照文字列の提示は権限を与えず、同一Spaceに存在することだけでも十分ではない。`SQLiteMigrationApplication` は `SQLiteDatabase` も `SQLiteMigrationSet` も所有しない。
+参照文字列の提示は権限を与えず、同一Principal名前空間に存在することだけでも十分ではない。`SQLiteMigrationApplication` は `SQLiteDatabase` も `SQLiteMigrationSet` も所有しない。
 
-- **参照先に対する対称な削除保護:** 削除が完了していない任意の `SQLiteMigrationApplication` Resource（操作の成功・失敗や実行中であるか否かを問わない）が、ある [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) またはある [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) を参照している間、Hostは **対象 `SQLiteDatabase` および対象 `SQLiteMigrationSet` のいずれに対する `DELETE` も** 副作用前に **`409 dependency_conflict`** で拒否しなければならず、何も削除してはならない。
-- **Application 自身の削除:** `SQLiteMigrationApplication` に対する `DELETE` は、このApplication Resource管理記録のみを除去する。down migrationを実行してはならず、migration ledgerを消去・短縮・書換えしてはならず、参照先の `SQLiteDatabase` や `SQLiteMigrationSet` を削除または変更してはならない（連鎖削除禁止）。また、同一Application UID上で `CREATE` / `UPDATE` Operationが非終端の間は、§5 の規則に従い `DELETE` を副作用前に `409 resource_busy` で拒否しなければならない。databaseやMigration Setの削除は、参照するすべてのApplicationが削除された後に各Resourceへの別要求として行う。
+- **参照先に対する対称な削除保護:** 生きた `SQLiteMigrationApplication` Resource（操作の成功・失敗や実行中であるか否かを問わず、Takoform v1 Core Protocol §5.6 の生きた参照集合を通じて参照する未削除のResource）が、ある [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) またはある [SQLiteMigrationSet 1.0.0](../../SQLiteMigrationSet/1.0.0/) を参照している間、Hostは **対象 `SQLiteDatabase` および対象 `SQLiteMigrationSet` のいずれに対する `DELETE` も** 副作用前に **`409 dependency-conflict`** で拒否しなければならず、何も削除してはならない。
+- **Application 自身の削除:** `SQLiteMigrationApplication` に対する `DELETE` は、このApplication Resource管理記録のみを除去する。down migrationを実行してはならず、migration ledgerを消去・短縮・書換えしてはならず、参照先の `SQLiteDatabase` や `SQLiteMigrationSet` を削除または変更してはならない（連鎖削除禁止）。また、同一Application UID上で `create` / `update` Operationが非終端（`status: "pending"`）の間は、§5 の規則に従い `DELETE` を副作用前に `409 resource-busy` で拒否しなければならない。databaseやMigration Setの削除は、参照するすべてのApplicationが削除された後に各Resourceへの別要求として行う。
 
-## 7. Host API 操作と Interface {#interface}
+### データアクセスと退出猶予（Exit Grace）
 
-本FormにWorker向けJavaScript Bindingやdata-plane関数は存在しない。すべての管理操作は [Host API v2](https://takoform.com/spec/host-api/v2/http) のResource APIを通じて行い、作成・更新・削除の結果は管理Operationで確認する。
+本Formは対象 `SQLiteDatabase` 上の適用済みmigration履歴（ledger）および参照関係の管理記録以外に独立した利用者データを所有しない（database本体のデータ読出し・エクスポートは参照先 `SQLiteDatabase` の契約に従う）。Settlement Profile有効Hostの退出猶予期間中（`Resource.settlement.exitDeadline` まで）も、`PUT {root}/resources/{uid}` を要求されることなく、かつ `output` へ秘密情報を露出することなく、`GET {root}/resources/{uid}`（`?refresh=true` による `appliedEntries`・`targetEntries`・`ready` の確認を含む）、`POST {root}/resources/{uid}/billing`、および無償 `DELETE {root}/resources/{uid}` が引き続き利用可能でなければならない。
+
+## 7. Takoform v1 操作と Interface {#interface}
+
+本FormにWorker向けJavaScript Bindingやdata-plane関数は存在しない（`FormSupport.interfaces: []`）。すべての管理操作は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) のResource APIを通じて行い、作成・更新・削除の結果は管理Operation（または安全no-op `PUT` の `204 No Content`）で確認する。
 
 ```text
-type ResourceRef = { resourceUid: string }
+type ResourceRef = { resourceUid: Identifier }
 type Spec = {
   database: ResourceRef;     // https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/
   migrationSet: ResourceRef; // https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/
 }
-POST /resources { form: "https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/", space, name, spec: Spec }: Operation<Resource>
-GET /resources/{resourceUid}: Resource
-PUT /resources/{resourceUid} (expectedGeneration, idempotencyKey, spec: Spec): Operation<Resource>
-DELETE /resources/{resourceUid} (expectedGeneration, idempotencyKey): Operation<Resource>
+POST {root}/resources (Idempotency-Key) { form: "https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/", name, spec: Spec }: Operation
+GET {root}/resources/{uid}[?refresh=true]: Resource
+PUT {root}/resources/{uid} (Expected-Generation, Idempotency-Key) { spec: Spec, force?: boolean }: 204 No Content | Operation
+DELETE {root}/resources/{uid} (Expected-Generation, Idempotency-Key): Operation
 ```
 
-HTTP path、header名、Operationフィールド、HTTP status、およびProblem Detailsの完全な構文は [Host API v2](https://takoform.com/spec/host-api/v2/http) が定める。本Formは別のHTTP routeを追加しない。同一 `spec` の `PUT` も新しいgenerationとOperationを必ず生成し、両参照とdatabaseのmigration ledgerを再照合・再調整する。`DELETE` はApplication Resourceだけに作用し、schema、データ、およびledgerを巻き戻さない。
+HTTP path、header名、Operationフィールド、HTTP status、およびRFC 9457 Problem Detailsの完全な構文は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) が定める。本Formは別のHTTP routeを追加しない。`phase: "idle"` かつ `confirmed !== null` での同一 `spec` の `PUT` は `force: true` を付けない限り安全no-op（`204 No Content`）となり、`force: true` 指定時または `phase: "error"` / `confirmed: null` からの回復時に新しい `generation` とOperationを生成して両参照とdatabaseのmigration ledgerを再照合・再調整する。`DELETE` はApplication Resourceだけに作用し、schema、データ、およびledgerを巻き戻さない。
 
 ## 8. 未知フィールド、旧バージョンとの境界、拡張 {#compatibility}
 
-`spec` は `database` と `migrationSet` のみ、各参照objectは `resourceUid` のみを持つ閉じた形である。未知フィールド、余分な `name` / `kind` / `apiVersion` / locator、`privateInputs` を拒否しなければならない。`observed` は未観測時の空object `{}`、または §4 で定める全5フィールド（および各entryの `path`・`sha256` のみ）を持つ閉じたobjectに限られ、Hostは余分な観測フィールドや不完全な配列を返してはならない。`output` は常に `{}` である。Host API Resource/Operation共通エンベロープの未知拡張は [Host API v2](https://takoform.com/spec/host-api/v2/http) に従う。
+`spec` は `database` と `migrationSet` のみ、各参照objectは `resourceUid` のみを持つ閉じた形である。未知フィールド、余分な `name` / `kind` / `apiVersion` / locator、`privateInputs` を拒否しなければならない。`observed` は未観測時の空object `{}`、または §4 で定める全5フィールド（および各entryの `path`・`sha256` のみ）を持つ閉じたobjectに限られ、Hostは余分な観測フィールドや不完全な配列を返してはならない。`output` は常に `{}` である。Takoform v1のResource/Operation共通エンベロープおよび `extensions` は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。
 
 本バージョン（`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`）は、旧バージョン `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.2.0/`、`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.3.0/`、および `https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/0.4.0/` とは独立したバージョン固定Form URLである。旧バージョンURLとの同一視、リダイレクト、自動移行、および旧バージョンResourceの暗黙の読み替えを行ってはならない。
 

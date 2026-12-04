@@ -2,24 +2,24 @@
 title: Container 1.0.0
 description: digest固定OCI imageによるprivate HTTPサービス、秘密入力、外向き通信境界、およびWorker Container Binding
 formUrl: https://edge.forms.takoform.com/forms/Container/1.0.0/
-hostApi: forms.takoform.com/v2
+hostApi: takoform.com/v1
 ---
 
 # Container 1.0.0
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform Host API v2](https://takoform.com/spec/host-api/v2/http) の管理契約に加えて、Interface **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。
+この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) の管理契約に加えて、Interface **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
 ### 1.1 適合要件と基盤中立性
 
-Host が本 Form URL に対する `GET /support` 応答で `supported: true` を宣言するには、使用する実行基盤の種類にかかわらず、次のすべてを満たさなければならない。
+Host が `GET {root}/forms` の `FormSupport` に本 Form URL（`update: true`、`privateInputs: true` または `false`）を掲載するには、使用する実行基盤の種類にかかわらず、次のすべてを満たさなければならない。
 
 1. 裸のホストプロセスを OCI image として扱わず、`linux/amd64` OCI image の digest・構成・レイヤ検証を行うこと。
 2. 厳格なテナント隔離、所有ネットワークおよび所有プロセス管理、ならびに [第 9 節](#egress) に定める `outboundInternet: false` と `outboundInternet: true` の**双方**の完全な強制境界を実装すること。
-3. 本仕様に定める health probe、原子的切替、`30,000 ms` drain、プロセスおよびソケットの物理退役、双方向 streaming・backpressure・取消・早期応答時の upload 取消、無 retry、および Host API v2 の CRUD・復旧・照合のすべてを満たすこと。
+3. 本仕様に定める health probe、原子的切替、`30,000 ms` drain、プロセスおよびソケットの物理退役、双方向 streaming・backpressure・取消・早期応答時の upload 取消、無 retry、および Takoform v1 の CRUD・復旧・照合・離脱猶予のすべてを満たすこと。
 4. 実行基盤に固有の image カタログ上限、実行スロット上限、または配置制約が存在する場合、Host は staging、現在および旧 serving、drain、および復旧に必要なスロットを含めて Offering または容量 admission として公開し、上限超過時は外部副作用を起こす前に拒否しなければならない。image を基盤内のレジストリやキャッシュへ事前コピーする実装であっても、元の manifest および layer の digest を検証・保持しなければならず、image マッピングの更新だけを根拠に稼働インスタンスが新 image へ切り替わったと判定してはならない。基盤固有のスケジューリング方針、内部オブジェクト名前空間、または Host アカウントの認証情報をアプリケーションへ渡してはならない。
 
 適合性は、仕様の構文検査だけでなく、実バックエンド上で次の挙動を実証して確認する: 正常な CREATE、失敗した PUT での旧 serving 保持、正常な切替、30 秒 drain とソケット・プロセス物理退役、lost ACK と実 Host プロセス再起動後の照合、同一 UID 上の forward repair、参照中 DELETE の拒否、テナント認可および実行中認可取消、streaming・backpressure・取消、応答完了時の upload 取消、head 前後エラー境界、framing 検証、無 retry、秘密の配送・置換・保持喪失・非公開、image index の選択と永続保持、選択 image bytes 上限、ならびに全プロトコルでの `outboundInternet` `false` / `true` 強制境界。ローカル fixture や仕様公開だけを Host 対応の証拠としてはならない。本文書の存在・公開は、特定の Host または Provider の対応・稼働・公開を主張しない。
@@ -28,7 +28,7 @@ Host が本 Form URL に対する `GET /support` 応答で `supported: true` を
 
 ## 2. 入力とOCI image検証 {#input}
 
-公開 `spec` は下表のキーだけを持つ閉じた JSON オブジェクトでなければならない。未知のキー、`null`、暗黙の型変換、JSON の重複キー、および不正な Unicode 文字列は、副作用前に `400 invalid_request` または `422 invalid_spec` で拒否しなければならない。UTF-8 バイト長と明記する場合を除き、文字列長は Unicode スカラー値数で数える。
+公開 `spec` は下表のキーだけを持つ閉じた JSON オブジェクトでなければならない。未知のキー、`null`、暗黙の型変換、および不正な Unicode 文字列は、副作用前に `400 invalid-request` または `422 invalid-spec` で拒否しなければならない。クライアントは要求 JSON オブジェクト内に重複キーを送ってはならない。Host は認証後に UTF-8 JSON 本文を一度だけ解析し、重複キーを `400 invalid-request` で拒否してよいか、あるいは最後にデコードされた値を採用してよく、検証・認可・実行・冪等比較のすべてがその単一の解析済みオブジェクトを消費しなければならない（[Takoform v1 Core Protocol §1.3](https://takoform.com/spec/v1/http#13-json-and-framing)）。UTF-8 バイト長と明記する場合を除き、文字列長は Unicode スカラー値数で数える。
 
 | フィールド | 必須・既定 | 意味と上限 |
 | --- | --- | --- |
@@ -65,13 +65,13 @@ index 内の**すべての descriptor**（選択されないものを含む）�
 
 `spec.image` に書かれた digest を **source digest**、実際に実行する単一 manifest の digest を **executable digest** と呼ぶ（単一 manifest の直接指定時は両者が等しい）。Host は generation の外部効果を起こす前に、source digest から解決した executable digest をその generation の永続記録へ保存しなければならず、replay、再起動、drain、または復旧の際に選び直してはならない。source index、実行 manifest、config、および layers は、その generation の物理退役を確認するまで保持しなければならない。
 
-実行 manifest の config と layers の descriptor `size` の合計（**選択 image bytes**）が Host の公開上限を超える場合、Host は layers を転送する前に拒否しなければならない（index・manifest 文書、他プラットフォーム、および attestation のサイズは加算しない）。上限は Host が Offering 等で公開する。レジストリ認可、manifest/layer 検証、および保持は Host の責任であり、URL や digest を知っているだけで取得権限を得ない。レジストリ認証情報は Host が所有し、`spec` や `privateInputs` では受け取らない。これらの image 検証は取得後に確定するため、受理前の拒否ではなく受理後の Operation 失敗（[第 7 節](#lifecycle)）として報告する。
+実行 manifest の config と layers の descriptor `size` の合計（**選択 image bytes**）が Host の公開上限を超える場合、Host は layers を転送する前に拒否しなければならない（index・manifest 文書、他プラットフォーム、および attestation のサイズは加算しない）。上限は Host が Offering 等で公開する。レジストリ認可、manifest/layer 検証、および保持は Host の責任であり、URL や digest を知っているだけで取得権限を得ない。レジストリ認証情報は Host が所有し、`spec` や `privateInputs` では受け取らない。公開 OCI レジストリからの取得は [Authoring Contracts §2.6](https://takoform.com/spec/v1/authoring#26-interfaces-and-references) に従い、userinfo のない `https` のみを用い、接続時およびすべてのリダイレクト先で DNS 解決後の実効 IP アドレスを検証して loopback・link-local・private・shared・multicast・実行基盤内部アドレスへの SSRF を遮断し、環境由来の Principal または Operator 認証情報を転送してはならない。これらの image 検証は取得後に確定するため、受理前の拒否ではなく受理後の Operation 失敗（[第 7 節](#lifecycle)）として報告する。
 
 ### 2.3 正規化 `spec` 比較と冪等再送比較の区別
 
-同一 `spec` の比較では、省略可能な既定値（`environment: {}`、`requiredSensitiveVars: []`、`outboundInternet: false`）を展開し、JSON オブジェクトのキー順と `requiredSensitiveVars` の配列順を無視する。秘密値は `spec` 比較に含めない。文字列は Unicode 正規化を行わず同じスカラー列で比較する。`workloadRevision` も比較対象であり、同一の `workloadRevision` でも他フィールドが変われば変更である。
+同一 `spec` の比較（[第 7 節](#lifecycle) の安全な no-op `PUT` 判定を含む）では、省略可能な既定値（`environment: {}`、`requiredSensitiveVars: []`、`outboundInternet: false`）を展開し、JSON オブジェクトのキー順と `requiredSensitiveVars` の配列順を無視する。秘密値は `spec` 比較に含めない（なお `privateInputs` を明示的に含む `PUT` は no-op `204` の対象外とする）。文字列は Unicode 正規化を行わず同じスカラー列で比較する。`workloadRevision` も比較対象であり、同一の `workloadRevision` でも他フィールドが変われば変更である。
 
-Form の正規化比較は Host API v2 の `Idempotency-Key` 冪等再送比較とは別である。同一の `Idempotency-Key` で `requiredSensitiveVars` の順序や省略・明示の有無だけを変えた要求は別の要求（`409 idempotency_conflict`）として拒否しなければならない。
+Form の正規化比較は Takoform v1 の `Idempotency-Key` 冪等再送比較とは別である。同一の `Idempotency-Key` で `requiredSensitiveVars` の順序や省略・明示の有無だけを変えた要求は別の要求（`409 idempotency-conflict`）として拒否しなければならない。
 
 例（非規範）: `spec` の例（image や revision は説明用であり、実在や Host 対応を示さない）:
 
@@ -91,47 +91,49 @@ Form の正規化比較は Host API v2 の `Idempotency-Key` 冪等再送比較�
 
 ## 3. 秘密入力 {#private-inputs}
 
-秘密値は Host API v2 の [`privateInputs`](https://takoform.com/spec/host-api/v2/http#private-inputs) で渡す。名前は `requiredSensitiveVars` が宣言する。各秘密値は `1..16,384` Unicode スカラー値の有効な UTF-8 文字列であり、NUL（`U+0000`）を含んではならない。要求内の全秘密値を通じた UTF-8 バイト長の合計は `65,536` バイト以下でなければならない。
+秘密値は Takoform v1 の [`privateInputs`](https://takoform.com/spec/v1/http#8-private-inputs) で渡す。名前は `requiredSensitiveVars` が宣言する。各秘密値は `1..16,384` Unicode スカラー値の有効な UTF-8 文字列であり、NUL（`U+0000`）を含んではならない。要求内の全秘密値を通じた UTF-8 バイト長の合計は `65,536` バイト以下でなければならない。
 
-### 3.1 検証順序と能力要件
+### 3.1 検証規則と能力要件
 
-Host は副作用前に `privateInputs` を次の順序で検証しなければならない。
+Host は副作用前に [Takoform v1 Core Protocol §8](https://takoform.com/spec/v1/http#8-private-inputs) および [§10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い `privateInputs` を検証しなければならない。
 
-1. **構文・エンベロープ検証（`400 invalid_request`）:** 不正な JSON、HTTP エンベロープ違反、または `privateInputs` 自体が JSON オブジェクトでない値（`null`、配列、プリミティブ等）を拒否する。
-2. **値形式検証（`422 invalid_spec`）:** 文字列でない値、空文字列、NUL（`U+0000`）を含む値、`16,384` Unicode スカラー値を超える値、または全値の合計 UTF-8 バイト長が `65,536` バイトを超える入力を拒否する。
-3. **能力検証（`422 capability_required`）:** `privateInputs` フィールドが要求に存在する（空オブジェクト `{}` を含む）場合、または `requiredSensitiveVars` が非空である場合、Host discovery と本 Form URL の `GET /support` 応答の**双方**が `privateInputs: true` を広告していなければ拒否する。一方、`requiredSensitiveVars` が空（`[]`）かつ `privateInputs` が**省略**されている場合、`privateInputs: false` を広告する Host でも本段階を通過し成功しなければならない。
-4. **名前集合検証（`422 invalid_spec`）:** 下表に従い、設定済み秘密マップとの整合・過不足・部分マップ違反を拒否する。
+- **構文・エンベロープ・値型検証（`400 invalid-request`）:** 不正な JSON、HTTP エンベロープ違反、`privateInputs` 自体が JSON オブジェクトでない値（`null`、配列、プリミティブ等）、および **`privateInputs` 内の非文字列メンバー値**は `400 invalid-request` で拒否する。
+- **能力検証（`422 invalid-spec`）:** `privateInputs` フィールドが要求に存在する（空オブジェクト `{}` を含む）場合、または `requiredSensitiveVars` が非空である場合、`GET /.well-known/takoform` の `Discovery.privateInputs` と `GET {root}/forms` の本 Form URL に対する `FormSupport.privateInputs` の**双方**が `true` でなければ `422 invalid-spec` で拒否する。一方、`requiredSensitiveVars` が空（`[]`）かつ `privateInputs` が**省略**されている場合、`privateInputs: false` を広告する Host でも成功しなければならない。
+- **文字列制約・名前集合検証（`422 invalid-spec`）:** 空文字列、NUL（`U+0000`）を含む値、`16,384` Unicode スカラー値を超える値、全値の合計 UTF-8 バイト長が `65,536` バイトを超える入力、および下表の基準秘密マップとの過不足・未知キー・部分マップ違反は `422 invalid-spec` で拒否する。
+- 複数の独立したクライアント前提条件違反が同時に存在する場合（例: `privateInputs` 内の非文字列値と不正な `spec`、または古い `Expected-Generation` と不正な `privateInputs`）、Host は [Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い非公開対象を漏洩しない範囲で該当するいずれかの `4xx` Problem を返してよい。
 
-**設定済み秘密マップ**とは、最新の受理済み CREATE または PUT の generation が持つ名前と値の組を指す。その generation が health 失敗等により serving へ切り替わらなかった場合も、設定済み秘密マップは変わらない。DELETE の generation はこのマップを置き換えず、失敗した DELETE の後の PUT も同じ設定済み秘密マップに対して比較・引継ぎを行う。PUT の名前集合比較と値引継ぎの基準は、serving 中の generation ではなく常に設定済み秘密マップである。
+[Takoform v1 Core Protocol §5.4](https://takoform.com/spec/v1/http#54-update)・[§8](https://takoform.com/spec/v1/http#8-private-inputs) に従い、**基準秘密マップ**とは、`confirmed !== null` の間は最新の成功済み CREATE または PUT（`confirmed.generation`）で確定コミットされた名前と値の組を指し、`confirmed === null` の間は最新の受理済み未確定 CREATE または PUT がステージした名前と値の組を指す。`PUT` で `privateInputs` を送信した場合、その全値置換（`{}` は全秘密のクリア）は Operation が `succeeded` で確定した時点で初めて確定コミットされるため、health 失敗等で失敗した `PUT` が確定済み秘密マップを破壊してはならない。失敗した `DELETE` も確定済み秘密マップを変更しない。
 
 | 要求 | `requiredSensitiveVars` | `privateInputs` | 結果 |
 | --- | --- | --- | --- |
-| CREATE | 任意（空を含む） | 値形式違反（非文字列・空・NUL・上限超過） | Step 2 により常に `422 invalid_spec`（Host の `privateInputs` 広告値によらない） |
+| CREATE | 任意（空を含む） | オブジェクト以外、または非文字列メンバー値を含む | `400 invalid-request` |
+| CREATE | 任意（空を含む） | 文字列値だが空・NUL・上限超過 | `422 invalid-spec` |
 | CREATE | 空（`[]`） | 省略 | 秘密なし（`privateInputs: false` の Host でも成功） |
-| CREATE | 空（`[]`） | `{}` | 秘密なし（Host discovery と Form support の双方が `privateInputs: true` の場合のみ成功。そうでなければ Step 3 により `422 capability_required`） |
-| CREATE | 空（`[]`） | 形式妥当な非空マップ（余分なキー） | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
-| CREATE | 非空 | 宣言名集合と完全一致する形式妥当な全値 | その全値を設定済み秘密マップとして保存（双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
-| CREATE | 非空 | 省略、または形式妥当だが宣言名集合と過不足・不一致 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
-| PUT | 任意（空を含む） | 値形式違反（非文字列・空・NUL・上限超過） | Step 2 により常に `422 invalid_spec`（Host の `privateInputs` 広告値によらない） |
-| PUT | 設定済み秘密マップの名前集合と一致 | 省略 | 設定済みの全値を新 generation へ引き継ぐ（空集合なら `privateInputs: false` の Host でも成功、非空集合なら双方 `privateInputs: true` 必須） |
-| PUT | 設定済み秘密マップの名前集合の真部分集合 | 省略 | 残す名前の値を新 generation へ引き継ぎ、外した名前の値を渡さない（残す名前が非空なら双方 `privateInputs: true` 必須） |
-| PUT | 設定済み秘密マップにない名前を 1 つでも追加 | 省略 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
-| PUT | 任意（空を含む） | 新しい名前集合と完全一致する形式妥当な全値 | 全値を置換する（rotation。`{}` を含め双方 `privateInputs: true` 必須。そうでなければ Step 3 により `422 capability_required`） |
-| PUT | 任意（空を含む） | 形式妥当だが新しい名前集合と不足・余分・不一致 | `privateInputs: false` の Host では Step 3 により `422 capability_required`、双方 `privateInputs: true` の Host では Step 4 により `422 invalid_spec` |
+| CREATE | 空（`[]`） | `{}` | 秘密なし（`Discovery.privateInputs` と `FormSupport.privateInputs` の双方が `true` の場合のみ成功。そうでなければ `422 invalid-spec`） |
+| CREATE | 空（`[]`） | 文字列のみの非空マップ（余分なキー） | `422 invalid-spec`（能力不在・未知キーのいずれでも `422 invalid-spec`） |
+| CREATE | 非空 | 宣言名集合と完全一致する形式妥当な全値 | その全値を新 generation 用にステージし、Operation 成功時に確定コミット（双方 `privateInputs: true` 必須。そうでなければ `422 invalid-spec`） |
+| CREATE | 非空 | 省略、または宣言名集合と過不足・不一致 | `422 invalid-spec` |
+| PUT | 任意（空を含む） | オブジェクト以外、または非文字列メンバー値を含む | `400 invalid-request` |
+| PUT | 任意（空を含む） | 文字列値だが空・NUL・上限超過 | `422 invalid-spec` |
+| PUT | 基準秘密マップの名前集合と一致 | 省略 | 基準秘密マップの全値を新 generation へ引き継ぐ（空集合なら `privateInputs: false` の Host でも成功、非空集合なら双方 `privateInputs: true` 必須。そうでなければ `422 invalid-spec`） |
+| PUT | 基準秘密マップの名前集合の真部分集合 | 省略 | 残す名前の値を新 generation へ引き継ぎ、外した名前の値を渡さない（残す名前が非空なら双方 `privateInputs: true` 必須。そうでなければ `422 invalid-spec`） |
+| PUT | 基準秘密マップにない名前を 1 つでも追加 | 省略 | `422 invalid-spec` |
+| PUT | 任意（空を含む） | 新しい名前集合と完全一致する形式妥当な全値 | 全値置換をステージし Operation 成功時に確定コミット（rotation。`{}` を含め双方 `privateInputs: true` 必須。そうでなければ `422 invalid-spec`） |
+| PUT | 任意（空を含む） | 新しい名前集合と不足・余分・不一致 | `422 invalid-spec` |
 
-部分マップをマージとして扱ってはならず、名前単位の部分更新はない。省略は保持・部分集合引継ぎであり、秘密の削除は `requiredSensitiveVars` から名前を外して表す。マップを送った PUT は、値が以前と同一であっても全値置換として扱う。値が以前と同じかを Host が内部判定しても、Resource・Operation・応答の差異として表してはならない。
+部分マップをマージとして扱ってはならず、名前単位の部分更新はない。省略は保持・部分集合引継ぎであり、秘密の削除は `requiredSensitiveVars` から名前を外して表す。マップを送った PUT は、値が以前と同一であっても全値置換（no-op `204` の対象外）として扱う。値が以前と同じかを Host が内部判定しても、Resource・Operation・応答の差異として表してはならない。
 
 ### 3.2 注入範囲、世代保持、および喪失時の扱い
 
 秘密値は宣言名のまま、その generation のネイティブプロセス起動環境変数にのみ注入する。health probe、Binding 要求、Resource、Operation、`observed`、`output`、診断情報、および通常ログへ秘密値や値由来の比較材料を出力してはならない。[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) 側の秘密値や `vars` を対象 Container へ渡してはならない。
 
-秘密値は generation に属する。値を置換または削除する PUT では、新しい値で起動した新 generation が health 確認を通過した後にのみルートを切り替える。失敗時は旧 serving とその値を保ち、失敗した desired generation を実現済みにしてはならない。各 generation の値は、その generation の物理退役を確認するまでコールドスタートおよび再起動のために保持する。設定済み秘密マップの値は、後に受理された CREATE または PUT の generation が置き換えるまで引継ぎのために保持する。どちらの保持条件にも該当しなくなった値は破棄する。成功した DELETE は、物理退役と所有物 cleanup の確認後に設定済み秘密マップと全 generation の値を破棄しなければならない。
+秘密値は generation に属する。値を置換または削除する PUT では、新しい値で起動した新 generation が health 確認を通過した後にのみルートを切り替え、Operation 成功時に確定秘密マップをコミットする。失敗時は旧 serving とその確定済み秘密マップを保ち、失敗した desired generation を実現済みにしてはならない。各 generation の値は、その generation の物理退役を確認するまでコールドスタートおよび再起動のために保持する。確定済み秘密マップ（および未確定時の直近ステージ済み秘密）の値は、後の成功した PUT による確定更新または DELETE の完了まで保持する。どちらの保持条件にも該当しなくなった値は破棄する。成功した DELETE は、物理退役と所有物 cleanup の確認後に確定済み・ステージ済みおよび全 generation の値を破棄しなければならない。
 
-lost ACK 後の再送と要求同一性検証は Host API v2 に従い、Host は秘密値を公開せずに比較する。受理済み Operation で送られた秘密値の一時保持が失効し、必要な反映ステップが未実行と証明できる場合に限り、同じ Operation を `waiting_input` として元のマップ全体の補充を受け付ける。`privateInputs` マップを持たない PUT は `waiting_input` にならない。
+lost ACK 後の再送と要求同一性検証は [Takoform v1 Core Protocol §7](https://takoform.com/spec/v1/http#7-idempotency)・[§8](https://takoform.com/spec/v1/http#8-private-inputs) に従い、Host は省略と `{}` を区別したうえで秘密値を公開せず keyed comparison digest（idempotency テーブル外に保持する鍵による `HMAC-SHA-256`）のみで比較する。受理済み Operation で送られた一時 `privateInputs` が反映前に失効した場合は、当該 Operation を `status: "failed"`（`reconciling: false`）かつ Takoform v1 Core の `error.code: "private_inputs_expired"` で終了させ（`Resource.phase: "error"`、`Resource.lastError` へ記録）、クライアントが最新 `generation` を `Expected-Generation` に指定した明示的な `PUT` で全 `privateInputs` を再提出して修復する。
 
-Host が保持秘密を喪失し起動に必要な全値を復元できない場合、値を欠いた環境変数や空値でプロセスを起動してはならない。稼働中の実行は退役まで配送を継続してよいが、停止後に再起動できない場合は `observed.ready: false` とし、呼出しは `backend_unavailable` とする。Operation が必要とする値をルート切替前に復元できず `waiting_input` も使えない場合、その Operation は `secret_unavailable` で失敗させる（`effect` は `"none"` または `"partial"`）。ルート切替後の喪失だけを理由にその Operation を `secret_unavailable` で失敗させてはならず、すでに完了済みなら結果を変更しない。未完了であれば旧 generation の drain と物理退役など残る完了条件を引き続き確認し、切替だけで退役や cleanup を成功扱いしない。切替後の喪失は、再起動が必要になった時点の `ready: false` と `backend_unavailable` として現れる。効果が不明な場合は共通 API に従い `reconciling` を維持し、成功した復旧を報告しない。修復はクライアントが全値を送る明示的な PUT で行う。
+Host が保持秘密を喪失し起動に必要な全値を復元できない場合、値を欠いた環境変数や空値でプロセスを起動してはならない。稼働中の実行は退役まで配送を継続してよいが、停止後に再起動できない場合は `observed.ready: false` とし、呼出しは `backend_unavailable` とする。Operation が必要とする保持秘密をルート切替前に復元できない場合、その Operation は一時 `privateInputs` の失効であれば Core コード `private_inputs_expired`、それ以外の保持秘密喪失であれば Form コード `secret_unavailable` で `status: "failed"`（`reconciling: false`、`effect` は `"none"` または `"partial"`）として終了させる。ルート切替後の喪失だけを理由にその Operation を失敗させてはならず、すでに完了済みなら結果を変更しない。未完了であれば旧 generation の drain と物理退役など残る完了条件を引き続き確認し、切替だけで退役や cleanup を成功扱いしない。切替後の喪失は、再起動が必要になった時点の `ready: false` と `backend_unavailable` として現れる。効果が不明な場合は Takoform v1 に従い `status: "pending"`・`reconciling: true`・`effect: "unknown"` を維持し、成功した復旧を報告しない。修復はクライアントが全値を送る明示的な `PUT`（最新 `Expected-Generation` 付き）で行う。
 
-`requiredSensitiveVars` が空の利用は本 Form の正当かつ完全な利用である。秘密入力を扱えない Host も、他の全規範要件を満たす限り `privateInputs: false` で `supported: true` を報告してよく、構文・値形式妥当な非空の `requiredSensitiveVars` または `privateInputs` を含む要求を §3.1 の検証順に従い `422 capability_required` で拒否する。
+`requiredSensitiveVars` が空の利用は本 Form の正当かつ完全な利用である。秘密入力を扱えない Host も、他の全規範要件を満たす限り `GET {root}/forms` の `FormSupport` で `privateInputs: false`（`update: true`）を広告してよく、非空の `requiredSensitiveVars` または文字列マップの `privateInputs`（`{}` を含む）を含む要求を §3.1 に従い `422 invalid-spec` で拒否する（`privateInputs` がオブジェクト以外または非文字列メンバー値を含む場合は `400 invalid-request`）。
 
 ## 4. Interface: container.http {#interface}
 
@@ -145,7 +147,7 @@ Host が保持秘密を喪失し起動に必要な全値を復元できない場
 
 [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の `containerBindings`（`[{"name": string, "resource": {"resourceUid": string}}]`、省略時 `[]`、最大 64 件）で宣言する。`name` は JavaScript 識別子文法 `^[A-Za-z_$][A-Za-z0-9_$]{0,63}$` に従い、WorkerVersion の `vars`・秘密名・他 Binding を含む `env` 全体で重複を禁止する。この Form URL を参照できるのは、`https://edge.forms.takoform.com/forms/Container/1.0.0/` を参照先として明記する WorkerVersion 仕様（[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) 等）だけである。
 
-`resource` 参照は非空 UID 文字列だけを持つ閉じたオブジェクトとし、同じ Host・同じ Space、正確な本 Form URL、および呼出者の参照利用権限を副作用前に検証する。名前や最新 URL で再解決せず、削除・再作成後の別 UID へ付け替えてはならない。この能力は `(WorkerVersion UID, target Container UID)` に限定され、UID 文字列自体は認可を与えない。実行中の認可取消が発生した場合、Host は新規呼出しを拒否し、既存の進行中呼出しも取り消して隔離しなければならない。Binding は呼出元 WorkerVersion の秘密値、`vars`、および認証情報を対象 Container へ渡してはならない。
+`resource` 参照は非空 UID 文字列だけを持つ閉じたオブジェクトとし、同一 Host・同一 Principal 名前空間、正確な本 Form URL、および呼出者の参照・接続権限を副作用前に検証する（[Takoform v1 Core Protocol §3.1](https://takoform.com/spec/v1/http#31-authorization-and-visibility)・[§5.6](https://takoform.com/spec/v1/http#56-references) に従い、存在しない・参照不能な Container は `422 reference-not-found`、参照可能だが必要な利用権限を欠く場合は `403 forbidden`、Form URL 不一致は `422 invalid-spec`、未確定 `confirmed: null` または `deleting` は `409 dependency-conflict` とする）。名前や最新 URL で再解決せず、削除・再作成後の別 UID へ付け替えてはならない。この能力は `(WorkerVersion UID, target Container UID)` に限定され、UID 文字列自体は認可を与えない。実行中の認可取消が発生した場合、Host は新規呼出しを拒否し、既存の進行中呼出しも取り消して隔離しなければならない。Binding は呼出元 WorkerVersion の秘密値、`vars`、および認証情報を対象 Container へ渡してはならない。
 
 アプリケーションへ公開される唯一のメソッドは `env.<NAME>.fetch(request: Request): Promise<Response>` である。
 
@@ -185,7 +187,7 @@ reject および本文ストリームエラーは `Error.name === "ContainerErro
 
 ## 6. 観測状態と出力 {#observed}
 
-初回の観測が完了する前の `observed` は `{}` である。観測済みの場合、`observed` は次のフィールドだけを持つ閉じたオブジェクトでなければならず、未知のフィールドを含めてはならない。
+初回の確定観測が完了する前の `confirmed` は `null`、`observed` は `{}`、`observedAt` は `null` である。確定後は `confirmed.generation` および `confirmed.spec` が最新の確認済み構成を表す。観測済みの場合、`observed` は次のフィールドだけを持つ閉じたオブジェクトでなければならず、未知のフィールドを含めてはならない。
 
 | フィールド | 存在条件 | 型・制約 | 意味 |
 | --- | --- | --- | --- |
@@ -195,7 +197,9 @@ reject および本文ストリームエラーは `Error.name === "ContainerErro
 
 初回の起動・health 確認に失敗し serving execution が一度も確立していない場合の `observed` は `{"ready": false}` のみとなる。image index を指定した場合、`imageDigest` は `spec.image` の source digest と異なり得る。`servingGeneration` が現在の `generation` と等しい場合に限り、現在の `spec.image` から source digest を対応付けられる。それ以外はクライアントが自身の記録で対応付け、`observed` へ source digest を複製してはならない。
 
-未知またはタイムアウトを新鮮な `ready: true` として報告してはならず、`ready: false` または最後に確認した時点付き観測を保持する。scale-to-zero による cold idle 状態では、保持済み構成が存在しても再起動後の health 確認を終えるまで `ready: false` を記録する。更新失敗時に旧 serving execution が引き続き healthy であれば、`ready: true` と旧 `servingGeneration` / `imageDigest` を保持してよい。共通の `observedGeneration` は新しい desired generation が実現するまで進めてはならない。`observedAt` は実際に確認した時刻であり、`GET` 要求の時刻ではない。`output` は常に `{}` である。ネイティブ IP・ポート・内部 ID、認証情報、秘密値、および公開 URL を返してはならない。管理上の `phase: "idle"` や Operation 成功は SLA を意味しない。
+未知またはタイムアウトを新鮮な `ready: true` として報告してはならず、`ready: false` または最後に確認した時点付き観測を保持する。scale-to-zero による cold idle 状態では、保持済み構成が存在しても再起動後の health 確認を終えるまで `ready: false` を記録する。更新失敗時に旧 serving execution が引き続き healthy であれば、`ready: true` と旧 `servingGeneration` / `imageDigest` を保持してよい。共通の `confirmed`（`confirmed.generation`・`confirmed.spec`）は新しい desired generation の Operation が成功・確定するまで進めてはならない。`observedAt` は実際に確認した時刻であり、`GET` 要求の時刻ではない。`output` は常に `{}` である。ネイティブ IP・ポート・内部 ID、認証情報、秘密値、および公開 URL を返してはならない。管理上の `phase: "idle"` や Operation 成功は SLA を意味しない。
+
+`GET {root}/resources/{uid}?refresh=true`（[Takoform v1 Core Protocol §5.3](https://takoform.com/spec/v1/http#53-read-and-refresh)）では、Host は実行先を変更せず、管理 Operation を作らず、`generation`・`confirmed`・`phase` を変えずにライブ状態を照会して `observed` と `observedAt` を更新する。`phase` が `"pending"` または `"deleting"` の間は `409 resource-busy`（`operationId` 付き）を返し、実行先が到達不能な場合は既存の `observed` / `observedAt` を上書きせず `503 temporarily-unavailable` を返す。実行先で serving execution が権威ある形で不在と確認された場合は HTTP `404` ではなく `200` で `{"ready": false}`（`servingGeneration`・`imageDigest` 省略）を返さなければならない。
 
 例（非規範）: 稼働中の `observed`:
 
@@ -209,17 +213,18 @@ reject および本文ストリームエラーは `Error.name === "ContainerErro
 
 ## 7. ライフサイクル、切替、退役、および失敗コード {#lifecycle}
 
-Host は Host API v2 共通の `create`、`read`、`update`、`delete` をすべて実装しなければならない。Offering を提供する Host は選択と revision を明示的に確認し、容量・配置・インスタンス規模・料金をそこで定義する。Form URL、Space、name、Offering、または UID を通常の `PUT` で移行してはならない。
+Host は Takoform v1 共通の `create`、`read`（`?refresh=true` を含む）、`update`（`FormSupport.update: true`）、`delete` をすべて実装しなければならない。Settlement Profile を有効化して Offering を提供する Host は選択と revision を明示的に確認し、容量・配置・インスタンス規模・料金をそこで定義する。Form URL、Principal 名前空間、name、または UID を通常の `PUT` で移行してはならない（Settlement Profile 有効時の Offering・Allowance 切替は `POST {root}/resources/{uid}/billing` に従う）。
 
-- **CREATE（作成）:** 正確な image（index 指定時は source index と選択済み単一 manifest）、構成、および秘密を取得・検証・永続保持し、所有実行を起動する。`httpPort` の `healthPath` へ HTTP GET を送り、2xx 応答を確認してから serving へ選択する。probe はリダイレクトを追従せず、応答本文は破棄する。ポートの listen 開始やコンテナプロセスの起動・running 状態だけを health 成功としてはならない。起動・probe の期限と容量は Host が Offering 等で公開し、期限切れから無効果を推定してはならない。
-- **READ（取得）:** 同一 UID の管理記録、`spec`、および最後の観測状態を返す。実行プロセスの消失を `404` に置き換えてはならず、`GET` から新しい管理 Operation を作成してはならない。バックグラウンド復旧は永続化した元の所有記録を使用する。
-- **UPDATE（更新）:** `spec` 全体を置換する。すべての `spec` フィールドを変更でき、`workloadRevision` のみの変更も新しい実行構成として扱う。新しい `Idempotency-Key` による同一正規化 `spec` の `PUT` も新しい Operation と generation を作成して再照合する。
-  - **原子的切替と 30 秒 drain:** 旧 execution を破壊する前に新構成を起動して health GET の 2xx を確認し、確認後にルートを一度に原子的に切り替える。health 失敗時は旧 serving を維持し、失敗した desired generation を実現済みにしてはならない。切替後の新規呼出しは新 execution へ、既存の進行中呼出しは開始時に固定した旧 execution へ継続する。切替から **`30,000 ms` 以内**に旧呼出しを完了または取り消し、残存するすべての I/O（ネイティブ側の upload 処理を含む）、所有プロセス、および**退役インスタンスに属するすべての内向き・外向きネットワーク接続およびソケットの確定的な終了**（退役後に孤立したカーネル・ホストソケットが残存しないこと）を確認して物理退役を完了しなければならない。部分的なルートや別 image へのフォールバックを公開してはならない。秘密の置換・削除も同じ切替に従い、[第 3 節](#private-inputs) の generation 規則で旧値を扱う。
-- **DELETE（削除）:** 削除未完了の [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の `containerBindings`（未選択 Version や作成処理中（pending）の Version を含む）がこの UID を参照している間、Host は外部副作用を起こす前に `409 dependency_conflict` で拒否しなければならない。参照がすべて解消された後、新規配送を閉じ、既存 I/O を取り消して 30 秒以内の物理退役（所有プロセスおよび内向き・外向きソケットの確定的終了を含む）を実行し、所有実行、private ルート、および Host 保持 image におけるこの Resource 分の参照を除去する。他 Resource が参照中の共有 image を削除してはならず、独立データや参照元 WorkerVersion を連鎖削除してはならない。物理退役と所有物 cleanup を確認する前に DELETE を成功にしてはならない。秘密値の破棄は [第 3 節](#private-inputs) の DELETE 規則に従う。
+- **CREATE（作成）:** `POST {root}/resources` は `Idempotency-Key` を必須とし、正確な image（index 指定時は source index と選択済み単一 manifest）、構成、および秘密を取得・検証・永続保持し、所有実行を起動する。`httpPort` の `healthPath` へ HTTP GET を送り、2xx 応答を確認してから serving へ選択する。probe はリダイレクトを追従せず、応答本文は破棄する。ポートの listen 開始やコンテナプロセスの起動・running 状態だけを health 成功としてはならない。起動・probe の期限と容量は Host が Offering 等で公開し、期限切れから無効果を推定してはならない。
+- **READ（取得）:** `GET {root}/resources/{uid}` は同一 UID の管理記録、`spec`、および最後の観測状態を返す（`?refresh=true` 指定時は §6 に従う）。実行プロセスの消失を `404` に置き換えてはならず、`GET` から新しい管理 Operation を作成してはならない。バックグラウンド復旧は永続化した元の所有記録を使用する。
+- **UPDATE（更新）:** `PUT {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とし、`spec` 全体を置換する。すべての `spec` フィールドを変更でき、`workloadRevision` のみの変更も新しい実行構成として扱う。
+  - **安全な no-op `PUT`（`204 No Content`）と `force: true`:** `FormSupport.update: true`、`phase: "idle"`、`confirmed !== null` であり、§2.3 の規則で正規化した `spec` が `confirmed.spec` と一致し、`privateInputs` が省略され、`force` が `true` でなく、拡張変更要求もない場合、すべての前提条件が満たされれば Host は新しい `generation` および `Operation` を作成せず **`204 No Content`** を返さなければならない（`Idempotency-Key` の再送も `204` を再生する）。明示的な再照合・再配備を行う場合は `force: true` を指定する（また `privateInputs` を明示的に含む `PUT`、および `phase: "error"` または `confirmed: null` からの回復 `PUT` も新しい `generation` と `Operation` を作成する）。
+  - **原子的切替と 30 秒 drain:** 旧 execution を破壊する前に新構成を起動して health GET の 2xx を確認し、確認後にルートを一度に原子的に切り替える。health 失敗時は旧 serving と確定済み秘密マップを維持し、失敗した desired generation を実現済みにしてはならない。切替後の新規呼出しは新 execution へ、既存の進行中呼出しは開始時に固定した旧 execution へ継続する。切替から **`30,000 ms` 以内**に旧呼出しを完了または取り消し、残存するすべての I/O（ネイティブ側の upload 処理を含む）、所有プロセス、および**退役インスタンスに属するすべての内向き・外向きネットワーク接続およびソケットの確定的な終了**（退役後に孤立したカーネル・ホストソケットが残存しないこと）を確認して物理退役を完了しなければならない。部分的なルートや別 image へのフォールバックを公開してはならない。秘密の置換・削除も同じ切替に従い、[第 3 節](#private-inputs) の generation 規則で旧値を扱う。
+- **DELETE（削除）:** `DELETE {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とする。削除未完了の [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の `containerBindings`（未選択 Version や作成処理中（pending）の Version を含む）がこの UID を参照している間、Host は外部副作用を起こす前に `409 dependency-conflict` で拒否しなければならない。参照がすべて解消された後、新規配送を閉じ、既存 I/O を取り消して 30 秒以内の物理退役（所有プロセスおよび内向き・外向きソケットの確定的終了を含む）を実行し、所有実行、private ルート、および Host 保持 image におけるこの Resource 分の参照を除去する。他 Resource が参照中の共有 image を削除してはならず、独立データや参照元 WorkerVersion を連鎖削除してはならない。実行先で所有実行が既に不在であると権威ある形で確認できた場合は削除を完了としてよいが、それ以外は物理退役と所有物 cleanup を確認する前に DELETE を成功にしてはならない。秘密値の破棄は [第 3 節](#private-inputs) の DELETE 規則に従う。削除済み Resource への新しい `Idempotency-Key` による `DELETE` は `404 not-found` とする。
 
-この Resource に対して未終了（nonterminal）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求は副作用前に `409 resource_busy` で拒否しなければならない（同一 `Idempotency-Key` かつ同一要求による冪等再送を除く）。
+この Resource に対して非終端（`status: "pending"`）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求（および `GET ?refresh=true`）は副作用前に `409 resource-busy` で拒否しなければならない（同一 `Idempotency-Key`・`Expected-Generation`・要求による冪等再送を除く）。
 
-受理前の拒否には Host API v2 共通の HTTP ステータスと問題コード（`400 invalid_request`、`409 dependency_conflict`、`409 resource_busy`、`409 idempotency_conflict`、`422 invalid_spec`、`422 capability_required` 等）を用いる。受理後の Operation が終端失敗（`failed`）となる場合、本 Form が返す `error.code` は以下の閉じた集合に限る。
+受理前の拒否には Takoform v1 共通の RFC 9457 Problem Details（`https://takoform.com/v1/problems/{name}`: `400 invalid-request`、`401 unauthenticated`、`403 forbidden`、`404 not-found`、`409 name-conflict`、`409 dependency-conflict`、`409 resource-busy`、`409 idempotency-conflict`、`412 generation-mismatch`、`422 invalid-spec`、`429 rate-limited`、`503 temporarily-unavailable` 等）を用いる。受理後の Operation が終端失敗（`failed`）となる場合、本 Form が返す Form 定義 `error.code` は以下の閉じた集合に限る（加えて Takoform v1 Core の `private_inputs_expired` および `execution_failed` を使用する）。
 
 | `error.code` | 条件 |
 | --- | --- |
@@ -227,7 +232,7 @@ Host は Host API v2 共通の `create`、`read`、`update`、`delete` をすべ
 | `image_unavailable` | Host の認可でレジストリから image 文書または blob を取得できない。 |
 | `image_invalid` | digest・size・文書上限（4 MiB）の不一致、許容されない `mediaType`、index 選択失敗（0 件・複数件・入れ子 index）、非正規の descriptor digest、または `linux/amd64` プラットフォーム不一致。 |
 | `image_too_large` | 選択 image bytes が Host の公開上限を超過した。 |
-| `secret_unavailable` | 必要な秘密値をルート切替前に復元できず、`waiting_input` による補充も使えない。 |
+| `secret_unavailable` | 保持済みまたは引継ぎ対象の秘密値をルート切替前に復元できない（一時 `privateInputs` の失効は Core コード `private_inputs_expired` を用いる）。 |
 | `startup_failed` | 保持済み構成で実行プロセスを起動できない。 |
 | `health_failed` | 期限内に `httpPort` の `healthPath` に対する health GET の 2xx を確認できない。 |
 | `cleanup_failed` | 物理退役（プロセス・ソケット終了を含む）または所有物 cleanup を確認できない。 |
@@ -236,7 +241,7 @@ Host は Host API v2 共通の `create`、`read`、`update`、`delete` をすべ
 
 Host は外部副作用を起こす前に、Resource UID、Operation ID、generation、`workloadRevision`、source digest と executable digest、秘密の保持参照、およびバックエンド所有記録を永続化しなければならない。
 
-lost ACK、プロセス再起動、またはタイムアウトの後は、永続化した所有記録と実行先を照合し、結果が確定できない間は非終端の `status: "reconciling"` かつ `effect: "unknown"` を維持しなければならない。タイムアウトだけを根拠に未知効果を `failed` や `effect: "none"` にしてはならない。別名や別 UID へ作り直して不明な効果を隠蔽してはならない。部分的な副作用や孤児状態は同一 UID の管理記録に残し、終端失敗後の明示的な `PUT` または `DELETE` によって同一 UID 上で forward repair できなければならない。
+CREATE / PUT / DELETE の応答を失った場合、クライアントは [Takoform v1 Core Protocol §7（冪等性）](https://takoform.com/spec/v1/http#7-idempotency) に従い `GET /.well-known/takoform` が広告する `Discovery.limits.replayWindowSeconds` 内で同一要求・同一 `Idempotency-Key` を再送して元の結果を取得する。lost ACK、プロセス再起動、またはタイムアウトの後は、永続化した所有記録と実行先を照合し、結果が確定できない間は `status: "pending"`・`reconciling: true`・`effect: "unknown"` を維持しなければならない（部分的な反映や退役進捗が確定して進行中の間は `status: "pending"`・`reconciling: false`・`effect: "partial"`）。タイムアウトだけを根拠に未知効果を `effect: "none"` にしてはならず、`status: "failed"`・`reconciling: false`・`effect: "unknown"` で終了してよいのは当該 Operation のすべての実行試行を恒久的に停止・フェンスした後（`Discovery.limits.operationTimeoutSeconds` 満了時を含む）に限る。別名や別 UID へ作り直して不明な効果を隠蔽してはならない。`phase: "error"` の間、失敗要約は Operation 保持期限経過後も `Resource.lastError` に保持される（`phase: "idle"` 遷移時に `null`）。部分的な副作用や孤児状態は同一 UID の管理記録に残し、終端失敗後の明示的な `PUT` または `DELETE`（最新 `Expected-Generation` 付き）によって同一 UID 上で forward repair できなければならない。
 
 所有実行の不在を権威ある形で確認できた DELETE は成功してよいが、タイムアウトは不在の証拠ではない。診断情報はペイロードを含まない形（payload-free）とし、生のネイティブ応答を公開してはならない。実行データの逆方向マイグレーションは存在せず、失敗した更新は旧 serving の保持または新しい PUT によって修復する。管理復旧はデータ面のアプリケーション要求の再実行を許可してはならない。
 
@@ -268,13 +273,17 @@ lost ACK、プロセス再起動、またはタイムアウトの後は、永続
 
 Host は公開ポリシーとして、濫用防止のための特定宛先ポート（例: TCP 25）の拒否、接続数および外向き転送バイト数の制限・計測、ならびに濫用検出時の既存接続遮断を定めてよい。ただし、これらは公開インターネットへの一般的な到達性を特定プロトコル・ポートのみに置き換えるものであってはならず、HTTP(S) のみを中継して他の全プロトコル・ポートを拒否する構成も `outboundInternet: true` の適合実装ではない。Host はポリシー適合のために image の entrypoint 変更や Host 認証局（CA）証明書の信頼を要求してはならない。これらの上限値、計測、遮断操作、および料金は Offering または Host の運用インターフェースが所有し、`spec` や Binding のフィールドとしてはならない。ポリシーによる拒否や遮断はアプリケーションへ通常のネットワークエラーとして見え、Resource の desired state を変更しない。
 
-`outboundInternet: true` を本節の完全な強制境界付きで実現できない Host は、本 Form URL の `GET /support` 応答で `supported: true` を返してはならない。`outboundInternet` の値ごとの個別 support や capability 分割は存在せず、`false` のみを満たす実装は本 Form に適合しない。
+`outboundInternet: true` を本節の完全な強制境界付きで実現できない Host は、`GET {root}/forms` の `FormSupport` に本 Form URL を掲載してはならない。`outboundInternet` の値ごとの個別 support や capability 分割は存在せず、`false` のみを満たす実装は本 Form に適合しない。
 
 ## 10. 参照、所有、および依存関係 {#ownership}
 
-この Resource が所有するのは、この論理 Container サービスの管理記録、所有実行プロセスおよびネットワーク隔離資源、private ルート、Host 保持 image におけるこの Resource 分の参照、およびこの Resource に紐づく設定済み秘密マップと各 generation の秘密値保管のみである。本 Form の `spec` は他の Takoform Resource を参照しない。
+この Resource が所有するのは、この論理 Container サービスの管理記録、所有実行プロセスおよびネットワーク隔離資源、private ルート、Host 保持 image におけるこの Resource 分の参照、およびこの Resource に紐づく確定済み／ステージ済み秘密マップと各 generation の秘密値保管のみである。本 Form の `spec` は他の Takoform Resource を参照しない。
 
-削除未完了の [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（未選択および作成処理中を含む）が `containerBindings` からこの UID を参照している間、本 Resource の DELETE は副作用前に `409 dependency_conflict` で拒否される。参照解消後の DELETE は本 Resource の所有物のみを削除し、他 Resource が参照中の共有 image、参照元 WorkerVersion、および外部の永続データを連鎖削除してはならない。
+削除未完了の [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（未選択および作成処理中を含む）が `containerBindings` からこの UID を参照している間、本 Resource の DELETE は副作用前に `409 dependency-conflict` で拒否される。参照解消後の DELETE は本 Resource の所有物のみを削除し、他 Resource が参照中の共有 image、参照元 WorkerVersion、および外部の永続データを連鎖削除してはならない。
+
+### データアクセスと離脱猶予（Exit Grace）
+
+第 4 節のとおり、本 Form のファイルシステム、メモリ、およびプロセス同一性は一時的（ephemeral）であり、本 Form 自体は永続的な利用者データを所有しない（永続データは別個のステートフル Resource が所有する）。Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 `container.http` / `module-worker.container` 呼出しを一時停止し（`backend_unavailable`）稼働計算を停止してよいが、本 Resource・参照関係にあるステートフル Resource・参照元 `WorkerVersion` を削除してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。課金が再有効化（`/fund` または `/billing`）されると `paused: false` へ復帰し、保持済みの構成と秘密から配送を再開する。
 
 ## 11. 互換性、旧バージョンとの境界、非保証 {#compatibility}
 

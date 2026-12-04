@@ -177,6 +177,53 @@ describe("authored Host API v2 documentation routes", () => {
     }
   });
 
+  test("enforces hostApi by Form major version (0.x uses forms.takoform.com/v2; >=1.0.0 uses takoform.com/v1)", () => {
+    const validRoot = fixtureRoot();
+    try {
+      write(
+        validRoot,
+        formPath("WorkerVersion", "0.4.0"),
+        formSource("WorkerVersion", "0.4.0", "forms.takoform.com/v2"),
+      );
+      write(
+        validRoot,
+        formPath("WorkerVersion", "1.0.0"),
+        formSource("WorkerVersion", "1.0.0", "takoform.com/v1"),
+      );
+      expect(loadEdgeV2Docs(validRoot)).toHaveLength(2);
+    } finally {
+      rmSync(validRoot, { recursive: true, force: true });
+    }
+
+    const legacyMismatch = fixtureRoot();
+    try {
+      write(
+        legacyMismatch,
+        formPath("WorkerVersion", "0.4.0"),
+        formSource("WorkerVersion", "0.4.0", "takoform.com/v1"),
+      );
+      expect(() => loadEdgeV2Docs(legacyMismatch)).toThrow(
+        "Form hostApi must be forms.takoform.com/v2",
+      );
+    } finally {
+      rmSync(legacyMismatch, { recursive: true, force: true });
+    }
+
+    const v1Mismatch = fixtureRoot();
+    try {
+      write(
+        v1Mismatch,
+        formPath("WorkerVersion", "1.0.0"),
+        formSource("WorkerVersion", "1.0.0", "forms.takoform.com/v2"),
+      );
+      expect(() => loadEdgeV2Docs(v1Mismatch)).toThrow(
+        "Form hostApi must be takoform.com/v1",
+      );
+    } finally {
+      rmSync(v1Mismatch, { recursive: true, force: true });
+    }
+  });
+
   test("allows empty fixture roots and ignores non-Markdown assets", () => {
     const root = fixtureRoot();
     try {
@@ -198,8 +245,16 @@ function formPath(kind, version) {
   return `spec/forms/${kind}/${version}/index.md`;
 }
 
-function formSource(kind = "HostAPI", version = "2.0.0") {
-  return `---\ntitle: ${kind} ${version}\ndescription: Formの説明\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: forms.takoform.com/v2\n---\n\n# ${kind} ${version}\n\n日本語の規範本文。`;
+function defaultHostApi(version) {
+  return version.startsWith("0.") ? "forms.takoform.com/v2" : "takoform.com/v1";
+}
+
+function formSource(
+  kind = "HostAPI",
+  version = "2.0.0",
+  hostApi = defaultHostApi(version),
+) {
+  return `---\ntitle: ${kind} ${version}\ndescription: Formの説明\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: ${hostApi}\n---\n\n# ${kind} ${version}\n\n日本語の規範本文。`;
 }
 
 function guideSource(title, body = "接続方法を説明する。") {
