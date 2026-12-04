@@ -5,23 +5,36 @@ description: 対応確認、作成、状態確認、更新、削除をHost API v
 
 # Hostで資源を作る
 
-以下は、EdgeKVNamespaceを一つ作る通信例です。説明用のHostを使っており、実環境での成功記録ではありません。
+以下は、`EdgeKVNamespace`を一つ作るHost API v2の通信例です。説明用の架空Host（`host.example`）を使っており、実環境での成功記録ではありません。
 HostがこのFormを実装し、利用者にSpaceへの権限があることを前提にします。認証方式、APIの接続先、料金はHostの案内で確認します。
+
+- 実行可能な`curl`コマンド一式は[TakoformのUsing v2](https://takoform.com/use/)にあります。
+- 長さ未申告のobject streamを扱う場合は[ObjectBucket 0.3.0の手順](#長さが分からないobject-streamを保存する)へ進んでください。
+- OpenTofu / Terraformで管理する場合は[OpenTofu / Terraformで使う](/v2/providers/)（Provider 5の18 exact Form URL・v4 state境界）を確認してください。
 
 ## 1. 接続先と対応するFormを確認する
 
 `GET https://host.example/.well-known/takoform/v2`で、APIの`baseUrl`、認証案内、上限、任意機能を確認します。
 以後はその`baseUrl`を使います。Formの仕様はこのサイトで読み、Hostから仕様を取り寄せる必要はありません。
 
-使うForm URLは次の文字列です。末尾の`/`まで含めて識別子で、転送先や別の版とは同一視しません。
+使うForm URLは次の文字列です。末尾の`/`まで含めて識別子で、転送先や別のバージョンとは同一視しません。
 
 ```text
 https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/
 ```
 
+```http
+GET /.well-known/takoform/v2 HTTP/1.1
+Host: host.example
+
+GET /apis/forms.takoform.com/v2/support?form=https%3A%2F%2Fedge.forms.takoform.com%2Fforms%2FEdgeKVNamespace%2F0.2.0%2F HTTP/1.1
+Host: host.example
+Authorization: Bearer <host-credential>
+```
+
 `GET {baseUrl}/support?form={URLエンコードしたForm URL}`で`form`の一致と`supported:true`を確認します。
 Formに必須の操作が実装されていなければ、このHostでは利用できません。
-APIの版だけが同じでも、すべてのFormを扱えるとは限りません。
+APIのバージョンだけが同じでも、すべてのFormを扱えるとは限りません。
 
 Discoveryの`capabilities.offerings`が`true`なら、`GET {baseUrl}/offerings?form=...&space=...`で
 提供条件を選びます。選んだ`id`と`revision`を作成時に渡し、料金や制約の確認を省略しません。
@@ -71,8 +84,8 @@ Takoform-Expected-Generation: 1
 このFormでは入力を変えられないため、同じ設定を照合する更新です。新しいキーの更新は新しいOperationと世代を持ちます。
 一般のFormではPUTが`spec`全体の置換になります。変更不能なbundleやWorkerVersionの内容を変える場合は、
 新しいResourceを作り、参照元を明示的に切り替えます。
-WorkerVersionの秘密値も実行する版の一部です。秘密を変更する場合は新しいWorkerVersionを用意し、
-Deploymentで切り替えます。同じUIDのまま、稼働中の版の意味を変えません。
+WorkerVersionの秘密値も実行バージョンの一部です。秘密を変更する場合は新しいWorkerVersionを用意し、
+Deploymentで切り替えます。同じUIDのまま、稼働中バージョンの意味を変えません。
 
 ## 5. 削除する
 
@@ -108,6 +121,12 @@ Formの仕様URLとは別の、アプリの実データです。Hostはmanifest�
 知らないstreamを`put`または`uploadPart`へ渡せます。`contentLength`を明示する場合は実byte数と
 一致させます。省略と`contentLength: 0`、`undefined`、`null`は同じ意味ではありません。
 
+この組み合わせでは、次の3つの正確なForm URLすべてについて事前にHostの`support`を確認します（なお、Provider 5.0.0は`ObjectBucket 0.2.0`・`WorkerVersion 0.5.0`・`WorkerDeployment 0.4.0`を固定参照するため、長さ未申告streamを使う場合はHTTP APIから直接操作します。[Provider対応表](/v2/providers/)参照）。
+
+- Bucket: `https://edge.forms.takoform.com/forms/ObjectBucket/0.3.0/`
+- Version: `https://edge.forms.takoform.com/forms/WorkerVersion/0.7.0/`
+- Deployment: `https://edge.forms.takoform.com/forms/WorkerDeployment/0.6.0/`
+
 先に0.3.0のBucket Resourceを作り、対応するHostで
 [WorkerVersion 0.7.0](https://edge.forms.takoform.com/forms/WorkerVersion/0.7.0/)の
 `bucketBindings`にそのUIDを指定します。例えば次は、既存のWorkerとbundleを使うVersionの
@@ -127,7 +146,7 @@ Formの仕様URLとは別の、アプリの実データです。Hostはmanifest�
 [WorkerDeployment 0.6.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.6.0/)でこのVersionを
 選びます。WorkerVersion 0.7.0は0.2.0のBucketも参照できますが、そのBindingは従来どおり
 長さ必須です。HostはBinding先の**正確なForm URL**で挙動を選びます。既存BucketやVersionを
-新しい版へ暗黙に移行しません。利用前に三つのFormそれぞれのHost supportとOperation結果を
+新しいバージョンへ暗黙に移行しません。利用前に三つのFormそれぞれのHost supportとOperation結果を
 確認してください。Form URLの公開だけではHostの実行対応を示しません。
 
 Workerの`fetch` handler内で`request`、アプリケーションが決めた`key`、上のBindingを使う場合の
@@ -165,13 +184,12 @@ UIDを使い、[WorkerVersion 0.5.0](https://edge.forms.takoform.com/forms/Worke
 }
 ```
 
-その版を10000 basis pointで選ぶ[WorkerDeployment 0.4.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.4.0/)を
+そのバージョンを10000 basis pointで選ぶ[WorkerDeployment 0.4.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.4.0/)を
 作り、[WorkerEndpoint 0.3.0](https://edge.forms.takoform.com/forms/WorkerEndpoint/0.3.0/)か
 [WorkerCustomDomain 0.3.0](https://edge.forms.takoform.com/forms/WorkerCustomDomain/0.3.0/)をWorkerへ添付します。
 GET/HEADは検証済みassetを探索し、該当しなければ404を返します。その他のmethodも
 この静的専用構成では404です。SPA fallbackを選ぶ場合はasset bundle rootに`index.html`が
-必要です。公開前にHostのSupport、各Operation、Version/Deployment/入口のReady観測を
-確認します。この例は特定Hostの対応や公開済みサイトの存在を示しません。
+必要です。公開前にHostの`support`、各Operation、Version/Deployment/入口のReady観測を確認します。この例は特定Hostの対応や公開済みサイトの存在を示しません。
 
 ## ActorとWorkflowのclassを追加・撤去する
 
@@ -182,8 +200,8 @@ WorkerDeploymentを作ると、新しいeventを受け付けられます。Worke
 先に作ったNamespace/WorkflowのUIDを参照します。
 
 すでに稼働中のWorkerへclassを追加する場合は、先に全weighted Versionをそのclassを
-提供する版へ切り替え、切替Operationの成功を確認してからNamespace/Workflowを作ります。
-古い版と新しい版を併用する間も全版にclassが必要です。classのない版が一つでも
+提供するバージョンへ切り替え、切替Operationの成功を確認してからNamespace/Workflowを作ります。
+古いバージョンと新しいバージョンを併用する間も全バージョンにclassが必要です。classのないバージョンが一つでも
 現在の配分に残れば、Namespace/Workflowの作成は`409 dependency_conflict`で拒否され、
 既存の配分は維持されます。作成後にそのUIDを使うBindingが必要なら、新しい
 WorkerVersionを作ってDeploymentを切り替えます。
@@ -191,7 +209,7 @@ WorkerVersionを作ってDeploymentを切り替えます。
 稼働を続けながらclassとBindingを外す場合は、まずclassを残しBindingだけを外した
 中間WorkerVersionへ切り替えます。旧Versionの実行退役を確認し、Namespace/Workflowを
 Bindingしている未削除Versionをすべて削除してから、Namespace/Workflowを削除します。
-その後にclassも外した版へ切り替えられます。Bindingを持つ版を残したまま
-Namespace/Workflowを削除したり、Namespace/Workflowが残るうちにclassのない版を
+その後にclassも外したバージョンへ切り替えられます。Bindingを持つバージョンを残したまま
+Namespace/Workflowを削除したり、Namespace/Workflowが残るうちにclassのないバージョンを
 選んだりはできません。削除対象のActor dataやWorkflow履歴は各FormのDELETE条件に従い、
 Deployment切替では暗黙に消えません。

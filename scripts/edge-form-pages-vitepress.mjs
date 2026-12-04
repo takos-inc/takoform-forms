@@ -321,6 +321,11 @@ export function renderVitePressPages({
         : `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`,
     );
     if (!sourcePreview)
+      copyFileSync(
+        path.join(root, "site/og.png"),
+        path.join(outputDirectory, "og.png"),
+      );
+    if (!sourcePreview)
       writeFileSync(
         path.join(outputDirectory, "sitemap.xml"),
         `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${routes.map((route) => `<url><loc>${origin}${route}</loc></url>`).join("")}</urlset>\n`,

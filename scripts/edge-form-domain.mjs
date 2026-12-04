@@ -8,7 +8,10 @@ export const DOMAIN_SURFACE = "edge-form-domain";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const hostname = "edge.forms.takoform.com";
 const worker = "takoform-edge-form-pages";
-const repository = "https://github.com/tako0614/takoform-forms.git";
+const repositories = [
+  "https://github.com/tako0614/takoform-forms.git",
+  "https://github.com/takos-inc/takoform-forms.git",
+];
 const sha = /^[a-f0-9]{40}$/u;
 
 export const DOMAIN_CONTRACT = {
@@ -69,9 +72,10 @@ export function assertSiteSource(commit, directory = root) {
     throw new Error("site publication requires a clean worktree");
   if (run(["rev-parse", "HEAD"]) !== commit)
     throw new Error("selected source commit is not HEAD");
-  if (run(["remote", "get-url", "origin"]) !== repository)
+  const origin = run(["remote", "get-url", "origin"]);
+  if (!repositories.includes(origin))
     throw new Error("site requires canonical origin");
-  const remote = run(["ls-remote", repository, "refs/heads/main"], true).split(
+  const remote = run(["ls-remote", origin, "refs/heads/main"], true).split(
     /\s+/u,
   )[0];
   if (remote !== commit)

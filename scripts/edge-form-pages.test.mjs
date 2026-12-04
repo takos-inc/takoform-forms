@@ -567,9 +567,15 @@ describe("publisher-owned Edge Form pages", () => {
       expect(worker).toContain("pager-link prev");
       expect(worker).toContain("pager-link next");
       expect(firstResult.files).not.toContain("icon.svg");
+      expect(firstResult.files).toContain("og.png");
       expect(root).toContain('rel="icon" href="data:,"');
       expect(root).not.toContain('class="VPImage logo');
-      expect(root).not.toContain('property="og:image"');
+      expect(root).toContain(
+        'property="og:image" content="https://edge.forms.takoform.com/og.png"',
+      );
+      expect(root).toContain(
+        'name="twitter:card" content="summary_large_image"',
+      );
       expect(readFileSync(path.join(first, "_headers"), "utf8")).toContain(
         "no-transform",
       );
@@ -716,6 +722,7 @@ function legacyFixtureRoot() {
     symlinkSync(path.resolve(entry), path.join(root, entry), "file");
   mkdirSync(path.join(root, "site/.vitepress/.temp"), { recursive: true });
   for (const entry of [
+    "site/og.png",
     "site/reading-guide.json",
     "site/.vitepress/config.mts",
     "site/.vitepress/search.mjs",
