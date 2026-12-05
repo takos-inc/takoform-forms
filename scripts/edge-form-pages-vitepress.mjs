@@ -144,6 +144,20 @@ export function renderVitePressPages({
                         },
                       ]
                     : []),
+                  ...(v2Docs.entries.some((entry) => entry.kind === "meter")
+                    ? [
+                        {
+                          text: "Edge Meters",
+                          collapsed: false,
+                          items: edgeV2SidebarItems(
+                            v2Docs.entries.filter(
+                              (entry) => entry.kind === "meter",
+                            ),
+                            locale,
+                          ),
+                        },
+                      ]
+                    : []),
                 ],
               },
               {

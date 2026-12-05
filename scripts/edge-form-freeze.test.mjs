@@ -39,13 +39,36 @@ function git(root, ...args) {
   return result.stdout.trim();
 }
 
-function formSource(kind, version, body = "Normative Form definition.") {
-  return `---\ntitle: ${kind} ${version}\ndescription: Authored Form for testing.\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: forms.takoform.com/v2\n---\n\n# ${kind} ${version}\n\n${body}\n`;
+function defaultHostApi(version) {
+  return version.startsWith("0.") ? "forms.takoform.com/v2" : "takoform.com/v1";
 }
 
-function writeForm(root, kind, version, body) {
+function formSource(
+  kind,
+  version,
+  body = "Normative Form definition.",
+  hostApi = defaultHostApi(version),
+) {
+  return `---\ntitle: ${kind} ${version}\ndescription: Authored Form for testing.\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: ${hostApi}\n---\n\n# ${kind} ${version}\n\n${body}\n`;
+}
+
+function writeForm(root, kind, version, body, hostApi) {
   const path = `spec/forms/${kind}/${version}/index.md`;
-  write(root, path, formSource(kind, version, body));
+  write(root, path, formSource(kind, version, body, hostApi));
+  return path;
+}
+
+function meterSource(
+  version,
+  body = "Normative Meter catalog.",
+  hostApi = "takoform.com/v1",
+) {
+  return `---\ntitle: Edge Meters ${version}\ndescription: Authored Meter catalog for testing.\nhostApi: ${hostApi}\n---\n\n# Edge Meters ${version}\n\n${body}\n`;
+}
+
+function writeMeter(root, version, body, hostApi) {
+  const path = `spec/meters/${version}/index.md`;
+  write(root, path, meterSource(version, body, hostApi));
   return path;
 }
 
@@ -538,6 +561,136 @@ describe("Edge Form immutable URL source freeze", () => {
         "INVALID",
       );
     }
+  });
+
+  test("enforces hostApi by Form major version during candidate derivation", () => {
+    const { root } = createFixture();
+    writeForm(root, "ModuleWorker", "1.0.0");
+    const candidates = deriveEdgeFormFreezeCandidates(root);
+    expect(candidates.map(({ url }) => url)).toEqual([
+      "https://edge.forms.takoform.com/forms/ModuleWorker/0.3.0/",
+      "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/",
+      "https://edge.forms.takoform.com/forms/WorkerVersion/0.5.0/",
+    ]);
+
+    const legacyBad = createFixture();
+    writeForm(
+      legacyBad.root,
+      "ModuleWorker",
+      "0.3.0",
+      "Mismatched 0.x hostApi.",
+      "takoform.com/v1",
+    );
+    expect(() => deriveEdgeFormFreezeCandidates(legacyBad.root)).toThrow(
+      "Form hostApi must be forms.takoform.com/v2",
+    );
+
+    const v1Bad = createFixture();
+    writeForm(
+      v1Bad.root,
+      "ModuleWorker",
+      "1.0.0",
+      "Mismatched 1.0.0 hostApi.",
+      "forms.takoform.com/v2",
+    );
+    expect(() => deriveEdgeFormFreezeCandidates(v1Bad.root)).toThrow(
+      "Form hostApi must be takoform.com/v1",
+    );
+  });
+
+  test("tracks authored Meter specs as pending candidates and allows append-only freezing", () => {
+    const { root } = createFixture();
+    writeMeter(root, "1.0.0");
+    const candidates = deriveEdgeFormFreezeCandidates(root);
+    const meterCandidate = candidates.find(
+      (entry) => entry.path === "spec/meters/1.0.0/index.md",
+    );
+    expect(meterCandidate).toBeDefined();
+    expect(meterCandidate.url).toBe(
+      "https://edge.forms.takoform.com/meters/1.0.0/",
+    );
+    expect(meterCandidate.sha256).toMatch(/^sha256:[0-9a-f]{64}$/u);
+
+    const formCandidates = candidates.filter(
+      (entry) => entry.path !== "spec/meters/1.0.0/index.md",
+    );
+    commitInitialFreeze(root, formCandidates);
+    const pendingResult = verifyEdgeFormFreeze(root, { requireFrozen: true });
+    expect(pendingResult.status).toBe("FROZEN");
+    expect(pendingResult.frozen).toEqual(formCandidates);
+    expect(pendingResult.pending).toEqual([meterCandidate]);
+
+    write(
+      root,
+      FREEZE_PATH,
+      `${JSON.stringify(manifest([...formCandidates, meterCandidate]), null, 2)}\n`,
+    );
+    git(root, "add", FREEZE_PATH);
+    git(root, "commit", "--quiet", "-m", "append frozen Edge Meters 1.0.0");
+    const frozenResult = verifyEdgeFormFreeze(root, { requireFrozen: true });
+    expect(frozenResult.status).toBe("FROZEN");
+    expect(frozenResult.frozen).toEqual([...formCandidates, meterCandidate]);
+    expect(frozenResult.pending).toEqual([]);
+
+    const tampered = meterSource("1.0.0", "Rewritten Meter semantics.");
+    write(root, meterCandidate.path, tampered);
+    git(root, "add", meterCandidate.path);
+    git(root, "commit", "--quiet", "-m", "tamper frozen Meter source");
+    const tamperedResult = verifyEdgeFormFreeze(root);
+    expect(tamperedResult.status).toBe("INVALID");
+    expect(tamperedResult.problems.join("\n")).toContain(
+      "frozen Form source differs",
+    );
+  });
+
+  test("rejects non-canonical Meter URLs, mismatched paths, and invalid Meter hostApi", () => {
+    const { root } = createFixture();
+    writeMeter(root, "1.0.0");
+    const meterCandidate = deriveEdgeFormFreezeCandidates(root).find(
+      (entry) => entry.path === "spec/meters/1.0.0/index.md",
+    );
+    const badEntries = [
+      { ...meterCandidate, url: `${meterCandidate.url}?` },
+      { ...meterCandidate, url: `${meterCandidate.url}#` },
+      {
+        ...meterCandidate,
+        url: meterCandidate.url.replace("/meters/", "/meters/./"),
+      },
+      { ...meterCandidate, path: "spec/meters/2.0.0/index.md" },
+      { ...meterCandidate, path: "spec/forms/ModuleWorker/0.3.0/index.md" },
+    ];
+    for (const entry of badEntries) {
+      write(
+        root,
+        FREEZE_PATH,
+        `${JSON.stringify(manifest([entry]), null, 2)}\n`,
+      );
+      expect(verifyEdgeFormFreeze(root, { mode: "bootstrap" }).status).toBe(
+        "INVALID",
+      );
+    }
+
+    const badHostApi = createFixture();
+    writeMeter(
+      badHostApi.root,
+      "1.0.0",
+      "Mismatched Meter hostApi.",
+      "forms.takoform.com/v2",
+    );
+    expect(() => deriveEdgeFormFreezeCandidates(badHostApi.root)).toThrow(
+      "Meter hostApi must be takoform.com/v1",
+    );
+  });
+
+  test("derives the repository's authored Edge Meters 1.0.0 candidate alongside Forms", () => {
+    const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+    const candidates = deriveEdgeFormFreezeCandidates(repoRoot);
+    expect(candidates).toContainEqual(
+      expect.objectContaining({
+        url: "https://edge.forms.takoform.com/meters/1.0.0/",
+        path: "spec/meters/1.0.0/index.md",
+      }),
+    );
   });
 });
 

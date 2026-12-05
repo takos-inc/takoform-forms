@@ -55,10 +55,12 @@ required distribution formats. The canonical Form URL itself remains the
 direct-200 HTML reading view; its presentation can change without changing the
 normative Markdown source.
 
-`spec/forms.freeze.json` currently anchors 30 version-fixed documents across 18
-resource kinds: the 17 initial anchors, four SQLite migration 0.3.0 and 0.4.0
-successors, three object-stream successors, three Container 0.1.0 source
-prerequisites and three Container 0.2.0 successors. When authored on 2026-10-14
+`spec/forms.freeze.json` currently anchors 48 version-fixed documents across 18
+resource kinds: the 30 `0.x` anchors (17 initial anchors, four SQLite migration
+0.3.0 and 0.4.0 successors, three object-stream successors, three Container
+0.1.0 source prerequisites and three Container 0.2.0 successors) plus the 18
+Edge Forms `1.0.0` specifications targeting `takoform.com/v1` (while `spec/meters/1.0.0/index.md`
+remains unfrozen/pending alongside the Draft Settlement Profile). When authored on 2026-10-14
 and 2026-10-15, the SQLiteMigrationSet and SQLiteMigrationApplication 0.3.0 and
 0.4.0 successors were introduced as source-only additions (Application 0.3.0
 adds the narrow `defer_foreign_keys` assignment exception; 0.4.0 preserves it

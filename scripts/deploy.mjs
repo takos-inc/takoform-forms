@@ -90,6 +90,7 @@ const edgePageSources = [
   "scripts/edge-form-freeze.mjs",
   "spec/forms.freeze.json",
   "spec/forms",
+  "spec/meters",
   "spec/guides",
   "scripts/deploy.mjs",
   "site/.vitepress",
