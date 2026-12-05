@@ -25,7 +25,7 @@ Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL正規化、リダイレクト、別名による置換を行ってはならない。
 
-本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host が `GET {root}/forms` の `FormSupport` に本 Form URL（`form: "https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載するには、本仕様の CRUD、単一 Consumer 制約、参照・削除保護、回復・照合、データアクセス／離脱猶予、および producer Binding 契約のすべてに適合しなければならない。
+本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。Host が `GET {root}/forms` の `FormSupport` に本 Form URL（`form: "https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載するには、本仕様の CRUD、単一 Consumer 制約、参照・削除保護、回復・照合、データアクセス／離脱猶予、および producer Binding 契約のすべてに適合しなければならない。
 
 本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
 
@@ -143,10 +143,10 @@ HostはConsumer、WorkerVersion、他のキュー、アプリケーションデ�
 
 ### データアクセスと離脱猶予（Exit Grace）
 
-本 Form は永続的なキューメッセージを所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）未確定メッセージの残存状況を確認し、排出・エクスポートできなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
+本 Form は永続的なキューメッセージを所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）未確定メッセージの残存状況を確認し、排出・エクスポートできなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
 
 - **確認および排出・移行経路:** 認可された Principal は `GET {root}/resources/{uid}?refresh=true` で `queueExists` と概算件数 `messageCount` を確認し、実行が一時停止されていない間は接続済み `QueueConsumer` によるドレイン、または Host が `Discovery.extensions` で広告する `{root}/ext/...` エクスポート経路もしくはクライアント指定のデータ面認証情報を用いて未処理メッセージを読み取り・排出し、別 Host 上の代替キューへ producer 送信等で移行できる。
-- **離脱猶予中の `paused: true` 挙動:** Settlement Profile の離脱猶予中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 producer 投入（`send` / `sendBatch`）を停止してよい（`backend_unavailable`）が、保持済み未確定メッセージを削除・暗黙 ACK してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告のエクスポート経路、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない。課金が再有効化（`/fund` または `/billing`）された場合、`paused: false` に復帰し通常の投入・配信を再開する。
+- **離脱猶予中の一時停止（paused）挙動:** Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、Host は新規 producer 投入（`send` / `sendBatch`）を停止してよい（`backend_unavailable`）が、保持済み未確定メッセージを削除・暗黙 ACK してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告のエクスポート経路、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を離脱猶予期間の満了まで利用可能に保たなければならない。資金補充や課金先の切替により課金が再有効化された場合、一時停止を解除し通常の投入・配信を再開する。
 
 ## 7. Worker Binding 契約 {#interface}
 

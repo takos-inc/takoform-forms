@@ -19,7 +19,7 @@ Resourceの作成・取得・更新・削除、認可、世代、管理Operation
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/` である。末尾スラッシュまで含む完全な文字列一致を識別子とし、URLの正規化、リダイレクト、または別名による置換を行ってはならない。
 
-本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（リポジトリ直下の `LICENSE`）の下で提供する。Hostが実行時に本仕様URLを取得する必要はない。
+本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（リポジトリ直下の `LICENSE`）の下で提供する。Hostが実行時に本仕様URLを取得する必要はない。
 
 Hostは本Formの `create`、`read`（`?refresh=true` を含む）、`update`、`delete` の全管理操作および §7 に定めるWorker JavaScript Binding契約のすべてを実装し、本書に定めるすべての規範要件に適合する場合に限り、`GET {root}/forms` の `FormSupport` に本Form（`form: "https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載してよい。`FormSupport` への掲載は技術的対応のみを示し、容量予約や個別Principalへの認可を意味しない。
 
@@ -147,9 +147,9 @@ Hostは `ObjectBucket` の `DELETE` に対して次の二つの保護境界を�
 
 ### データアクセスと退出猶予（Exit Grace）
 
-本Formは永続的なobjectデータを管理する。認可されたPrincipalは、`DELETE {root}/resources/{uid}` の実行前およびSettlement Profile有効Hostの退出猶予期間中（`Resource.settlement.exitDeadline` まで）において、`PUT {root}/resources/{uid}` を要求されることなく（`Allowance.stoppedAt` 後は `PUT` が制限される）、かつ `output` へ秘密情報を配置することなく、格納済みobjectを読み出し・エクスポートできなければならない（認可されたWorker Bindingによる `list` / `head` / `get`、読取専用エクスポート経路、またはHostが `Discovery.extensions` で広告する `{root}/ext/...` ストリーミングエクスポート拡張を用い、別Hostの代替 `ObjectBucket` へインポートする）。
+本Formは永続的なobjectデータを管理する。認可されたPrincipalは、`DELETE {root}/resources/{uid}` の実行前およびSettlement Profile有効Hostの退出猶予期間中において、`PUT {root}/resources/{uid}` を要求されることなく（課金停止後は `PUT` が制限される）、かつ `output` へ秘密情報を配置することなく、格納済みobjectを読み出し・エクスポートできなければならない（認可されたWorker Bindingによる `list` / `head` / `get`、読取専用エクスポート経路、またはHostが `Discovery.extensions` で広告する `{root}/ext/...` ストリーミングエクスポート拡張を用い、別Hostの代替 `ObjectBucket` へインポートする）。
 
-Settlement Profile有効Hostが `Allowance.stoppedAt` 後の退出猶予期間中に書込みまたはアクティブ計算を一時停止する場合（`Resource.settlement.paused: true`）、格納済みobjectは破損・消去されずに保持され、`exitDeadline` の経過または明示的な無償 `DELETE {root}/resources/{uid}` までデータ読取り・エクスポート、および `GET {root}/resources/{uid}`（`?refresh=true` を含む）・`POST {root}/resources/{uid}/billing`・無償 `DELETE` を利用可能に保たなければならない。`/fund` または `/billing` により課金が再活性化されたときは、通常の書込みおよび利用を再開（`paused: false`）しなければならない。
+Settlement Profile有効Hostが課金停止後の退出猶予期間中に書込みまたはアクティブ計算を一時停止（paused）する場合、格納済みobjectは破損・消去されずに保持され、退出猶予期間の満了または明示的な無償 `DELETE {root}/resources/{uid}` までデータ読取り・エクスポート、および `GET {root}/resources/{uid}`（`?refresh=true` を含む）・課金先の切替・無償 `DELETE` を利用可能に保たなければならない。資金補充や課金先の切替により課金が再活性化されたときは、一時停止を解除し通常の書込みおよび利用を再開しなければならない。
 
 ## 7. Worker JavaScript Binding 契約 {#interface}
 

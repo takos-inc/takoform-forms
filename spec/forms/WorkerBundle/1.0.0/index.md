@@ -11,7 +11,7 @@ hostApi: takoform.com/v1
 
 この Form は、一つの Module Worker Version が参照する、検証済みの不変なファイル集合を表す。Host は manifest と各ファイルを取得・検証・永続保持するが、Worker の作成、公開、実行、経路設定、稼働判定は行わない。Form 識別子は上記の完全な URL 文字列 `https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/` であり、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) を使う。旧バージョン `https://edge.forms.takoform.com/forms/WorkerBundle/0.2.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。
 
-Host は create、read（`?refresh=true` を含む）、update、delete の全操作を実装し、この契約全体に適合するときだけ `GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による保管領域の明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。`GET {root}/forms` への掲載は技術的対応を表すだけであり、取得元へのアクセス許可や容量予約ではない。Host は個別の取得をネットワーク・origin・資源ポリシーにより副作用前に拒否できる。Offering を公開する場合、その件数・サイズ・取得範囲は Host の実際の上限を超えて約束してはならない。本文書は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）の下で公開される規範仕様である。特定の Host や Provider の対応・稼働・公開を主張しない。
+Host は create、read（`?refresh=true` を含む）、update、delete の全操作を実装し、この契約全体に適合するときだけ `GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による保管領域の明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。`GET {root}/forms` への掲載は技術的対応を表すだけであり、取得元へのアクセス許可や容量予約ではない。Host は個別の取得をネットワーク・origin・資源ポリシーにより副作用前に拒否できる。Offering を公開する場合、その件数・サイズ・取得範囲は Host の実際の上限を超えて約束してはならない。本文書は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）の下で提供される規範仕様である。特定の Host や Provider の対応・稼働・公開を主張しない。
 
 module specifier 解決、Worker 実行 ABI、および `mediaType` の実行時意味は [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/#modules) が所有する。この Form は manifest が宣言するバイト列と `mediaType` の目録だけを定め、module 解決方法を重複定義しない。manifest は Worker payload の目録であり、Form 仕様の配布物ではない。Host が Form 仕様文書を取得・実行する必要はなく、package、署名、Core を利用要件としない。
 
@@ -133,7 +133,7 @@ Host は Resource または参照先が必要とする限り、検証済み mani
 
 削除が完了していない任意の Resource（非稼働・未選択の WorkerVersion や作成処理中の参照元を含む）がこの WorkerBundle UID を参照している間、Host は副作用前に `409 dependency-conflict` で削除を拒否する。参照解消後も、この Resource 専用の保持物だけを解放し、他の所有者が参照する共有バイト列は残す。取得元、データベース状態、WorkerVersion、WorkerDeployment を削除・変更・ロールバックしない。
 
-**Settlement 終了猶予（exit grace）と一時停止:** 本 Form は外部取得済みの不変コード bundle のみを保持し、独立した永続利用者データを所有しない（クライアントは元の artifact と digest を保持し、`GET` / `?refresh=true` で `observed` の目録を確認できる）。Settlement Profile 対応 Host が終了猶予期間（`Resource.settlement.exitDeadline`）中に実行・利用を一時停止（`Resource.settlement.paused: true`）する場合、新規利用や関連実行を停止してよいが、連携する状態保持 Resource の削除や、`GET` / `?refresh=true` / `POST {root}/resources/{uid}/billing` / 明示的な無料 `DELETE` の妨害を行ってはならず、課金状態が再び有効化された時点で一時停止を解除（`paused: false`）する。
+**Settlement 退出猶予（exit grace）と一時停止:** 本 Form は外部取得済みの不変コード bundle のみを保持し、独立した永続利用者データを所有しない（クライアントは元の artifact と digest を保持し、`GET` / `?refresh=true` で `observed` の目録を確認できる）。Settlement Profile 対応 Host が退出猶予期間中に実行・利用を一時停止（paused）する場合、新規利用や関連実行を停止してよいが、連携する状態保持 Resource の削除や、`GET` / `?refresh=true` / 課金先の切替 / 明示的な無償 `DELETE` の妨害を行ってはならず、`PUT {root}/resources/{uid}` を要求しない。課金状態が再び有効化された時点で一時停止を解除し、利用を再開する。
 
 ## 7. Interface と Binding {#interface}
 

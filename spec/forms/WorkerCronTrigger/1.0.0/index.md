@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の CRUD、認可、世代管理、Problem Details、Operation 状態遷移、および管理操作の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。特定の Host 実装やスケジューラ基盤を前提としない。
 
-このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host は本仕様の全規範要件（厳密な 5 フィールド UTC cron 文法、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替・確実な drain 境界、および回復・所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない。
+このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。Host は本仕様の全規範要件（厳密な 5 フィールド UTC cron 文法、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替・確実な drain 境界、および回復・所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない。
 
 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」等の表現は規範要件を表す。「例（非規範）」または「注記（非規範）」と明示した記述および JSON 例は理解を助ける情報提供であり、規範ではない。
 
@@ -164,7 +164,7 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 ### データアクセスと離脱猶予（Exit Grace）
 
-本 Form は独立した利用者データを所有しない（スケジュール設定と一致追跡状態のみを所有する）。Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に Host が `Resource.settlement.paused: true` とする場合、新規スケジュール一致の記録および `scheduled` handler への配送のみを一時停止してよい。この一時停止は参照先の `ModuleWorker` や `WorkerDeployment` を削除せず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を妨げてはならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。課金が再有効化されると `paused: false` へ復帰し、将来の UTC 分境界に対する通常評価を再開する（一時停止中に経過した未記録一致は補填しない）。
+本 Form は独立した利用者データを所有しない（スケジュール設定と一致追跡状態のみを所有する）。Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、新規スケジュール一致の記録および `scheduled` handler への配送のみを一時停止してよい。この一時停止は参照先の `ModuleWorker` や `WorkerDeployment` を削除せず、`PUT {root}/resources/{uid}` を要求することなく、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を妨げてはならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。課金が再有効化されると一時停止を解除し、将来の UTC 分境界に対する通常評価を再開する（一時停止中に経過した未記録一致は補填しない）。
 
 ## 8. Interface、Binding、未知のフィールド {#interface}
 

@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。一方、Caller Binding からの `stub.fetch`、Actor 内部の private SQL・alarm・WebSocket 操作、および Host から Actor へのイベント配送はデータ面の実行契約であり、管理用の `Idempotency-Key` や管理 Operation ID を引数に取らない。
 
-Canonical Form URL は `https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
+Canonical Form URL は `https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。
 
 ### 規範語と非規範記述の区別
 
@@ -139,10 +139,10 @@ Resource が `phase: "error"` になった場合、失敗要約は Operation 保
 
 ### データアクセスと離脱猶予（Exit Grace）
 
-本 Form は Actor ID ごとの永続 private SQLite store、alarm、および socket attachment を所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）永続データを読み取り・エクスポートし、別 Host 上の代替 `ActorNamespace` へ移行できなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
+本 Form は Actor ID ごとの永続 private SQLite store、alarm、および socket attachment を所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）永続データを読み取り・エクスポートし、別 Host 上の代替 `ActorNamespace` へ移行できなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
 
 - **確認およびエクスポート・移行経路:** 認可された Principal は `GET {root}/resources/{uid}?refresh=true` で Namespace の観測状態を確認し、実行が一時停止されていない間は既存 Actor の読取専用 `fetch` 経路、または Host が `Discovery.extensions` で広告する `{root}/ext/...` エクスポート経路（もしくはクライアント指定のデータ面認証情報）を用いて Actor ID ごとの private SQLite データおよび alarm 状態を読み取り・エクスポートし、移行先の `ActorNamespace` へアプリケーション経路またはインポート手段で復元できる。
-- **離脱猶予中の `paused: true` 挙動:** Settlement Profile の離脱猶予中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 `stub.fetch`・alarm 配送・WebSocket upgrade および callback 実行を一時停止し（`backend_unavailable`、接続中 WebSocket は close code `1001` または `1012` で終了してよい）、永続 private SQLite store および alarm 記録を破壊せずに保持したまま、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告の `{root}/ext/...` エクスポート経路、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない。課金が再有効化（`/fund` または `/billing`）されると `paused: false` へ復帰し、保持済みデータを失わずに Actor 実行・alarm・WebSocket 受付を再開する。
+- **離脱猶予中の一時停止（paused）挙動:** Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、Host は新規 `stub.fetch`・alarm 配送・WebSocket upgrade および callback 実行を一時停止し（`backend_unavailable`、接続中 WebSocket は close code `1001` または `1012` で終了してよい）、永続 private SQLite store および alarm 記録を破壊せずに保持したまま、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告の `{root}/ext/...` エクスポート経路、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を離脱猶予期間の満了まで利用可能に保たなければならない。資金補充や課金先の切替により課金が再有効化されると一時停止を解除し、保持済みデータを失わずに Actor 実行・alarm・WebSocket 受付を再開する。
 
 ## 7. 実行モデル、Caller Binding、SQL・Alarm、WebSocket {#interface}
 

@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の CRUD、認可、世代管理、管理 Operation の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。実行時の `fetch`、`scheduled`、`queue`、service Binding、Actor、Workflow の各呼出しはデータ面の通信・実行であり、管理用の `Idempotency-Key` や Operation ID を引数に取らない。各実行操作の失敗境界と再試行規則は本 Form の第 7 節および参照先 Form の Interface / Binding 節が定める。
 
-このバージョンの識別子は上記の完全な Form URL 文字列 `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` である。旧バージョン `https://edge.forms.takoform.com/forms/ModuleWorker/0.3.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。Host は create、read（`?refresh=true` を含む）、update、delete の全操作と第 7 節の実行 ABI 全体を実装し適合するときにだけ、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）の下で公開される規範仕様である。特定の Host や Provider の対応・稼働・公開を主張しない。
+このバージョンの識別子は上記の完全な Form URL 文字列 `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/` である。旧バージョン `https://edge.forms.takoform.com/forms/ModuleWorker/0.3.0/` とは独立した Form URL であり、既存 Resource の自動移行や読み替えは行わない。Host は create、read（`?refresh=true` を含む）、update、delete の全操作と第 7 節の実行 ABI 全体を実装し適合するときにだけ、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）の下で提供される規範仕様である。特定の Host や Provider の対応・稼働・公開を主張しない。
 
 本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
 
@@ -97,7 +97,7 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 
 参照がすべて解消された後であっても、この Worker に属するすべての進行中 invocation、HTTP / service Binding の stream、WebSocket upgrade、および `ctx.waitUntil()` に登録された後続処理を含む全実行実体・context が安全に終了・退役し、隔離されたこと（ランタイムによる物理的終了確認、または単調 epoch／fencing token が全 Binding・外部副作用 capability で同期的に強制遮断され有界リース満了もしくは権威ある失効が確認された強制フェンス付きリース境界）を確認するまで DELETE を完了にしてはならない。単なる Promise rejection や未強制の DB フラグだけを退役完了の証拠としてはならない。削除成功はこの Worker の同一性だけを解放し、Binding 先 Resource、外部サービス、他 Worker、WorkerBundle、StaticAssetBundle、独立した永続データを連鎖削除しない。
 
-**Settlement 終了猶予（exit grace）と一時停止:** 本 Form は計算実行の論理同一性のみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が終了猶予期間（`Resource.settlement.exitDeadline`）中に実行を一時停止（`Resource.settlement.paused: true`）する場合、新規 invocation の受付を停止してよいが、連携する状態保持 Resource（KV、SQLite、Bucket、Queue、Actor、Workflow 等）の削除や、`GET` / `?refresh=true` / `POST {root}/resources/{uid}/billing` / 明示的な無料 `DELETE` の妨害を行ってはならず、課金状態が再び有効化された時点で一時停止を解除（`paused: false`）する。
+**Settlement 退出猶予（exit grace）と一時停止:** 本 Form は計算実行の論理同一性のみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が退出猶予期間中に実行を一時停止（paused）する場合、新規 invocation の受付を停止してよいが、連携する状態保持 Resource（KV、SQLite、Bucket、Queue、Actor、Workflow 等）の削除や、`GET` / `?refresh=true` / 課金先の切替 / 明示的な無償 `DELETE` の妨害を行ってはならず、`PUT {root}/resources/{uid}` を要求しない。課金状態が再び有効化された時点で一時停止を解除し、新規 invocation の受付を再開する。
 
 ## 7. 実行モデル、モジュール解決、Service Binding {#runtime}
 

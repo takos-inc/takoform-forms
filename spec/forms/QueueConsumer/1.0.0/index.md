@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。配信されるバッチ形式および settlement API の実行 ABI は [ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) に従い、キュー本体およびメッセージ形式は [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) に従う。
 
-Canonical Form URL は `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
+Canonical Form URL は `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。
 
 ### 規範語と非規範記述の区別
 
@@ -143,7 +143,7 @@ Host は副作用を起こす前に、Resource UID、Operation ID、generation�
 
 ### データアクセスと離脱猶予（Exit Grace）
 
-本 Form は独立した利用者データを所有しない（キュー内メッセージは [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) が所有する）。Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に Host が `Resource.settlement.paused: true` とする場合、新規バッチの引当・配信のみを一時停止してよい（未 settled メッセージを暗黙 ACK・破棄してはならない）。この一時停止は参照先の Queue・dead-letter Queue・Worker を削除せず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を妨げてはならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。課金が再有効化されると `paused: false` へ復帰し、消費配信を再開する。
+本 Form は独立した利用者データを所有しない（キュー内メッセージは [AtLeastOnceQueue 1.0.0](../../AtLeastOnceQueue/1.0.0/) が所有する）。Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、新規バッチの引当・配信のみを一時停止してよい（未 settled メッセージを暗黙 ACK・破棄してはならない）。この一時停止は参照先の Queue・dead-letter Queue・Worker を削除せず、`PUT {root}/resources/{uid}` を要求することなく、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を妨げてはならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。課金が再有効化されると一時停止を解除し、消費配信を再開する。
 
 ## 7. 配信モデル、バッチ Settlement、DLQ 転送 {#interface}
 

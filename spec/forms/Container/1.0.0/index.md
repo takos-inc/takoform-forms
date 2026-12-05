@@ -9,7 +9,7 @@ hostApi: takoform.com/v1
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) の管理契約に加えて、データ面契約 **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。`container.http` は本 Form が直接所有するランタイム Binding 契約名であり、`FormSupport.interfaces` に掲載する独立した `ExactUrl` ではない（したがって `FormSupport.interfaces` は `[]` である）。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
+この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) の管理契約に加えて、データ面契約 **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。`container.http` は本 Form が直接所有するランタイム Binding 契約名であり、`FormSupport.interfaces` に掲載する独立した `ExactUrl` ではない（したがって `FormSupport.interfaces` は `[]` である）。本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
@@ -213,7 +213,7 @@ reject および本文ストリームエラーは `Error.name === "ContainerErro
 
 ## 7. ライフサイクル、切替、退役、および失敗コード {#lifecycle}
 
-Host は Takoform v1 共通の `create`、`read`（`?refresh=true` を含む）、`update`（`FormSupport.update: true`）、`delete` をすべて実装しなければならない。Settlement Profile を有効化して Offering を提供する Host は選択と revision を明示的に確認し、容量・配置・インスタンス規模・料金をそこで定義する。Form URL、Principal 名前空間、name、または UID を通常の `PUT` で移行してはならない（Settlement Profile 有効時の Offering・Allowance 切替は `POST {root}/resources/{uid}/billing` に従う）。
+Host は Takoform v1 共通の `create`、`read`（`?refresh=true` を含む）、`update`（`FormSupport.update: true`）、`delete` をすべて実装しなければならない。Settlement Profile を有効化して Offering を提供する Host は選択と revision を明示的に確認し、容量・配置・インスタンス規模・料金をそこで定義する。Form URL、Principal 名前空間、name、または UID を通常の `PUT` で移行してはならない（Settlement Profile 有効時の Offering や課金先の切替は、Settlement Profile が定める課金切替手順に従う）。
 
 - **CREATE（作成）:** `POST {root}/resources` は `Idempotency-Key` を必須とし、正確な image（index 指定時は source index と選択済み単一 manifest）、構成、および秘密を取得・検証・永続保持し、所有実行を起動する。`httpPort` の `healthPath` へ HTTP GET を送り、2xx 応答を確認してから serving へ選択する。probe はリダイレクトを追従せず、応答本文は破棄する。ポートの listen 開始やコンテナプロセスの起動・running 状態だけを health 成功としてはならない。起動・probe の期限と容量は Host が Offering 等で公開し、期限切れから無効果を推定してはならない。
 - **READ（取得）:** `GET {root}/resources/{uid}` は同一 UID の管理記録、`spec`、および最後の観測状態を返す（`?refresh=true` 指定時は §6 に従う）。実行プロセスの消失を `404` に置き換えてはならず、`GET` から新しい管理 Operation を作成してはならない。バックグラウンド復旧は永続化した元の所有記録を使用する。
@@ -283,7 +283,7 @@ Host は公開ポリシーとして、濫用防止のための特定宛先ポー
 
 ### データアクセスと離脱猶予（Exit Grace）
 
-第 4 節のとおり、本 Form のファイルシステム、メモリ、およびプロセス同一性は一時的（ephemeral）であり、本 Form 自体は永続的な利用者データを所有しない（永続データは別個のステートフル Resource が所有する）。Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 `container.http` / `module-worker.container` 呼出しを一時停止し（`backend_unavailable`）稼働計算を停止してよいが、本 Resource・参照関係にあるステートフル Resource・参照元 `WorkerVersion` を削除してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。課金が再有効化（`/fund` または `/billing`）されると `paused: false` へ復帰し、保持済みの構成と秘密から配送を再開する。
+第 4 節のとおり、本 Form のファイルシステム、メモリ、およびプロセス同一性は一時的（ephemeral）であり、本 Form 自体は永続的な利用者データを所有しない（永続データは別個のステートフル Resource が所有する）。Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、Host は新規 `container.http` / `module-worker.container` 呼出しを一時停止し（`backend_unavailable`）稼働計算を停止してよいが、本 Resource・参照関係にあるステートフル Resource・参照元 `WorkerVersion` を削除してはならず、`PUT {root}/resources/{uid}` を要求することなく、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を離脱猶予期間の満了まで利用可能に保たなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。資金補充や課金先の切替により課金が再有効化されると一時停止を解除し、保持済みの構成と秘密から配送を再開する。
 
 ## 11. 互換性、旧バージョンとの境界、非保証 {#compatibility}
 

@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の CRUD、認可、世代管理、Problem Details、Operation 状態遷移、および管理操作の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。特定の DNS 事業者、TLS 証明書発行機関、検証用レコード方式、ゾーン構成、またはクラウド基盤を前提としない。
 
-このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（正規化、DNS 制御検証、Host 全体の排他占有、不透明なテナント間衝突拒否、create、read（`?refresh=true` を含む）、update、delete、回復および所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による DNS 検証・TLS・経路の明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）の下で公開される規範仕様である。
+このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（正規化、DNS 制御検証、Host 全体の排他占有、不透明なテナント間衝突拒否、create、read（`?refresh=true` を含む）、update、delete、回復および所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による DNS 検証・TLS・経路の明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）の下で提供される規範仕様である。
 
 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」等の表現は規範要件を表す。「例（非規範）」または「注記（非規範）」と明示した記述および JSON 例は理解を助ける情報提供であり、規範ではない。
 
@@ -191,7 +191,7 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 削除の影響範囲は、この Attachment が管理する `hostname` 占有、外部経路、および TLS 設定の解除だけに及ぶ。`ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、他の Attachment、および利用者 DNS ゾーン全体を削除してはならない。逆に、削除未完了の `WorkerCustomDomain` が存在する間、参照先 `ModuleWorker` の削除は副作用前に `409 dependency-conflict` で拒否されなければならず、有効 `WorkerDeployment` の削除も §5.2 の未成立・無効果の `error` フェーズ例外を除き `409 dependency-conflict` で拒否されなければならない。利用者が自身で DNS レコードを管理する場合であっても、Host はゾーン全体の削除を要求してはならない。
 
-**Settlement 終了猶予（exit grace）と一時停止:** 本 Form はカスタムドメインの HTTPS 入口 Attachment、占有記録、および経路・TLS 設定のみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が終了猶予期間（`Resource.settlement.exitDeadline`）中に入口・ルーティングを一時停止（`Resource.settlement.paused: true`）する場合、新規外部 HTTP 要求の配送を停止してよいが、連携する状態保持 Resource の削除や、`GET` / `?refresh=true` / `POST {root}/resources/{uid}/billing` / 明示的な無料 `DELETE` の妨害を行ってはならず、課金状態が再び有効化された時点で一時停止を解除（`paused: false`）する。
+**Settlement 退出猶予（exit grace）と一時停止:** 本 Form はカスタムドメインの HTTPS 入口 Attachment、占有記録、および経路・TLS 設定のみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が退出猶予期間中に入口・ルーティングを一時停止（paused）する場合、新規外部 HTTP 要求の配送を停止してよいが、連携する状態保持 Resource の削除や、`GET` / `?refresh=true` / 課金先の切替 / 明示的な無償 `DELETE` の妨害を行ってはならず、`PUT {root}/resources/{uid}` を要求しない。課金状態が再び有効化された時点で一時停止を解除し、入口・ルーティングの配送を再開する。
 
 ## 8. Interface、Binding、未知のフィールド {#interface}
 

@@ -15,7 +15,7 @@ hostApi: takoform.com/v1
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
-Host は、本仕様の create、read（`?refresh=true` を含む）、update、delete の全操作、単一有効制約（single-active fence）、全 weighted Version 整合性検証、原子的な切替、および安全な退役確認のすべてを実装し適合する場合にのみ、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `versions` の可変更新、`force: true` による明示的再照合、および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）の下で公開される規範仕様である。特定の Host または Provider の対応・稼働・公開を主張しない。
+Host は、本仕様の create、read（`?refresh=true` を含む）、update、delete の全操作、単一有効制約（single-active fence）、全 weighted Version 整合性検証、原子的な切替、および安全な退役確認のすべてを実装し適合する場合にのみ、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `versions` の可変更新、`force: true` による明示的再照合、および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）の下で提供される規範仕様である。特定の Host または Provider の対応・稼働・公開を主張しない。
 
 ## 2. 入力と正規化比較 {#input}
 
@@ -187,7 +187,7 @@ Takoform v1 の Operation `status` は `"pending" | "succeeded" | "failed"` の 
 
 削除未完了の `WorkerDeployment`（および切替後の退役未完了の旧 Version 参照）が存在する間、参照先の [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) および参照中・退役待ちの [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の削除は副作用前に `409 dependency-conflict` で拒否されなければならない。逆に、同じ `ModuleWorker` を参照する削除未完了の [WorkerEndpoint 1.0.0](../../WorkerEndpoint/1.0.0/)、[WorkerCustomDomain 1.0.0](../../WorkerCustomDomain/1.0.0/)、[WorkerCronTrigger 1.0.0](../../WorkerCronTrigger/1.0.0/)、または [QueueConsumer 1.0.0](../../QueueConsumer/1.0.0/)（第 6 節の未成立・無効果の `error` フェーズ Attachment 例外を除く）が存在する間、本 `WorkerDeployment` の削除は副作用前に `409 dependency-conflict` で拒否されなければならない。
 
-**Settlement 終了猶予（exit grace）と一時停止:** 本 Form は実行配分・ルーティング制御のみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が終了猶予期間（`Resource.settlement.exitDeadline`）中に実行・ルーティングを一時停止（`Resource.settlement.paused: true`）する場合、新規 invocation の選択・配送を停止してよいが、連携する状態保持 Resource（KV、SQLite、Bucket、Queue、Actor、Workflow 等）の削除や、`GET` / `?refresh=true` / `POST {root}/resources/{uid}/billing` / 明示的な無料 `DELETE` の妨害を行ってはならず、課金状態が再び有効化された時点で一時停止を解除（`paused: false`）する。
+**Settlement 退出猶予（exit grace）と一時停止:** 本 Form は実行配分・ルーティング制御のみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が退出猶予期間中に実行・ルーティングを一時停止（paused）する場合、新規 invocation の選択・配送を停止してよいが、連携する状態保持 Resource（KV、SQLite、Bucket、Queue、Actor、Workflow 等）の削除や、`GET` / `?refresh=true` / 課金先の切替 / 明示的な無償 `DELETE` の妨害を行ってはならず、`PUT {root}/resources/{uid}` を要求しない。課金状態が再び有効化された時点で一時停止を解除し、選択・配送を再開する。
 
 注記（非規範）: 典型的な全体後始末手順としては、まず入口 Resource（Endpoint・CustomDomain・CronTrigger・QueueConsumer）を削除し、次に本 `WorkerDeployment` を削除して実行を安全に退役させ、不要な `WorkerVersion` を削除し、その Binding 参照がすべて消えた後に `ActorNamespace`・`DurableWorkflow`・`Container`・各データ保管 Resource を削除し、最後に `ModuleWorker` を削除する。Namespace や Workflow の休眠データを削除するのは各 Resource 自身の明示的な DELETE であり、Deployment DELETE の連鎖副作用ではない。
 

@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の CRUD、認可、世代管理、Problem Details、Operation 状態遷移、および管理操作の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。特定の Host 実装、DNS 事業者、証明書発行機関、またはクラウド基盤を前提としない。
 
-このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（create、read（`?refresh=true` を含む）、update、delete、単一占有、不変出力、回復および所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）の下で公開される規範仕様である。
+このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。Host は本仕様の全規範要件（create、read（`?refresh=true` を含む）、update、delete、単一占有、不変出力、回復および所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による明示的再照合および `phase: "error"` からの収束 `PUT` に対応することを示す）。本文書は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）の下で提供される規範仕様である。
 
 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」等の表現は規範要件を表す。「例（非規範）」または「注記（非規範）」と明示した記述および JSON 例は理解を助ける情報提供であり、規範ではない。
 
@@ -135,7 +135,7 @@ Host は外部副作用を起こす前に、Resource UID、Operation ID、genera
 
 削除の影響範囲はこの Endpoint Attachment とそれが管理する経路・ホスト名予約の解除だけに限定される。`ModuleWorker`、`WorkerDeployment`、`WorkerVersion`、および他の Attachment を連鎖削除・変更してはならない。逆に、削除未完了の `WorkerEndpoint` が存在する間、参照先 `ModuleWorker` の削除は副作用前に `409 dependency-conflict` で拒否されなければならず、有効 `WorkerDeployment` の削除も第 5 節の未成立・無効果の `error` フェーズ例外を除き `409 dependency-conflict` で拒否されなければならない。
 
-**Settlement 終了猶予（exit grace）と一時停止:** 本 Form は HTTPS 入口 Attachment と経路バインディングのみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が終了猶予期間（`Resource.settlement.exitDeadline`）中に入口・ルーティングを一時停止（`Resource.settlement.paused: true`）する場合、新規外部 HTTP 要求の配送を停止してよいが、連携する状態保持 Resource の削除や、`GET` / `?refresh=true` / `POST {root}/resources/{uid}/billing` / 明示的な無料 `DELETE` の妨害を行ってはならず、課金状態が再び有効化された時点で一時停止を解除（`paused: false`）する。
+**Settlement 退出猶予（exit grace）と一時停止:** 本 Form は HTTPS 入口 Attachment と経路バインディングのみを所有し、独立した永続利用者データを所有しない。Settlement Profile 対応 Host が退出猶予期間中に入口・ルーティングを一時停止（paused）する場合、新規外部 HTTP 要求の配送を停止してよいが、連携する状態保持 Resource の削除や、`GET` / `?refresh=true` / 課金先の切替 / 明示的な無償 `DELETE` の妨害を行ってはならず、`PUT {root}/resources/{uid}` を要求しない。課金状態が再び有効化された時点で一時停止を解除し、入口・ルーティングの配送を再開する。
 
 ## 8. Interface、Binding、未知のフィールド {#interface}
 

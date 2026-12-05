@@ -15,7 +15,7 @@ hostApi: takoform.com/v1
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/` である。末尾スラッシュまで含む完全な文字列一致を識別子とし、URLの正規化、リダイレクト、または別名による置換を行ってはならない。
 
-本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（リポジトリ直下の `LICENSE`）の下で提供する。Hostが実行時に本仕様URLを取得する必要はない。
+本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（リポジトリ直下の `LICENSE`）の下で提供する。Hostが実行時に本仕様URLを取得する必要はない。
 
 Hostは `create`、`read`（`?refresh=true` を含む）、`update`、`delete` の全操作を実装し、本書に定めるすべての規範要件に適合する場合に限り、`GET {root}/forms` の `FormSupport` に本Form（`form: "https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載してよい。`FormSupport` への掲載は技術的対応を表すだけであり、取得元へのアクセス許可や容量予約ではない。Hostは個別の取得をネットワーク・origin・資源ポリシーにより副作用前に拒否してよい。Settlement Profileに基づきOfferingを公開する場合、その件数・サイズ・取得範囲はHostの実際の上限を超えて約束してはならない。
 
@@ -186,7 +186,7 @@ HTTP受付時の同期拒否は [Takoform v1 Core Protocol](https://takoform.com
 
 ### データアクセスと退出猶予（Exit Grace）
 
-本Formは検証済みmanifestおよびSQL migration fileバイト列の永続保管（custody）以外に独立した利用者データを所有しない。Settlement Profile有効Hostの退出猶予期間中（`Resource.settlement.exitDeadline` まで）も、`PUT {root}/resources/{uid}` を要求されることなく、かつ `output` へ秘密情報を露出することなく、`GET {root}/resources/{uid}`（`?refresh=true` による保管目録の確認を含む）、`POST {root}/resources/{uid}/billing`、および無償 `DELETE {root}/resources/{uid}` が引き続き利用可能でなければならない。
+本Formは検証済みmanifestおよびSQL migration fileバイト列の永続保管（custody）以外に独立した利用者データを所有しない。Settlement Profile有効Hostの退出猶予期間中も、`PUT {root}/resources/{uid}` を要求されることなく、かつ `output` へ秘密情報を露出することなく、`GET {root}/resources/{uid}`（`?refresh=true` による保管目録の確認を含む）、課金先の切替、および無償 `DELETE {root}/resources/{uid}` が引き続き利用可能でなければならない。
 
 ## 7. Interface と Binding {#interface}
 

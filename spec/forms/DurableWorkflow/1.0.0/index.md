@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。一方、Caller Binding の `create`・`get`・`status`・`sendEvent`・`terminate` および実行時の `step.do`・`step.sleep`・`step.waitForEvent` はデータ面の実行契約であり、Takoform v1 の管理 Operation や `Idempotency-Key` を引数に取らない。
 
-Canonical Form URL は `https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
+Canonical Form URL は `https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。
 
 ### 規範語と非規範記述の区別
 
@@ -137,10 +137,10 @@ Resource が `phase: "error"` になった場合、失敗要約は Operation 保
 
 ### データアクセスと離脱猶予（Exit Grace）
 
-本 Form は永続的な Workflow instance ID 空間、durable step 履歴、出力・エラー記録、および待機イベントキューを所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間（`Resource.settlement.exitDeadline`）中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）instance 状態および step 履歴を読み取り・エクスポートできなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
+本 Form は永続的な Workflow instance ID 空間、durable step 履歴、出力・エラー記録、および待機イベントキューを所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）instance 状態および step 履歴を読み取り・エクスポートできなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
 
 - **確認およびエクスポート・移行経路:** 認可された Principal は `GET {root}/resources/{uid}?refresh=true` で `ready` と 7 状態の `instanceCounts` を確認し、実行が一時停止されていない間は既存の Caller Binding `get()` / `status()`、または Host が `Discovery.extensions` で広告する `{root}/ext/...` エクスポート経路（もしくはクライアント指定のデータ面認証情報）を用いて instance 状態・step 履歴・出力・未消費イベントを読み取り・エクスポートし、別 Host 上の代替 `DurableWorkflow` での再作成や引き継ぎに利用できる。
-- **離脱猶予中の `paused: true` 挙動:** Settlement Profile の離脱猶予中に Host が `Resource.settlement.paused: true` とする場合、Host は新規 `create()` 受付（`workflow_not_ready` または `backend_unavailable`）および予定された step / 起床進行を一時停止してよいが、保持済み instance 履歴・`sleeping` / `waiting` チェックポイント・未消費イベントを改変または早期 purge してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告の `{root}/ext/...` エクスポート経路、`POST {root}/resources/{uid}/billing`、および無償の明示的 `DELETE {root}/resources/{uid}` を `exitDeadline` まで利用可能に保たなければならない。課金が再有効化（`/fund` または `/billing`）されると `paused: false` へ復帰し、一時停止していた continuation / 起床および `create()` 受付を再開する。
+- **離脱猶予中の一時停止（paused）挙動:** Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、Host は新規 `create()` 受付（`workflow_not_ready` または `backend_unavailable`）および予定された step / 起床進行を一時停止してよいが、保持済み instance 履歴・`sleeping` / `waiting` チェックポイント・未消費イベントを改変または早期 purge してはならず、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告の `{root}/ext/...` エクスポート経路、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を離脱猶予期間の満了まで利用可能に保たなければならない。資金補充や課金先の切替により課金が再有効化されると一時停止を解除し、一時停止していた continuation / 起床および `create()` 受付を再開する。
 
 ## 7. Caller Binding、Class ABI、Replay、Step {#interface}
 

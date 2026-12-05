@@ -15,7 +15,7 @@ hostApi: takoform.com/v1
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
-Host は、本仕様に定める create、read（`?refresh=true` を含む）、update、delete の全操作、厳格な参照 URL 固定、実行スナップショットの封入、静的 asset 配信規則、および安全な退役・所有境界のすべてを実装し適合する場合にのみ、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/"`、`update: true`、`privateInputs`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による明示的再照合、`privateInputs` の再投入・確認、および `phase: "error"` からの収束 `PUT` に対応することを示す）。秘密入力の対応可否は `GET /.well-known/takoform` の `Discovery.privateInputs` および `GET {root}/forms` の `FormSupport.privateInputs`（`true` または `false`）で広告する（`FormSupport.privateInputs: true` は `Discovery.privateInputs: true` かつ本 Form の秘密入力を実装する場合に限る）。`requiredSensitiveVars` が空（`[]`）で `privateInputs` を省略する利用は本 Form の正当かつ完全な利用であり、`privateInputs: false` を広告する Host であっても、その他の全規範要件を満たす限り適合してよい。本文書は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）の下で公開される規範仕様である。特定の Host または Provider の対応・稼働・公開を主張しない。
+Host は、本仕様に定める create、read（`?refresh=true` を含む）、update、delete の全操作、厳格な参照 URL 固定、実行スナップショットの封入、静的 asset 配信規則、および安全な退役・所有境界のすべてを実装し適合する場合にのみ、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/"`、`update: true`、`privateInputs`、`interfaces: []`）を掲載しなければならない（`update: true` は `force: true` による明示的再照合、`privateInputs` の再投入・確認、および `phase: "error"` からの収束 `PUT` に対応することを示す）。秘密入力の対応可否は `GET /.well-known/takoform` の `Discovery.privateInputs` および `GET {root}/forms` の `FormSupport.privateInputs`（`true` または `false`）で広告する（`FormSupport.privateInputs: true` は `Discovery.privateInputs: true` かつ本 Form の秘密入力を実装する場合に限る）。`requiredSensitiveVars` が空（`[]`）で `privateInputs` を省略する利用は本 Form の正当かつ完全な利用であり、`privateInputs: false` を広告する Host であっても、その他の全規範要件を満たす限り適合してよい。本文書は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）の下で提供される規範仕様である。特定の Host または Provider の対応・稼働・公開を主張しない。
 
 ## 2. 入力と正規化比較 {#input}
 
@@ -291,7 +291,7 @@ Takoform v1 の Operation `status` は `"pending" | "succeeded" | "failed"` の 
 
 `WorkerVersion` の明示的な DELETE が完了すると、これら参照先への依存関係と実行能力が取り除かれるが、参照先 Resource 自体は変更・削除されない。参照の存在自体は呼出者や実行コードへ管理操作権限を付与しない。
 
-**Settlement 終了猶予（exit grace）と一時停止:** 本 Form は不変の実行構成スナップショットのみを所有し、独立した永続利用者データを所有しない（`spec` は `GET` で読取可能であり、`privateInputs` はクライアント側が保持する書込専用入力である）。Settlement Profile 対応 Host が終了猶予期間（`Resource.settlement.exitDeadline`）中に実行を一時停止（`Resource.settlement.paused: true`）する場合、新規 invocation の実行を停止してよいが、Binding 先の状態保持 Resource の削除や、`GET` / `?refresh=true` / `POST {root}/resources/{uid}/billing` / 明示的な無料 `DELETE` の妨害を行ってはならず、課金状態が再び有効化された時点で一時停止を解除（`paused: false`）する。
+**Settlement 退出猶予（exit grace）と一時停止:** 本 Form は不変の実行構成スナップショットのみを所有し、独立した永続利用者データを所有しない（`spec` は `GET` で読取可能であり、`privateInputs` はクライアント側が保持する書込専用入力であり `output` へ露出しない）。Settlement Profile 対応 Host が退出猶予期間中に実行を一時停止（paused）する場合、新規 invocation の実行を停止してよいが、Binding 先の状態保持 Resource の削除や、`GET` / `?refresh=true` / 課金先の切替 / 明示的な無償 `DELETE` の妨害を行ってはならず、`PUT {root}/resources/{uid}` を要求しない。課金状態が再び有効化された時点で一時停止を解除し、実行を再開する。
 
 ## 10. 互換性、旧バージョンとの境界、非保証 {#compatibility}
 
