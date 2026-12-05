@@ -9,13 +9,13 @@ hostApi: takoform.com/v1
 
 ## 1. 目的、範囲、適合性 {#conformance}
 
-この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) の管理契約に加えて、Interface **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
+この Form は、digest で固定された `linux/amd64` OCI image によって提供される、一つの論理的な private HTTP サービスを管理する。この Resource の UID は論理サービスの管理同一性であり、個別の実行プロセス ID、コンテナランタイム ID、または基盤内部の実行オブジェクト ID ではない。本仕様は、[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) の管理契約に加えて、データ面契約 **`container.http`**（第 4 節）および Worker Binding **`module-worker.container`**（第 5 節）をこの正規 Form URL `https://edge.forms.takoform.com/forms/Container/1.0.0/` のバージョン固定本文として直接定義する。`container.http` は本 Form が直接所有するランタイム Binding 契約名であり、`FormSupport.interfaces` に掲載する独立した `ExactUrl` ではない（したがって `FormSupport.interfaces` は `[]` である）。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。
 
 本仕様において、「〜しなければならない」「〜してはならない」「〜してよい」は規範要件（normative requirement）を表す。「例（非規範）」および「注記（非規範）」と明示した箇所は理解を補助するための非規範情報（informative）であり、適合要件を追加または変更しない。
 
 ### 1.1 適合要件と基盤中立性
 
-Host が `GET {root}/forms` の `FormSupport` に本 Form URL（`update: true`、`privateInputs: true` または `false`）を掲載するには、使用する実行基盤の種類にかかわらず、次のすべてを満たさなければならない。
+Host が `GET {root}/forms` の `FormSupport` に本 Form URL（`form: "https://edge.forms.takoform.com/forms/Container/1.0.0/"`、`update: true`、`privateInputs: true` または `false`、`interfaces: []`）を掲載するには、使用する実行基盤の種類にかかわらず、次のすべてを満たさなければならない。
 
 1. 裸のホストプロセスを OCI image として扱わず、`linux/amd64` OCI image の digest・構成・レイヤ検証を行うこと。
 2. 厳格なテナント隔離、所有ネットワークおよび所有プロセス管理、ならびに [第 9 節](#egress) に定める `outboundInternet: false` と `outboundInternet: true` の**双方**の完全な強制境界を実装すること。

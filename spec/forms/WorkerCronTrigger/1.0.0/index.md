@@ -13,7 +13,7 @@ hostApi: takoform.com/v1
 
 この Resource の CRUD、認可、世代管理、Problem Details、Operation 状態遷移、および管理操作の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。特定の Host 実装やスケジューラ基盤を前提としない。
 
-このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host は本仕様の全規範要件（厳密な 5 フィールド UTC cron 文法、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替・確実な drain 境界、および回復・所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`update: true`、`privateInputs: false`）を掲載しなければならない。
+このバージョンの正規 Form URL は `https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/` である。末尾スラッシュを含む完全一致の文字列を識別子とし、URL の正規化、リダイレクト、または別名による置換を行ってはならない。本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host は本仕様の全規範要件（厳密な 5 フィールド UTC cron 文法、重複 `(worker, cron)` 禁止、事前 `scheduled` 整合性検証、原子的切替・確実な drain 境界、および回復・所有境界）を実装し適合する場合に限り、`GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載しなければならない。
 
 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」等の表現は規範要件を表す。「例（非規範）」または「注記（非規範）」と明示した記述および JSON 例は理解を助ける情報提供であり、規範ではない。
 

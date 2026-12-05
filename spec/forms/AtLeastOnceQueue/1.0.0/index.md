@@ -25,7 +25,7 @@ Resourceの作成・取得・更新・削除と管理OperationのHTTP形式は [
 
 Canonical Form URLは `https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL正規化、リダイレクト、別名による置換を行ってはならない。
 
-本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host が `GET {root}/forms` の `FormSupport` に本 Form URL を掲載するには、本仕様の CRUD（`update: true`、`privateInputs: false`）、単一 Consumer 制約、参照・削除保護、回復・照合、データアクセス／離脱猶予、および producer Binding 契約のすべてに適合しなければならない。
+本仕様は未凍結の候補仕様（Draft candidate）であり、MIT License（`LICENSE`）のもとで提供される。Host が `GET {root}/forms` の `FormSupport` に本 Form URL（`form: "https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載するには、本仕様の CRUD、単一 Consumer 制約、参照・削除保護、回復・照合、データアクセス／離脱猶予、および producer Binding 契約のすべてに適合しなければならない。
 
 本仕様の「〜しなければならない」「〜してはならない」は適合性判定の規範要件であり、「例（非規範）」または「注記（非規範）」と明示した記述・サンプル JSON は参考情報である。
 

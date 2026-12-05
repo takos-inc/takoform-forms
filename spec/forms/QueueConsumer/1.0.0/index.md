@@ -19,7 +19,7 @@ Canonical Form URL は `https://edge.forms.takoform.com/forms/QueueConsumer/1.0.
 
 本仕様における「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容（MAY）を表す。「例（非規範）」または「注記（非規範）」と明示した記述、ならびに JSON コード例は理解を助けるための参考情報であり、規範的な要件を追加・緩和・変更しない。
 
-Host が `GET {root}/forms` の `FormSupport` でこの Form URL（`update: true`、`privateInputs: false`）を掲載するには、本仕様の CRUD、単一 Consumer 制約、DLQ 循環禁止、バッチ配信・settlement、世代境界、および削除時の安全停止境界を一体として実装し適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
+Host が `GET {root}/forms` の `FormSupport` でこの Form URL（`form: "https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載するには、本仕様の CRUD、単一 Consumer 制約、DLQ 循環禁止、バッチ配信・settlement、世代境界、および削除時の安全停止境界を一体として実装し適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
 
 ## 2. 入力と既定値 {#input}
 

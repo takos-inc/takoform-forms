@@ -19,7 +19,7 @@ Canonical Form URL は `https://edge.forms.takoform.com/forms/ActorNamespace/1.0
 
 本仕様における「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容（MAY）を表す。「例（非規範）」または「注記（非規範）」と明示した記述、ならびに JSON コード例は理解を助けるための参考情報であり、規範的な要件を追加・緩和・変更しない。
 
-Host が `GET {root}/forms` の `FormSupport` にこの Form URL（`update: true`、`privateInputs: false`）を掲載するには、本仕様の CRUD、参照・削除保護、Actor class ABI、単一 writer 逐次実行、private SQL、alarm、隔離、データアクセス／離脱猶予、および Hibernation を含む Host 所有 WebSocket を一体として実装し、すべてに適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
+Host が `GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載するには、本仕様の CRUD、参照・削除保護、Actor class ABI、単一 writer 逐次実行、private SQL、alarm、隔離、データアクセス／離脱猶予、および Hibernation を含む Host 所有 WebSocket を一体として実装し、すべてに適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
 
 ## 2. 入力と既定値 {#input}
 
@@ -28,7 +28,7 @@ Host が `GET {root}/forms` の `FormSupport` にこの Form URL（`update: true
 | フィールド | 型・要件 | 作成後の変更 |
 | --- | --- | --- |
 | `worker` | 必須の `{"resourceUid": string}`。同一 Host・同一 Principal 名前空間に存在する [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) の Resource UID を指す。 | 不変。変更不可。 |
-| `className` | 必須の `string`。`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$` に一致し、かつ main ES module の有効な named export 識別子でなければならない。`"default"`、`"__proto__"`、および ECMAScript の予約語（キーワード、将来予約語、strict mode 予約語、`null`、`true`、`false` を含む export 識別子として使用できない語）は許可しない。 | 不変。変更不可。 |
+| `className` | 必須の `string`。`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$` に一致し、かつ main ES module の有効な named export 識別子でなければならない。`"default"`、`"__proto__"`、`"eval"`、`"arguments"`、および ECMAScript の予約語（キーワード、将来予約語、strict mode 予約語、`null`、`true`、`false` を含む export 識別子として使用できない語）は許可しない。 | 不変。変更不可。 |
 
 `spec` または入れ子の参照オブジェクトに未知のキー、`null`、配列、プリミティブ値、あるいは上記制約に違反する値が含まれる場合、Host は副作用を起こす前に `400 invalid-request`（HTTP/JSON エンベロープ違反）または `422 invalid-spec`（Form 入力仕様違反）で拒否しなければならない。クライアントは要求 JSON オブジェクト内に重複キーを送ってはならない。Host は認証後に UTF-8 JSON 本文を一度だけ解析し、重複キーを `400 invalid-request` で拒否してよいか、あるいは最後にデコードされた値を採用してよく、検証・認可・実行・冪等比較のすべてがその単一の解析済みオブジェクトを消費しなければならない（[Takoform v1 Core Protocol §1.3](https://takoform.com/spec/v1/http#13-json-and-framing)）。
 

@@ -15,6 +15,10 @@ export const FREEZE_PATH = "spec/forms.freeze.json";
 export const FREEZE_KIND = "edge.forms.freeze";
 export const FORMS_ORIGIN = "https://edge.forms.takoform.com";
 const FORM_ROUTE = /^\/forms\/([A-Za-z][A-Za-z0-9]*)\/(\d+\.\d+\.\d+)\/$/u;
+const METER_ROUTE = /^\/meters\/(\d+\.\d+\.\d+)\/$/u;
+const FORM_PATH =
+  /^spec\/forms\/[A-Za-z][A-Za-z0-9]*\/\d+\.\d+\.\d+\/index\.md$/u;
+const METER_PATH = /^spec\/meters\/\d+\.\d+\.\d+\/index\.md$/u;
 const SHA256 = /^sha256:[0-9a-f]{64}$/u;
 const MANIFEST_KEYS = ["forms", "kind"];
 const ENTRY_KEYS = ["path", "sha256", "url"];
@@ -106,9 +110,7 @@ function validateEntryShape(entry, problems) {
   }
   if (
     !safeRepositoryPath(entry.path) ||
-    !/^spec\/forms\/[A-Za-z][A-Za-z0-9]*\/\d+\.\d+\.\d+\/index\.md$/u.test(
-      entry.path,
-    )
+    (!FORM_PATH.test(entry.path) && !METER_PATH.test(entry.path))
   ) {
     problems.push(
       `${FREEZE_PATH} contains an invalid authored Form source path`,
@@ -130,14 +132,26 @@ function validateEntryShape(entry, problems) {
     problems.push(`${FREEZE_PATH} contains an invalid canonical Form URL`);
     return false;
   }
-  const route = FORM_ROUTE.exec(url.pathname);
+  const formMatch = FORM_ROUTE.exec(url.pathname);
+  const meterMatch = METER_ROUTE.exec(url.pathname);
+  const expected = formMatch
+    ? {
+        url: `${FORMS_ORIGIN}/forms/${formMatch[1]}/${formMatch[2]}/`,
+        path: `spec/forms/${formMatch[1]}/${formMatch[2]}/index.md`,
+      }
+    : meterMatch
+      ? {
+          url: `${FORMS_ORIGIN}/meters/${meterMatch[1]}/`,
+          path: `spec/meters/${meterMatch[1]}/index.md`,
+        }
+      : null;
   if (
     url.origin !== FORMS_ORIGIN ||
     url.search ||
     url.hash ||
-    !route ||
-    entry.url !== `${FORMS_ORIGIN}/forms/${route[1]}/${route[2]}/` ||
-    entry.path !== `spec/forms/${route[1]}/${route[2]}/index.md`
+    !expected ||
+    entry.url !== expected.url ||
+    entry.path !== expected.path
   ) {
     problems.push(
       `${FREEZE_PATH} Form URL and source path are not the same canonical identity`,
@@ -214,10 +228,10 @@ function inspectManifestSources(accessor, manifest, problems) {
   }
 }
 
-/** Derive all currently authored Forms; guides and package candidates are excluded. */
+/** Derive all currently authored Forms and Meters; guides and package candidates are excluded. */
 export function deriveEdgeFormFreezeCandidates(root) {
   return loadEdgeV2Docs(root)
-    .filter((entry) => entry.kind === "form")
+    .filter((entry) => entry.kind === "form" || entry.kind === "meter")
     .map((entry) => {
       const bytes = readFileSync(resolve(root, entry.file));
       return {

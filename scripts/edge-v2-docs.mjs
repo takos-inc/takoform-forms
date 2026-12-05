@@ -4,6 +4,7 @@ import path from "node:path";
 
 export const EDGE_V2_PUBLICATION_ASSET = "_edge-forms-publication.json";
 const formRoute = /^\/forms\/([A-Za-z][A-Za-z0-9]*)\/(\d+\.\d+\.\d+)\/$/u;
+const meterRoute = /^\/meters\/(\d+\.\d+\.\d+)\/$/u;
 const digest = /^sha256:[a-f0-9]{64}$/u;
 
 const FORM_PUBLICATION_NOTICE = `::: warning Form specification not formally published
@@ -18,50 +19,72 @@ This version-fixed URL serves the Japanese normative source. <a href="__SOURCE_U
 const FORM_PUBLISHED_NOTICE_JA = `::: info 版が固定されたForm仕様
 この版で固定されたURLの規範本文は日本語です。<a href="__SOURCE_URL__">原文を読む</a>。公開はHostやproviderの対応を意味しません。
 :::`;
+const METER_PUBLICATION_NOTICE = `::: warning Meter specification not formally published
+This authored Meter specification is not a formally published Meter release. Host and provider support are separate and are not implied here.
+:::`;
+const METER_PUBLICATION_NOTICE_JA = `::: warning Meter仕様は未公開
+このMeter仕様は正式に公開されたMeterリリースではありません。Host・providerの対応は別であり、この文書では断定しません。
+:::`;
+const METER_PUBLISHED_NOTICE = `::: info Version-fixed Meter specification
+This version-fixed URL serves the Japanese normative source. <a href="__SOURCE_URL__">Read the exact source</a>. Publication does not imply Host or provider support.
+:::`;
+const METER_PUBLISHED_NOTICE_JA = `::: info 版が固定されたMeter仕様
+この版で固定されたURLの規範本文は日本語です。<a href="__SOURCE_URL__">原文を読む</a>。公開はHostやproviderの対応を意味しません。
+:::`;
 
 const FORM_SOURCE = /^spec\/forms\/([^/]+)\/([^/]+)\/index\.md$/u;
+const METER_SOURCE = /^spec\/meters\/([^/]+)\/index\.md$/u;
 const GUIDE_SOURCE = /^spec\/guides\/([^/]+)\.md$/u;
+const KIND_ORDER = { guide: 0, form: 1, meter: 2 };
 
 /** Read the authored, Japanese-source v2 documents without deriving package or Host availability. */
 export function loadEdgeV2Docs(root) {
   const files = [
     ...walkMarkdown(path.join(root, "spec/forms"), "spec/forms"),
+    ...walkMarkdown(path.join(root, "spec/meters"), "spec/meters"),
     ...walkMarkdown(path.join(root, "spec/guides"), "spec/guides"),
   ].sort();
   const entries = [];
   for (const file of files) {
     const formMatch = FORM_SOURCE.exec(file);
+    const meterMatch = METER_SOURCE.exec(file);
     const guideMatch = GUIDE_SOURCE.exec(file);
-    if (!formMatch && !guideMatch)
+    if (!formMatch && !meterMatch && !guideMatch)
       throw new Error(`unsupported authored v2 documentation path: ${file}`);
     const source = readFileSync(path.join(root, file), "utf8");
     if (!source.trim())
       throw new Error(`authored documentation is empty: ${file}`);
-    const isForm = !!formMatch;
+    const kind = formMatch ? "form" : meterMatch ? "meter" : "guide";
     if (
       formMatch &&
       (!/^[A-Za-z][A-Za-z0-9]*$/u.test(formMatch[1]) ||
         !/^\d+\.\d+\.\d+$/u.test(formMatch[2]))
     )
       throw new Error(`invalid authored v2 Form route identity: ${file}`);
+    if (meterMatch && !/^\d+\.\d+\.\d+$/u.test(meterMatch[1]))
+      throw new Error(`invalid authored v2 Meter route identity: ${file}`);
     if (
       guideMatch &&
       guideMatch[1] !== "index" &&
       !/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(guideMatch[1])
     )
       throw new Error(`invalid authored v2 guide slug: ${file}`);
-    const route = isForm
-      ? `/forms/${formMatch[1]}/${formMatch[2]}/`
-      : guideMatch[1] === "index"
-        ? "/v2/"
-        : guideMatch[1] === "home"
-          ? "/"
-          : `/v2/${guideMatch[1]}/`;
-    validateAuthoredDocument({ source, route, isForm, file });
-    entries.push({ file, route, source, kind: isForm ? "form" : "guide" });
+    const route =
+      kind === "form"
+        ? `/forms/${formMatch[1]}/${formMatch[2]}/`
+        : kind === "meter"
+          ? `/meters/${meterMatch[1]}/`
+          : guideMatch[1] === "index"
+            ? "/v2/"
+            : guideMatch[1] === "home"
+              ? "/"
+              : `/v2/${guideMatch[1]}/`;
+    validateAuthoredDocument({ source, route, kind, file });
+    entries.push({ file, route, source, kind });
   }
   entries.sort((left, right) => {
-    if (left.kind !== right.kind) return left.kind === "guide" ? -1 : 1;
+    if (left.kind !== right.kind)
+      return KIND_ORDER[left.kind] - KIND_ORDER[right.kind];
     return left.route.localeCompare(right.route);
   });
   assertUniqueRoutes(entries);
@@ -98,11 +121,11 @@ export function writeEdgeV2Docs({
     }
     for (const entry of entries) {
       for (const match of entry.source.matchAll(
-        /\]\((\/forms\/[A-Za-z][A-Za-z0-9]*\/\d+\.\d+\.\d+\/)(?:#[^)]*)?\)/gu,
+        /\]\((\/(?:forms\/[A-Za-z][A-Za-z0-9]*|meters)\/\d+\.\d+\.\d+\/)(?:#[^)]*)?\)/gu,
       )) {
         if (!selectedUrls.has(`https://edge.forms.takoform.com${match[1]}`))
           throw new Error(
-            `published document links to an unpublished Form: ${entry.file} -> ${match[1]}`,
+            `published document links to an unpublished ${match[1].startsWith("/meters/") ? "Meter" : "Form"}: ${entry.file} -> ${match[1]}`,
           );
       }
     }
@@ -138,6 +161,17 @@ The original specification and guide are authored in Japanese. The Japanese rout
                 : FORM_PUBLISHED_NOTICE
               ).replace("__SOURCE_URL__", `${entry.route}source.md`),
         );
+      else if (entry.kind === "meter")
+        notices.push(
+          sourcePreview
+            ? locale === "ja"
+              ? METER_PUBLICATION_NOTICE_JA
+              : METER_PUBLICATION_NOTICE
+            : (locale === "ja"
+                ? METER_PUBLISHED_NOTICE_JA
+                : METER_PUBLISHED_NOTICE
+              ).replace("__SOURCE_URL__", `${entry.route}source.md`),
+        );
       const localizedSource =
         locale === "ja"
           ? localizeInternalMarkdownLinks(entry.source)
@@ -169,12 +203,18 @@ export function validateEdgeV2PublicationEntries(entries) {
     )
       throw new Error("invalid Edge Form publication inventory entry");
     const url = new URL(entry.url);
-    const match = formRoute.exec(url.pathname);
+    const formMatch = formRoute.exec(url.pathname);
+    const meterMatch = meterRoute.exec(url.pathname);
+    const expectedPath = formMatch
+      ? `spec/forms/${formMatch[1]}/${formMatch[2]}/index.md`
+      : meterMatch
+        ? `spec/meters/${meterMatch[1]}/index.md`
+        : null;
     if (
       url.origin !== "https://edge.forms.takoform.com" ||
-      !match ||
+      !expectedPath ||
       entry.url !== `https://edge.forms.takoform.com${url.pathname}` ||
-      entry.path !== `spec/forms/${match[1]}/${match[2]}/index.md` ||
+      entry.path !== expectedPath ||
       seenUrls.has(entry.url) ||
       seenPaths.has(entry.path)
     )
@@ -243,7 +283,7 @@ function documentTitle(source, entry) {
   return parseFrontmatter(source).title;
 }
 
-function validateAuthoredDocument({ source, route, isForm, file }) {
+function validateAuthoredDocument({ source, route, kind, file }) {
   const frontmatter = parseFrontmatter(source);
   if (!frontmatter.title?.trim() || !frontmatter.description?.trim())
     throw new Error(
@@ -252,7 +292,7 @@ function validateAuthoredDocument({ source, route, isForm, file }) {
   const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, "");
   if ([...body.matchAll(/^#\s+.+$/gmu)].length !== 1)
     throw new Error(`authored documentation requires exactly one H1: ${file}`);
-  if (isForm) {
+  if (kind === "form") {
     const expectedUrl = `https://edge.forms.takoform.com${route}`;
     if (frontmatter.formUrl !== expectedUrl)
       throw new Error(
@@ -267,6 +307,14 @@ function validateAuthoredDocument({ source, route, isForm, file }) {
     if (frontmatter.hostApi !== expectedHostApi)
       throw new Error(
         `Form hostApi must be ${expectedHostApi} for ${route}: ${file}`,
+      );
+  } else if (kind === "meter") {
+    const majorMatch = /^\/meters\/(\d+)\.\d+\.\d+\/$/u.exec(route);
+    if (!majorMatch)
+      throw new Error(`invalid Meter route version: ${route} (${file})`);
+    if (frontmatter.hostApi !== "takoform.com/v1")
+      throw new Error(
+        `Meter hostApi must be takoform.com/v1 for ${route}: ${file}`,
       );
   }
   for (const match of body.matchAll(
@@ -365,7 +413,10 @@ function localizeInternalMarkdownLinks(source) {
         return line;
       }
       if (inFence) return line;
-      return line.replace(/(\]\()\/(forms|v2|v1)(?=\/|\))/gu, "$1/ja/$2");
+      return line.replace(
+        /(\]\()\/(forms|meters|v2|v1)(?=\/|\))/gu,
+        "$1/ja/$2",
+      );
     })
     .join("");
   return `${frontmatter}${localizedBody}`;

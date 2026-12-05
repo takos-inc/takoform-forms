@@ -19,8 +19,8 @@ hostApi: takoform.com/v1
 
 本書のすべての Meter `ExactUrl` は、次の共通集約・境界分割規則に従わなければならない。
 
-1. **非負整数数量:** 各使用量レコードの `quantity` は `0` 以上の整数（`Integer`）でなければならない。負値または小数を報告してはならない。
-2. **固定集約区間と UTC 整列:** 通常の標準集約区間 `[periodStart, periodEnd)` は、UTC の毎分 00 秒に整列した**固定 60 秒（`60s`）**の半開区間とする（例: `2026-12-04T00:00:00Z` 〜 `2026-12-04T00:01:00Z`）。同一 `(Resource UID, Meter URL)` に対する集約区間は重複してはならず、任意の区間分割によって丸め後の合計が変わってはならない。
+1. **非負整数数量:** 各使用量レコード（`UsageRecord`）の `quantity` は [Takoform v1 Settlement Profile §6](https://takoform.com/spec/v1/settlement#6-usage-ledger) に従い、正規表現 `^(0|[1-9][0-9]{0,17})$` に一致する 10 進の非負整数文字列（先頭ゼロ・負値・小数不可、最大 18 桁）でなければならない。
+2. **固定集約区間と UTC 整列:** 通常の標準集約区間 `[periodStart, periodEnd)` は、UTC の毎分 00 秒に整列した**固定 60 秒（`60s`）**の半開区間とする（例: `2026-12-04T00:00:00Z` 〜 `2026-12-04T00:01:00Z`）。同一 `(Resource UID, Meter URL)` に対する集約区間は重複してはならず、任意の区間分割によって数量（`quantity`）の合計が変わってはならない。金額の切り上げ丸めは [Takoform v1 Settlement Profile §2](https://takoform.com/spec/v1/settlement#2-money-tax-and-rounding) に従いアクティブ区間単位で行う。
 3. **`/billing` 切替および `stoppedAt` 境界での分割:** `POST {root}/resources/{uid}/billing` による Allowance / Offering 切替時刻または `Allowance.stoppedAt`（もしくは `DELETE` カットオフ時刻）が標準 60 秒区間の内部に落ちた場合、Host はその境界時刻で区間を重複しない連続した部分区間（`[periodStart, boundary)` と `[boundary, periodEnd)` 等）へ分割して記録しなければならない。
    - **イベント計数型 Meter（リクエスト数、操作数、行数、ステップ数、CPU ミリ秒、転送バイト数等）:** 実際に各部分区間内で発生・完了した正確な非負整数イベント数量を該当部分区間へ帰属させなければならない。
    - **時間積算型 Meter（`*-byte-seconds`、`*-mib-seconds`、`*-duration-ms` 等）:** 各部分区間 `[t0, t1)` における実測時間積算値（`ceil(実測サイズ × 区間秒数)` または正確サンプリング積算）を直接帰属させるか、単一の連続区間計測値 `Q > 0` を時間比で整数配分（各有効部分区間へ切り捨て配分した上で、元の `Q` との差額を非ゼロ実効時間を持つ先頭または最大割合の有効部分区間へ 1 単位ずつ配分し、総和が `Q` と一致し、かつアクティブな使用が存在した有効部分区間が丸めによって 0 へ消失しない整数配分）しなければならない。
@@ -28,7 +28,7 @@ hostApi: takoform.com/v1
 
 ## 3. Edge Meter `ExactUrl` 一覧（1.0.0） {#meters}
 
-すべての識別子は末尾スラッシュを含まない完全一致の `ExactUrl` 文字列である。Host は対応する Offering の `prices[].meter` に使用する Meter のみを実装すればよい。
+すべての識別子は末尾スラッシュを含まない完全一致の `ExactUrl` 文字列である。Host は対応する Offering の `components[].meter`（`kind: "metered"`）に使用する Meter のみを実装すればよい。
 
 ### 3.1 Worker 実行・Ingress（`ModuleWorker` / `WorkerDeployment` / `WorkerEndpoint` / `WorkerCustomDomain` / `WorkerCronTrigger`）
 

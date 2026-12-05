@@ -33,18 +33,23 @@ describe("Edge Form human page deploy surface", () => {
     path: "spec/forms/ModuleWorker/0.3.0/index.md",
     sha256: "sha256:" + "a".repeat(64),
   };
+  const frozenMeter = {
+    url: "https://edge.forms.takoform.com/meters/1.0.0/",
+    path: "spec/meters/1.0.0/index.md",
+    sha256: "sha256:" + "c".repeat(64),
+  };
   test("routine site update cannot mint a frozen Form; explicit identity surface can", () => {
     for (const surface of [EDGE_FORM_PAGES_SURFACE, EDGE_V2_FORMS_SURFACE]) {
       const f = pageDependencies();
       f.dependencies.readEdgeFormFreeze = () => ({
         status: "FROZEN",
-        frozen: [frozenForm],
+        frozen: [frozenForm, frozenMeter],
         pending: [],
       });
       f.dependencies.readPublicEdgeV2Forms = () => [];
       f.dependencies.buildEdgeFormPages = ({ publishedForms }) => {
         expect(publishedForms).toEqual(
-          surface === EDGE_V2_FORMS_SURFACE ? [frozenForm] : [],
+          surface === EDGE_V2_FORMS_SURFACE ? [frozenForm, frozenMeter] : [],
         );
         return { routes: ["/"], files: [], digest: "sha256:" + "b".repeat(64) };
       };
@@ -218,6 +223,7 @@ describe("Edge Form human page deploy surface", () => {
     expect(pages[0].covers).toEqual(pages[1].covers);
     expect(new Set(pages[0].covers).size).toBe(pages[0].covers.length);
     expect(pages[0].covers).toContain("scripts/edge-form-pages-vitepress.mjs");
+    expect(pages[0].covers).toContain("spec/meters");
   });
   test("requires an explicit production environment and exact source", () => {
     expect(() =>

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { describe, expect, test } from "bun:test";
 import {
   mkdtempSync,
@@ -9,7 +10,12 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { loadEdgeV2Docs, writeEdgeV2Docs } from "./edge-v2-docs.mjs";
+import {
+  loadEdgeV2Docs,
+  validateEdgeV2PublicationEntries,
+  writeEdgeV2Docs,
+  writeEdgeV2PublicationAssets,
+} from "./edge-v2-docs.mjs";
 
 describe("authored Host API v2 documentation routes", () => {
   test("production selection excludes every pending authored Form and guide before first publication", () => {
@@ -235,6 +241,150 @@ describe("authored Host API v2 documentation routes", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  test("loads, previews, localizes, and publishes versioned Meter specifications alongside Forms", () => {
+    const root = fixtureRoot();
+    const previewDocs = path.join(root, "preview");
+    const publishedDocs = path.join(root, "published");
+    const publishedAssets = path.join(root, "assets");
+    try {
+      const formBody = formSource("ModuleWorker", "1.0.0", "takoform.com/v1");
+      const meterBody = meterSource("1.0.0");
+      write(root, formPath("ModuleWorker", "1.0.0"), formBody);
+      write(root, meterPath("1.0.0"), meterBody);
+      write(
+        root,
+        "spec/guides/index.md",
+        guideSource("Guides", "[Meters](/meters/1.0.0/)"),
+      );
+
+      const loaded = loadEdgeV2Docs(root);
+      expect(loaded.map(({ kind, route }) => ({ kind, route }))).toEqual([
+        { kind: "guide", route: "/v2/" },
+        { kind: "form", route: "/forms/ModuleWorker/1.0.0/" },
+        { kind: "meter", route: "/meters/1.0.0/" },
+      ]);
+
+      const preview = writeEdgeV2Docs({
+        root,
+        docsRoot: previewDocs,
+        sourcePreview: true,
+      });
+      expect(preview.routes).toContain("/meters/1.0.0/");
+      expect(preview.routes).toContain("/ja/meters/1.0.0/");
+      const enPreview = readFileSync(
+        path.join(previewDocs, "meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(enPreview).toContain("Meter specification not formally published");
+      expect(enPreview).not.toMatch(/\bdraft\b/iu);
+      const jaPreview = readFileSync(
+        path.join(previewDocs, "ja/meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(jaPreview).toContain("Meter仕様は未公開");
+      const jaGuide = readFileSync(
+        path.join(previewDocs, "ja/v2/index.md"),
+        "utf8",
+      );
+      expect(jaGuide).toContain("[Meters](/ja/meters/1.0.0/)");
+
+      const formEntry = {
+        url: "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/",
+        path: formPath("ModuleWorker", "1.0.0"),
+        sha256: `sha256:${createHash("sha256").update(formBody).digest("hex")}`,
+      };
+      const meterEntry = {
+        url: "https://edge.forms.takoform.com/meters/1.0.0/",
+        path: meterPath("1.0.0"),
+        sha256: `sha256:${createHash("sha256").update(meterBody).digest("hex")}`,
+      };
+
+      expect(() =>
+        writeEdgeV2Docs({
+          root,
+          docsRoot: path.join(root, "blocked"),
+          selectedForms: [formEntry],
+          sourcePreview: false,
+        }),
+      ).toThrow("published document links to an unpublished Meter");
+
+      const published = writeEdgeV2Docs({
+        root,
+        docsRoot: publishedDocs,
+        selectedForms: [formEntry, meterEntry],
+        sourcePreview: false,
+      });
+      expect(published.routes).toContain("/meters/1.0.0/");
+      expect(published.routes).toContain("/ja/meters/1.0.0/");
+      const enPublished = readFileSync(
+        path.join(publishedDocs, "meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(enPublished).toContain("Version-fixed Meter specification");
+      expect(enPublished).toContain('href="/meters/1.0.0/source.md"');
+      const jaPublished = readFileSync(
+        path.join(publishedDocs, "ja/meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(jaPublished).toContain("版が固定されたMeter仕様");
+      expect(jaPublished).toContain('href="/meters/1.0.0/source.md"');
+
+      writeEdgeV2PublicationAssets({
+        root,
+        outputDirectory: publishedAssets,
+        entries: [formEntry, meterEntry],
+      });
+      expect(
+        readFileSync(
+          path.join(publishedAssets, "meters/1.0.0/source.md"),
+          "utf8",
+        ),
+      ).toBe(meterBody);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("validates Meter routes, hostApi, and publication inventory identities", () => {
+    const badVersion = fixtureRoot();
+    try {
+      write(badVersion, "spec/meters/v1/index.md", meterSource("1.0.0"));
+      expect(() => loadEdgeV2Docs(badVersion)).toThrow(
+        "invalid authored v2 Meter route identity",
+      );
+    } finally {
+      rmSync(badVersion, { recursive: true, force: true });
+    }
+
+    const badHostApi = fixtureRoot();
+    try {
+      write(
+        badHostApi,
+        meterPath("1.0.0"),
+        meterSource("1.0.0", "forms.takoform.com/v2"),
+      );
+      expect(() => loadEdgeV2Docs(badHostApi)).toThrow(
+        "Meter hostApi must be takoform.com/v1",
+      );
+    } finally {
+      rmSync(badHostApi, { recursive: true, force: true });
+    }
+
+    const validMeter = {
+      url: "https://edge.forms.takoform.com/meters/1.0.0/",
+      path: "spec/meters/1.0.0/index.md",
+      sha256: `sha256:${"a".repeat(64)}`,
+    };
+    expect(validateEdgeV2PublicationEntries([validMeter])).toEqual([
+      validMeter,
+    ]);
+    expect(() =>
+      validateEdgeV2PublicationEntries([
+        { ...validMeter, path: "spec/meters/2.0.0/index.md" },
+      ]),
+    ).toThrow("invalid or duplicate Edge Form publication identity");
+  });
 });
 
 function fixtureRoot() {
@@ -243,6 +393,10 @@ function fixtureRoot() {
 
 function formPath(kind, version) {
   return `spec/forms/${kind}/${version}/index.md`;
+}
+
+function meterPath(version) {
+  return `spec/meters/${version}/index.md`;
 }
 
 function defaultHostApi(version) {
@@ -255,6 +409,10 @@ function formSource(
   hostApi = defaultHostApi(version),
 ) {
   return `---\ntitle: ${kind} ${version}\ndescription: Formの説明\nformUrl: https://edge.forms.takoform.com/forms/${kind}/${version}/\nhostApi: ${hostApi}\n---\n\n# ${kind} ${version}\n\n日本語の規範本文。`;
+}
+
+function meterSource(version = "1.0.0", hostApi = "takoform.com/v1") {
+  return `---\ntitle: Edge Meters ${version}\ndescription: Meterの説明\nhostApi: ${hostApi}\n---\n\n# Edge Meters ${version}\n\n日本語のMeter規範本文。`;
 }
 
 function guideSource(title, body = "接続方法を説明する。") {
