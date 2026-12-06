@@ -38,6 +38,7 @@ import {
 } from "./edge-form-freeze.mjs";
 import {
   EDGE_V2_PUBLICATION_ASSET,
+  htmlFileForRoute,
   parseEdgeV2PublicationBytes,
   validateEdgeV2PublicationEntries,
 } from "./edge-v2-docs.mjs";
@@ -903,13 +904,22 @@ export function readEdgeFormPages(
     }
     return;
   }
-  const checks = build.routes.map((route) => ({
-    route,
-    relative: route === "/" ? "index.html" : `${route.slice(1)}index.html`,
-    status: "200",
-  }));
+  const checkedHtml = new Set();
+  const checks = build.routes.map((route) => {
+    const relative = htmlFileForRoute(route);
+    checkedHtml.add(relative);
+    return { route, relative, status: "200" };
+  });
   for (const relative of build.files ?? []) {
-    if (relative === "_headers" || relative.endsWith(".html")) continue;
+    if (relative === "_headers" || relative === "404.html") continue;
+    if (relative.endsWith(".html")) {
+      if (checkedHtml.has(relative)) continue;
+      const route = relative.endsWith("/index.html")
+        ? `/${relative.slice(0, -"index.html".length)}`
+        : `/${relative.slice(0, -".html".length)}`;
+      checks.push({ route, relative, status: "200" });
+      continue;
+    }
     checks.push({
       route: `/${relative.split("/").map(encodeURIComponent).join("/")}`,
       relative,

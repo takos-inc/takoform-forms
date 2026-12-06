@@ -268,3 +268,13 @@ Wave 2 の 7 種は、`0.x` 最新凍結バージョン・Provider 5.0.0 候補�
 - **凍結結果（`48 frozen, 1 pending`）:** [`spec/forms.freeze.json`](../spec/forms.freeze.json) の既存 `0.x` 凍結原本 30 件は一切変更せず、全 18 種の Edge Forms `1.0.0`（`spec/forms/*/1.0.0/index.md`）を append-only で追記し、計 **48 件を凍結**した。
 - **Edge Meters `1.0.0` の未凍結維持:** [`spec/meters/1.0.0/index.md`](../spec/meters/1.0.0/index.md) は Takoform の Draft `settlement.md` と歩調を合わせるため意図的に未凍結（Draft / pending 1 件）のまま維持している。
 - **非公開・非配備の区別:** ローカルの凍結マニフェスト更新は `edge.forms.takoform.com` への公開配備や Host / Provider 対応の主張ではない。
+
+---
+
+## 8. Stage 2: Edge Meters `1.0.0` 安定化・凍結および個別 Meter `ExactUrl` ページ生成（2026-12-06 更新）
+
+2026-12-06 に、[`spec/meters/1.0.0/index.md`](../spec/meters/1.0.0/index.md) の成熟度表記を `版固定の安定仕様（Stable, 2026-12-06 / 凍結済み正規仕様）` へ昇格させ、全 23 種の正規 Meter `ExactUrl`（`https://edge.forms.takoform.com/meters/<slug>/1.0.0`、末尾スラッシュなし）を一切変更せず [`spec/forms.freeze.json`](../spec/forms.freeze.json) へ append-only で追記した。
+
+- **凍結結果（`49 frozen, 0 pending`）:** 既存凍結原本 48 件（`0.x` 30 件 + `1.0.0` Forms 18 件）は一切変更せず、`https://edge.forms.takoform.com/meters/1.0.0/`（`spec/meters/1.0.0/index.md`）を 49 件目として凍結した。
+- **個別 Meter URL の直接 HTTP 200 解決:** サイト生成器（[`scripts/edge-v2-docs.mjs`](../scripts/edge-v2-docs.mjs)・[`scripts/edge-form-pages-vitepress.mjs`](../scripts/edge-form-pages-vitepress.mjs)）および配備後 readback（[`scripts/deploy.mjs`](../scripts/deploy.mjs)）を拡張し、`/meters/1.0.0/` 全文仕様ページに加え、全 23 種の個別 Meter ページを末尾スラッシュなしの正規 `ExactUrl`（`/meters/<slug>/1.0.0` → `meters/<slug>/1.0.0.html`）および末尾スラッシュ付き（`/meters/<slug>/1.0.0/` → `meters/<slug>/1.0.0/index.html`）の双方で Cloudflare Static Assets（`html_handling: "auto-trailing-slash"`）から直接 HTTP 200 配信できるようにした。
+- **非公開・非配備の区別:** ローカルの凍結およびページ生成確認は `edge.forms.takoform.com` への公開配備や Host / Provider 対応の主張ではなく、本番公開は独立した `edge-v2-forms` 配備手順で実施する。
