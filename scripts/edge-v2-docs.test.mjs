@@ -11,7 +11,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
+  edgeV2SidebarItems,
+  htmlFileForRoute,
   loadEdgeV2Docs,
+  parseEdgeMeterCatalog,
   validateEdgeV2PublicationEntries,
   writeEdgeV2Docs,
   writeEdgeV2PublicationAssets,
@@ -384,6 +387,171 @@ describe("authored Host API v2 documentation routes", () => {
         { ...validMeter, path: "spec/meters/2.0.0/index.md" },
       ]),
     ).toThrow("invalid or duplicate Edge Form publication identity");
+  });
+
+  test("generates individual canonical Meter pages and trailing-slash aliases from catalog entries", () => {
+    const root = fixtureRoot();
+    const docsRoot = path.join(root, "published");
+    try {
+      const catalog = `---
+title: Edge Meters 1.0.0
+description: Meterの説明
+hostApi: takoform.com/v1
+---
+
+# Edge Meters 1.0.0
+
+## 2. 共通の集約区間と境界分割規則 {#aggregation}
+
+1. **非負整数数量:** 10進非負整数。
+
+## 3. Edge Meter \`ExactUrl\` 一覧（1.0.0） {#meters}
+
+### 3.1 永続ストレージ（\`EdgeKVNamespace\`）
+
+| 正規 Meter \`ExactUrl\` | 計測単位 | 計測定義 |
+| --- | --- | --- |
+| \`https://edge.forms.takoform.com/meters/kv-reads/1.0.0\` | キー読取件数（\`read\`） | \`get\` 呼出し件数。 |
+| \`https://edge.forms.takoform.com/meters/kv-writes/1.0.0\` | キー書込件数（\`write\`） | \`put\` 呼出し件数。 |
+
+## 4. バージョン固定と非保証 {#compatibility}
+
+各 Meter はバージョン固定である。
+`;
+      write(root, meterPath("1.0.0"), catalog);
+      const entry = {
+        url: "https://edge.forms.takoform.com/meters/1.0.0/",
+        path: meterPath("1.0.0"),
+        sha256: `sha256:${createHash("sha256").update(catalog).digest("hex")}`,
+      };
+      const result = writeEdgeV2Docs({
+        root,
+        docsRoot,
+        selectedForms: [entry],
+        sourcePreview: false,
+      });
+      expect(result.routes).toEqual([
+        "/meters/1.0.0/",
+        "/ja/meters/1.0.0/",
+        "/meters/kv-reads/1.0.0",
+        "/ja/meters/kv-reads/1.0.0",
+        "/meters/kv-writes/1.0.0",
+        "/ja/meters/kv-writes/1.0.0",
+      ]);
+      expect(result.meterAliases).toEqual([
+        {
+          route: "/meters/kv-reads/1.0.0",
+          aliasRoute: "/meters/kv-reads/1.0.0/",
+          sourceHtml: "meters/kv-reads/1.0.0.html",
+          aliasHtml: "meters/kv-reads/1.0.0/index.html",
+        },
+        {
+          route: "/ja/meters/kv-reads/1.0.0",
+          aliasRoute: "/ja/meters/kv-reads/1.0.0/",
+          sourceHtml: "ja/meters/kv-reads/1.0.0.html",
+          aliasHtml: "ja/meters/kv-reads/1.0.0/index.html",
+        },
+        {
+          route: "/meters/kv-writes/1.0.0",
+          aliasRoute: "/meters/kv-writes/1.0.0/",
+          sourceHtml: "meters/kv-writes/1.0.0.html",
+          aliasHtml: "meters/kv-writes/1.0.0/index.html",
+        },
+        {
+          route: "/ja/meters/kv-writes/1.0.0",
+          aliasRoute: "/ja/meters/kv-writes/1.0.0/",
+          sourceHtml: "ja/meters/kv-writes/1.0.0.html",
+          aliasHtml: "ja/meters/kv-writes/1.0.0/index.html",
+        },
+      ]);
+      expect(htmlFileForRoute("/")).toBe("index.html");
+      expect(htmlFileForRoute("/meters/1.0.0/")).toBe(
+        "meters/1.0.0/index.html",
+      );
+      expect(htmlFileForRoute("/meters/kv-reads/1.0.0")).toBe(
+        "meters/kv-reads/1.0.0.html",
+      );
+      expect(edgeV2SidebarItems(result.entries, "en")).toEqual([
+        { text: "Edge Meters 1.0.0", link: "/meters/1.0.0/" },
+        { text: "kv-reads 1.0.0", link: "/meters/kv-reads/1.0.0" },
+        { text: "kv-writes 1.0.0", link: "/meters/kv-writes/1.0.0" },
+      ]);
+      expect(edgeV2SidebarItems(result.entries, "ja")).toEqual([
+        { text: "Edge Meters 1.0.0", link: "/ja/meters/1.0.0/" },
+        { text: "kv-reads 1.0.0", link: "/ja/meters/kv-reads/1.0.0" },
+        { text: "kv-writes 1.0.0", link: "/ja/meters/kv-writes/1.0.0" },
+      ]);
+
+      const enCatalog = readFileSync(
+        path.join(docsRoot, "meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(enCatalog).toContain(
+        "[`https://edge.forms.takoform.com/meters/kv-reads/1.0.0`](/meters/kv-reads/1.0.0)",
+      );
+      const jaCatalog = readFileSync(
+        path.join(docsRoot, "ja/meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(jaCatalog).toContain(
+        "[`https://edge.forms.takoform.com/meters/kv-reads/1.0.0`](/ja/meters/kv-reads/1.0.0)",
+      );
+
+      const enMeter = readFileSync(
+        path.join(docsRoot, "meters/kv-reads/1.0.0.md"),
+        "utf8",
+      );
+      expect(enMeter).toContain(
+        "`https://edge.forms.takoform.com/meters/kv-reads/1.0.0`",
+      );
+      expect(enMeter).toContain("キー読取件数（`read`）");
+      expect(enMeter).toContain("`get` 呼出し件数。");
+      expect(enMeter).toContain("10進非負整数。");
+      expect(enMeter).toContain("[Edge Meters 1.0.0](/meters/1.0.0/)");
+      expect(enMeter).toContain('href="/meters/1.0.0/source.md"');
+
+      const jaMeter = readFileSync(
+        path.join(docsRoot, "ja/meters/kv-reads/1.0.0.md"),
+        "utf8",
+      );
+      expect(jaMeter).toContain("[Edge Meters 1.0.0](/ja/meters/1.0.0/)");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects malformed, mismatched-version, and duplicate Meter ExactUrls and parses all 23 repository meters", () => {
+    const base = `---\ntitle: Edge Meters 1.0.0\ndescription: Meterの説明\nhostApi: takoform.com/v1\n---\n\n# Edge Meters 1.0.0\n\n`;
+    expect(() =>
+      parseEdgeMeterCatalog(
+        `${base}| \`https://edge.forms.takoform.com/meters/kv-reads/1.0.0/\` | read | trailing slash |\n`,
+        { route: "/meters/1.0.0/", file: "spec/meters/1.0.0/index.md" },
+      ),
+    ).toThrow("invalid Meter ExactUrl");
+    expect(() =>
+      parseEdgeMeterCatalog(
+        `${base}| \`https://edge.forms.takoform.com/meters/kv-reads/2.0.0\` | read | wrong version |\n`,
+        { route: "/meters/1.0.0/", file: "spec/meters/1.0.0/index.md" },
+      ),
+    ).toThrow("does not match catalog 1.0.0");
+    expect(() =>
+      parseEdgeMeterCatalog(
+        `${base}| \`https://edge.forms.takoform.com/meters/kv-reads/1.0.0\` | read | first |\n| \`https://edge.forms.takoform.com/meters/kv-reads/1.0.0\` | read | second |\n`,
+        { route: "/meters/1.0.0/", file: "spec/meters/1.0.0/index.md" },
+      ),
+    ).toThrow("duplicate Meter slug");
+
+    const repoMeters = loadEdgeV2Docs(path.resolve(".")).find(
+      (entry) => entry.route === "/meters/1.0.0/",
+    )?.meters;
+    expect(repoMeters).toHaveLength(23);
+    for (const meter of repoMeters) {
+      expect(meter.exactUrl).toBe(
+        `https://edge.forms.takoform.com/meters/${meter.slug}/1.0.0`,
+      );
+      expect(meter.exactUrl.endsWith("/")).toBe(false);
+      expect(meter.aggregationBody).toContain("60 秒");
+    }
   });
 });
 

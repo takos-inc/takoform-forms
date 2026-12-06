@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import {
   edgeV2SidebarItems,
+  htmlFileForRoute,
   loadEdgeV2Docs,
   writeEdgeV2Docs,
   writeEdgeV2PublicationAssets,
@@ -328,6 +329,11 @@ export function renderVitePressPages({
       throw new Error(
         `VitePress build failed:\n${result.stderr}\n${result.stdout}`,
       );
+    for (const alias of v2Docs.meterAliases ?? []) {
+      const destination = path.join(outputDirectory, alias.aliasHtml);
+      mkdirSync(path.dirname(destination), { recursive: true });
+      copyFileSync(path.join(outputDirectory, alias.sourceHtml), destination);
+    }
     writeFileSync(
       path.join(outputDirectory, "robots.txt"),
       sourcePreview
@@ -776,8 +782,8 @@ function headersFor(outputDirectory, routes) {
   // bytes, never arbitrary inline scripts. Styles include Shiki/runtime styles.
   const hashes = new Set();
   for (const file of [
-    ...routes.map((route) => `${route}index.html`),
-    "/404.html",
+    ...routes.map((route) => htmlFileForRoute(route)),
+    "404.html",
   ]) {
     const html = readFileSync(path.join(outputDirectory, file), "utf8");
     for (const [, attributes, script] of html.matchAll(

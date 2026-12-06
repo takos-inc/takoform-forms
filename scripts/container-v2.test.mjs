@@ -298,7 +298,14 @@ describe("candidate source and native qualification boundaries", () => {
         sourcePreview: true,
       });
       expect(preview.routes).toEqual(
-        docs.flatMap((entry) => [entry.route, `/ja${entry.route}`]),
+        docs.flatMap((entry) => [
+          entry.route,
+          `/ja${entry.route}`,
+          ...(entry.meters ?? []).flatMap((meter) => [
+            meter.route,
+            `/ja${meter.route}`,
+          ]),
+        ]),
       );
       const frozen = writeEdgeV2Docs({
         root,
@@ -312,12 +319,17 @@ describe("candidate source and native qualification boundaries", () => {
           .sort(),
       ).toEqual(
         frozenUrls
+          .filter((url) => new URL(url).pathname.startsWith("/forms/"))
           .flatMap((url) => {
             const route = new URL(url).pathname;
             return [route, `/ja${route}`];
           })
           .sort(),
       );
+      expect(frozen.routes).toContain("/meters/1.0.0/");
+      expect(frozen.routes).toContain("/ja/meters/1.0.0/");
+      expect(frozen.routes).toContain("/meters/kv-reads/1.0.0");
+      expect(frozen.routes).toContain("/ja/meters/kv-reads/1.0.0");
       expect(
         readFileSync(
           path.join(temporary, "preview/forms/Container/0.1.0/index.md"),

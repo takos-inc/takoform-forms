@@ -157,6 +157,72 @@ describe("Edge Form human page deploy surface", () => {
       rmSync(temporary, { recursive: true, force: true });
     }
   });
+  test("verifies non-trailing-slash Meter ExactUrls and trailing-slash HTML aliases directly", () => {
+    const temporary = mkdtempSync(path.join(tmpdir(), "edge-meter-readback-"));
+    const assetsDirectory = path.join(temporary, "assets");
+    mkdirSync(path.join(assetsDirectory, "meters/1.0.0"), { recursive: true });
+    mkdirSync(path.join(assetsDirectory, "meters/kv-reads/1.0.0"), {
+      recursive: true,
+    });
+    const contents = {
+      "meters/1.0.0/index.html": "catalog html",
+      "meters/kv-reads/1.0.0.html": "kv-reads exact html",
+      "meters/kv-reads/1.0.0/index.html": "kv-reads exact html",
+      "404.html": "not found",
+    };
+    for (const [relative, body] of Object.entries(contents))
+      writeFileSync(path.join(assetsDirectory, relative), body);
+    const requested = [];
+    try {
+      readEdgeFormPages(
+        {
+          stderr() {},
+          runReadOnly(command, args) {
+            expect(command).toBe("curl");
+            expect(args).not.toContain("--location");
+            expect(args).not.toContain("-L");
+            const url = args.at(-1);
+            requested.push(url);
+            const map = {
+              "https://edge.forms.takoform.com/meters/1.0.0/": [
+                "200",
+                contents["meters/1.0.0/index.html"],
+              ],
+              "https://edge.forms.takoform.com/meters/kv-reads/1.0.0": [
+                "200",
+                contents["meters/kv-reads/1.0.0.html"],
+              ],
+              "https://edge.forms.takoform.com/meters/kv-reads/1.0.0/": [
+                "200",
+                contents["meters/kv-reads/1.0.0/index.html"],
+              ],
+              "https://edge.forms.takoform.com/__missing-form-page__": [
+                "404",
+                contents["404.html"],
+              ],
+            };
+            const [status, body] = map[url];
+            writeFileSync(args[args.indexOf("--output") + 1], body);
+            return { exitCode: 0, stdout: status, stderr: "" };
+          },
+        },
+        {
+          routes: ["/meters/1.0.0/", "/meters/kv-reads/1.0.0"],
+          files: Object.keys(contents),
+        },
+        assetsDirectory,
+        true,
+      );
+      expect(requested).toEqual([
+        "https://edge.forms.takoform.com/meters/1.0.0/",
+        "https://edge.forms.takoform.com/meters/kv-reads/1.0.0",
+        "https://edge.forms.takoform.com/meters/kv-reads/1.0.0/",
+        "https://edge.forms.takoform.com/__missing-form-page__",
+      ]);
+    } finally {
+      rmSync(temporary, { recursive: true, force: true });
+    }
+  });
   test("root readback rejects matching HTML with missing CSP after an upload", () => {
     const temporary = mkdtempSync(path.join(tmpdir(), "edge-header-readback-"));
     const assetsDirectory = path.join(temporary, "assets");

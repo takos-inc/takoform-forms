@@ -5,7 +5,16 @@ import path from "node:path";
 export const EDGE_V2_PUBLICATION_ASSET = "_edge-forms-publication.json";
 const formRoute = /^\/forms\/([A-Za-z][A-Za-z0-9]*)\/(\d+\.\d+\.\d+)\/$/u;
 const meterRoute = /^\/meters\/(\d+\.\d+\.\d+)\/$/u;
+const meterExactUrl =
+  /^`(https:\/\/edge\.forms\.takoform\.com\/meters\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(\d+\.\d+\.\d+))`$/u;
 const digest = /^sha256:[a-f0-9]{64}$/u;
+
+export function htmlFileForRoute(route) {
+  if (route === "/") return "index.html";
+  return route.endsWith("/")
+    ? `${route.slice(1)}index.html`
+    : `${route.slice(1)}.html`;
+}
 
 const FORM_PUBLICATION_NOTICE = `::: warning Form specification not formally published
 This authored Form specification is not a formally published Form release. Host and provider support are separate and are not implied here.
@@ -80,7 +89,17 @@ export function loadEdgeV2Docs(root) {
               ? "/"
               : `/v2/${guideMatch[1]}/`;
     validateAuthoredDocument({ source, route, kind, file });
-    entries.push({ file, route, source, kind });
+    const meters =
+      kind === "meter"
+        ? parseEdgeMeterCatalog(source, { route, file })
+        : undefined;
+    entries.push({
+      file,
+      route,
+      source,
+      kind,
+      ...(meters ? { meters } : {}),
+    });
   }
   entries.sort((left, right) => {
     if (left.kind !== right.kind)
@@ -132,8 +151,13 @@ export function writeEdgeV2Docs({
   }
   const occupied = new Set(existingRoutes.map(normalizeRoute));
   const routes = [];
+  const meterAliases = [];
   for (const entry of entries) {
     const sourceRoute = entry.route;
+    const preparedSource =
+      entry.kind === "meter"
+        ? linkifyMeterCatalogUrls(entry.source, entry.meters)
+        : entry.source;
     for (const locale of ["en", "ja"]) {
       const route = `${locale === "ja" ? "/ja" : ""}${sourceRoute}`;
       const normalized = normalizeRoute(route);
@@ -145,45 +169,57 @@ export function writeEdgeV2Docs({
       const relative = route.replace(/^\//u, "");
       const directory = path.join(docsRoot, relative);
       mkdirSync(directory, { recursive: true });
-      const notices = [];
-      if (locale === "en")
-        notices.push(`::: info Japanese source
-The original specification and guide are authored in Japanese. The Japanese route contains the same source text; this English route is a reading aid, not a separate translation or an implementation-availability claim.
-:::`);
-      if (entry.kind === "form")
-        notices.push(
-          sourcePreview
-            ? locale === "ja"
-              ? FORM_PUBLICATION_NOTICE_JA
-              : FORM_PUBLICATION_NOTICE
-            : (locale === "ja"
-                ? FORM_PUBLISHED_NOTICE_JA
-                : FORM_PUBLISHED_NOTICE
-              ).replace("__SOURCE_URL__", `${entry.route}source.md`),
-        );
-      else if (entry.kind === "meter")
-        notices.push(
-          sourcePreview
-            ? locale === "ja"
-              ? METER_PUBLICATION_NOTICE_JA
-              : METER_PUBLICATION_NOTICE
-            : (locale === "ja"
-                ? METER_PUBLISHED_NOTICE_JA
-                : METER_PUBLISHED_NOTICE
-              ).replace("__SOURCE_URL__", `${entry.route}source.md`),
-        );
+      const notices = buildDocNotices({
+        kind: entry.kind,
+        route: entry.route,
+        locale,
+        sourcePreview,
+      });
       const localizedSource =
         locale === "ja"
-          ? localizeInternalMarkdownLinks(entry.source)
-          : entry.source;
+          ? localizeInternalMarkdownLinks(preparedSource)
+          : preparedSource;
       writeFileSync(
         path.join(directory, "index.md"),
         withNotices(localizedSource, notices),
       );
       routes.push(route);
     }
+    for (const meter of entry.meters ?? []) {
+      const meterSource = renderMeterItemMarkdown(meter);
+      for (const locale of ["en", "ja"]) {
+        const route = `${locale === "ja" ? "/ja" : ""}${meter.route}`;
+        const normalized = normalizeRoute(route);
+        if (occupied.has(normalized))
+          throw new Error(
+            `authored v2 documentation route collision: ${route}`,
+          );
+        occupied.add(normalized);
+        const relative = route.replace(/^\//u, "");
+        const filePath = path.join(docsRoot, `${relative}.md`);
+        mkdirSync(path.dirname(filePath), { recursive: true });
+        const notices = buildDocNotices({
+          kind: "meter",
+          route: entry.route,
+          locale,
+          sourcePreview,
+        });
+        const localizedSource =
+          locale === "ja"
+            ? localizeInternalMarkdownLinks(meterSource)
+            : meterSource;
+        writeFileSync(filePath, withNotices(localizedSource, notices));
+        routes.push(route);
+        meterAliases.push({
+          route,
+          aliasRoute: `${route}/`,
+          sourceHtml: `${relative}.html`,
+          aliasHtml: `${relative}/index.html`,
+        });
+      }
+    }
   }
-  return { entries, routes };
+  return { entries, routes, meterAliases };
 }
 
 /** Publisher-local deployment inventory, not a Takoform API or Form identity. */
@@ -272,11 +308,167 @@ export function writeEdgeV2PublicationAssets({
 
 export function edgeV2SidebarItems(entries, locale = "en") {
   const ja = locale === "ja";
-  const routeFor = (entry) => `${ja ? "/ja" : ""}${entry.route}`;
-  return entries.map((entry) => ({
-    text: documentTitle(entry.source, entry),
-    link: routeFor(entry),
-  }));
+  const routeFor = (route) => `${ja ? "/ja" : ""}${route}`;
+  return entries.flatMap((entry) => [
+    {
+      text: documentTitle(entry.source, entry),
+      link: routeFor(entry.route),
+    },
+    ...(entry.meters ?? []).map((meter) => ({
+      text: `${meter.slug} ${meter.version}`,
+      link: routeFor(meter.route),
+    })),
+  ]);
+}
+
+function buildDocNotices({ kind, route, locale, sourcePreview }) {
+  const notices = [];
+  if (locale === "en")
+    notices.push(`::: info Japanese source
+The original specification and guide are authored in Japanese. The Japanese route contains the same source text; this English route is a reading aid, not a separate translation or an implementation-availability claim.
+:::`);
+  if (kind === "form")
+    notices.push(
+      sourcePreview
+        ? locale === "ja"
+          ? FORM_PUBLICATION_NOTICE_JA
+          : FORM_PUBLICATION_NOTICE
+        : (locale === "ja"
+            ? FORM_PUBLISHED_NOTICE_JA
+            : FORM_PUBLISHED_NOTICE
+          ).replace("__SOURCE_URL__", `${route}source.md`),
+    );
+  else if (kind === "meter")
+    notices.push(
+      sourcePreview
+        ? locale === "ja"
+          ? METER_PUBLICATION_NOTICE_JA
+          : METER_PUBLICATION_NOTICE
+        : (locale === "ja"
+            ? METER_PUBLISHED_NOTICE_JA
+            : METER_PUBLISHED_NOTICE
+          ).replace("__SOURCE_URL__", `${route}source.md`),
+    );
+  return notices;
+}
+
+/** Parse versioned Meter ExactUrl entries from an authored Edge Meters catalog. */
+export function parseEdgeMeterCatalog(source, { route, file }) {
+  const catalogMatch = meterRoute.exec(route);
+  if (!catalogMatch)
+    throw new Error(`invalid Meter route version: ${route} (${file})`);
+  const version = catalogMatch[1];
+  const body = source.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u, "");
+  const aggregationBody = extractSectionBody(body, "aggregation");
+  const compatibilityBody = extractSectionBody(body, "compatibility");
+  const meters = [];
+  const seenSlugs = new Set();
+  let currentCategory = "";
+  for (const rawLine of body.split(/\r?\n/u)) {
+    const line = rawLine.trim();
+    const heading = line.match(
+      /^###\s+(?:\d+(?:\.\d+)*\.?\s+)?(.+?)(?:\s*\{#[^}]+\})?\s*$/u,
+    );
+    if (heading) {
+      currentCategory = heading[1].trim();
+      continue;
+    }
+    const row = line.match(
+      /^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/u,
+    );
+    if (!row || !row[1].includes("https://edge.forms.takoform.com/meters/"))
+      continue;
+    const urlMatch = meterExactUrl.exec(row[1].trim());
+    if (!urlMatch)
+      throw new Error(`invalid Meter ExactUrl in ${file}: ${row[1].trim()}`);
+    const [, exactUrl, slug, rowVersion] = urlMatch;
+    if (rowVersion !== version)
+      throw new Error(
+        `Meter ExactUrl version ${rowVersion} does not match catalog ${version} in ${file}: ${exactUrl}`,
+      );
+    if (seenSlugs.has(slug))
+      throw new Error(`duplicate Meter slug ${slug} in ${file}`);
+    const unit = row[2].trim();
+    const definition = row[3].trim();
+    if (!unit || !definition)
+      throw new Error(`incomplete Meter row for ${exactUrl} in ${file}`);
+    seenSlugs.add(slug);
+    meters.push({
+      slug,
+      version,
+      exactUrl,
+      route: `/meters/${slug}/${version}`,
+      trailingSlashRoute: `/meters/${slug}/${version}/`,
+      catalogRoute: route,
+      category: currentCategory,
+      unit,
+      definition,
+      aggregationBody,
+      compatibilityBody,
+    });
+  }
+  return meters;
+}
+
+function extractSectionBody(body, anchor) {
+  const lines = body.split(/\r?\n/u);
+  const startPattern = new RegExp(`^##\\s+.*\\{#${anchor}\\}\\s*$`, "u");
+  const startIndex = lines.findIndex((line) => startPattern.test(line.trim()));
+  if (startIndex === -1) return "";
+  const collected = [];
+  for (let i = startIndex + 1; i < lines.length; i++) {
+    if (/^##\s+/u.test(lines[i])) break;
+    collected.push(lines[i]);
+  }
+  return collected.join("\n").trim();
+}
+
+function linkifyMeterCatalogUrls(source, meters) {
+  if (!meters?.length) return source;
+  let linked = source;
+  for (const meter of meters) {
+    linked = linked.replaceAll(
+      `| \`${meter.exactUrl}\` |`,
+      `| [\`${meter.exactUrl}\`](${meter.route}) |`,
+    );
+  }
+  return linked;
+}
+
+function renderMeterItemMarkdown(meter) {
+  const plainUnit = meter.unit.replaceAll("`", "");
+  const title = `${meter.slug} ${meter.version}`;
+  const description = `Edge Meter ${meter.slug} ${meter.version}（${plainUnit}）の正規仕様。正規 ExactUrl: ${meter.exactUrl}。`;
+  const rows = [
+    `| 正規 Meter \`ExactUrl\` | \`${meter.exactUrl}\` |`,
+    `| バージョン | \`${meter.version}\` |`,
+    ...(meter.category ? [`| カテゴリ | ${meter.category} |`] : []),
+    `| 計測単位 | ${meter.unit} |`,
+    `| 規範仕様カタログ | [Edge Meters ${meter.version}](${meter.catalogRoute}) |`,
+  ].join("\n");
+  const aggregation = meter.aggregationBody
+    ? `\n\n## 共通の集約区間と境界分割規則 {#aggregation}\n\n${meter.aggregationBody}`
+    : "";
+  const compatibility = meter.compatibilityBody
+    ? `\n\n## バージョン固定と非保証 {#compatibility}\n\n${meter.compatibilityBody}`
+    : "";
+  return `---
+title: ${JSON.stringify(title)}
+description: ${JSON.stringify(description)}
+---
+
+# Edge Meter: \`${meter.slug}\` (\`${meter.version}\`)
+
+| 項目 | 値 |
+| --- | --- |
+${rows}
+
+## 計測定義 {#definition}
+
+${meter.definition}
+
+本識別子は末尾スラッシュを含まない完全一致の \`ExactUrl\` であり、通貨・単価・課金精度・税・無料枠・支払い手段は定義しない。すべての Meter 定義と規範本文は [Edge Meters ${meter.version}](${meter.catalogRoute}) を参照すること。${aggregation}${compatibility}
+`;
 }
 
 function documentTitle(source, entry) {
@@ -316,6 +508,7 @@ function validateAuthoredDocument({ source, route, kind, file }) {
       throw new Error(
         `Meter hostApi must be takoform.com/v1 for ${route}: ${file}`,
       );
+    parseEdgeMeterCatalog(source, { route, file });
   }
   for (const match of body.matchAll(
     /^(`{3,}|~{3,})json[^\n]*\n([\s\S]*?)\n\1\s*$/gmu,

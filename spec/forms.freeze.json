@@ -240,6 +240,11 @@
       "url": "https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/",
       "path": "spec/forms/WorkerVersion/1.0.0/index.md",
       "sha256": "sha256:f6eeeca2581ac77b12ea2590a83b0cd4cdb1b55a46803648b8c520bc2b163dd6"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/meters/1.0.0/",
+      "path": "spec/meters/1.0.0/index.md",
+      "sha256": "sha256:b6fa1d1e412e5aaa0fd511b11c6c0c678124998444a70e1c84a14eef1a4e51fa"
     }
   ]
 }

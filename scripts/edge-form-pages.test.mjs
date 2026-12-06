@@ -26,7 +26,7 @@ import {
 } from "./edge-form-pages.mjs";
 import { verifyEdgeFormFreeze } from "./edge-form-freeze.mjs";
 import { derivePublicationPlan } from "./form-publication.mjs";
-import { loadEdgeV2Docs } from "./edge-v2-docs.mjs";
+import { htmlFileForRoute, loadEdgeV2Docs } from "./edge-v2-docs.mjs";
 import { renderVitePressPages } from "./edge-form-pages-vitepress.mjs";
 import { renderForSearch, tokenize } from "../site/.vitepress/search.mjs";
 
@@ -42,6 +42,8 @@ describe("publisher-owned Edge Form pages", () => {
       requireFrozen: true,
     });
     expect(freeze.status).toBe("FROZEN");
+    expect(freeze.frozen).toHaveLength(49);
+    expect(freeze.pending).toEqual([]);
     const output = mkdtempSync(path.join(tmpdir(), "edge-v2-frozen-build-"));
     try {
       const build = buildEdgeFormPages({
@@ -57,6 +59,8 @@ describe("publisher-owned Edge Form pages", () => {
       expect(build.routes).toContain("/forms/ModuleWorker/0.1.0/");
       expect(build.routes).toContain("/forms/ModuleWorker/0.3.0/");
       expect(build.routes).toContain("/ja/forms/ModuleWorker/0.3.0/");
+      expect(build.routes).toContain("/meters/1.0.0/");
+      expect(build.routes).toContain("/ja/meters/1.0.0/");
       expect(
         readFileSync(path.join(output, "forms/ModuleWorker/0.3.0/source.md")),
       ).toEqual(readFileSync("spec/forms/ModuleWorker/0.3.0/index.md"));
@@ -66,6 +70,41 @@ describe("publisher-owned Edge Form pages", () => {
           "utf8",
         ),
       ).toContain("ModuleWorker 0.3.0");
+      expect(readFileSync(path.join(output, "meters/1.0.0/source.md"))).toEqual(
+        readFileSync("spec/meters/1.0.0/index.md"),
+      );
+      expect(
+        readFileSync(path.join(output, "meters/1.0.0/index.html"), "utf8"),
+      ).toContain("Edge Meters 1.0.0");
+
+      const meters = loadEdgeV2Docs(root).find(
+        (entry) => entry.route === "/meters/1.0.0/",
+      ).meters;
+      expect(meters).toHaveLength(23);
+      const sitemap = readFileSync(path.join(output, "sitemap.xml"), "utf8");
+      for (const meter of meters) {
+        expect(build.routes).toContain(meter.route);
+        expect(build.routes).toContain(`/ja${meter.route}`);
+        expect(sitemap).toContain(`<loc>${meter.exactUrl}</loc>`);
+        for (const prefix of ["", "ja/"]) {
+          const canonicalFile = path.join(
+            output,
+            `${prefix}meters/${meter.slug}/1.0.0.html`,
+          );
+          const trailingSlashFile = path.join(
+            output,
+            `${prefix}meters/${meter.slug}/1.0.0/index.html`,
+          );
+          const html = readFileSync(canonicalFile, "utf8");
+          expect(readFileSync(trailingSlashFile, "utf8")).toBe(html);
+          expect(html).toContain(meter.exactUrl);
+          expect(html).toContain(
+            `rel="canonical" href="${EDGE_FORM_PAGES_ORIGIN}/${prefix}meters/${meter.slug}/1.0.0"`,
+          );
+          expect(html).toContain(`href="/${prefix}meters/1.0.0/"`);
+          expect(html).toContain("60 秒");
+        }
+      }
     } finally {
       rmSync(output, { recursive: true, force: true });
     }
@@ -131,17 +170,30 @@ describe("publisher-owned Edge Form pages", () => {
           `/forms/${form.formRef.kind}/${form.formRef.definitionVersion}/`,
           `/ja/forms/${form.formRef.kind}/${form.formRef.definitionVersion}/`,
         ]),
-        ...authoredEntries.flatMap(({ route }) => [route, `/ja${route}`]),
+        ...authoredEntries.flatMap((entry) => [
+          entry.route,
+          `/ja${entry.route}`,
+          ...(entry.meters ?? []).flatMap((meter) => [
+            meter.route,
+            `/ja${meter.route}`,
+          ]),
+        ]),
       ]);
-      const htmlRoutes = tree(output)
-        .filter((relative) => relative.endsWith("index.html"))
-        .map((relative) =>
-          relative === "index.html"
-            ? "/"
-            : `/${relative.replace(/index\.html$/u, "")}`,
-        )
-        .sort();
-      expect(htmlRoutes).toEqual([...expectedRoutes].sort());
+      const expectedMeterAliasFiles = authoredEntries.flatMap((entry) =>
+        (entry.meters ?? []).flatMap((meter) => [
+          `${meter.route.slice(1)}/index.html`,
+          `ja${meter.route}/index.html`,
+        ]),
+      );
+      const expectedHtmlFiles = new Set([
+        "404.html",
+        ...[...expectedRoutes].map(htmlFileForRoute),
+        ...expectedMeterAliasFiles,
+      ]);
+      const actualHtmlFiles = tree(output).filter((relative) =>
+        relative.endsWith(".html"),
+      );
+      expect(actualHtmlFiles.sort()).toEqual([...expectedHtmlFiles].sort());
       expect(report.routeCount).toBe(expectedRoutes.size);
       for (const relative of tree(output).filter((entry) =>
         entry.endsWith(".html"),

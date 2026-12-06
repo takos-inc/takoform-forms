@@ -1,6 +1,6 @@
 ---
 title: Edge Meters 1.0.0
-description: Takoform v1 Settlement Profile 向けに Edge Forms 1.0.0 の利用量を計測する中立な Meter ExactUrl 候補仕様。
+description: Takoform v1 Settlement Profile 向けに Edge Forms 1.0.0 の利用量を計測する中立な Meter ExactUrl 正規仕様。
 hostApi: takoform.com/v1
 ---
 
@@ -10,7 +10,7 @@ hostApi: takoform.com/v1
 
 本書は、[Takoform v1 Settlement Profile](https://takoform.com/spec/v1/settlement) および [Takoform v1 Authoring Contracts 第 4 節](https://takoform.com/spec/v1/authoring#4-authoring-meters) に準拠し、Edge Forms 1.0.0 が消費する計算・ストレージ・通信・メッセージングの物理的または論理的利用量を計測する正規 Meter `ExactUrl` 群を定める。
 
-- 状態：**未凍結の候補仕様（Draft candidate）**。本文書の存在・公開は、特定の Host または Provider の対応・稼働・公開を主張しない。
+- 状態：**版固定の安定仕様（Stable, 2026-12-06 / 凍結済み正規仕様）**。本文書の存在・公開は、特定の Host または Provider の対応・稼働・公開を主張しない。
 - ライセンス：MIT License（リポジトリ直下の `LICENSE` に従う）。
 - 本仕様は「何を・どのように非負整数として計測するか」のみを定義し、通貨、単価、課金精度、税、無料枠、または支払い手段は一切定義しない（それらは各 Host の `Offering` が独立して宣言する）。
 - 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」は規範要件を表す。

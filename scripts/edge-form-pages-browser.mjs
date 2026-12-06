@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildEdgeFormSourcePreview } from "./edge-form-pages.mjs";
-import { loadEdgeV2Docs } from "./edge-v2-docs.mjs";
+import { htmlFileForRoute, loadEdgeV2Docs } from "./edge-v2-docs.mjs";
 import { derivePublicationPlan } from "./form-publication.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -62,11 +62,18 @@ if (sourcePreview) {
           `${prefix}/forms/${form.formRef.kind}/${form.formRef.definitionVersion}/`,
       );
     }),
-    ...authored.flatMap((entry) => [entry.route, `/ja${entry.route}`]),
+    ...authored.flatMap((entry) => [
+      entry.route,
+      `/ja${entry.route}`,
+      ...(entry.meters ?? []).flatMap((meter) => [
+        meter.route,
+        `/ja${meter.route}`,
+      ]),
+    ]),
   ]);
   const files = inventory(previewDirectory);
   for (const route of routes) {
-    const page = route === "/" ? "index.html" : `${route.slice(1)}index.html`;
+    const page = htmlFileForRoute(route);
     if (!files.includes(page))
       throw new Error(`source preview route has no built file: ${route}`);
   }
@@ -130,6 +137,10 @@ const authoredRoutes = new Set(
     ? loadEdgeV2Docs(root).flatMap((entry) => [
         entry.route,
         `/ja${entry.route}`,
+        ...(entry.meters ?? []).flatMap((meter) => [
+          meter.route,
+          `/ja${meter.route}`,
+        ]),
       ])
     : [],
 );
@@ -137,7 +148,9 @@ const server = createServer((request, response) => {
   const route = new URL(request.url, "http://localhost").pathname;
   const relative = route.endsWith("/")
     ? `${route.slice(1)}index.html`
-    : route.slice(1);
+    : build.files.includes(route.slice(1))
+      ? route.slice(1)
+      : `${route.slice(1)}.html`;
   const found = build.files.includes(relative) && relative !== "_headers";
   response.writeHead(found ? 200 : 404, {
     ...headers,
