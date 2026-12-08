@@ -7,11 +7,11 @@ for source, verification and publication work.
 
 | Start here | What it covers |
 | --- | --- |
-| [Form guide](../spec/guides/index.md) | Choose a resource and follow its exact Host API v2 specification. |
-| [Use a Host](../spec/guides/use-host.md) | Support, Offering selection, operations and uncertain responses. |
-| [Terraform and OpenTofu](../spec/guides/providers.md) | Provider scope, exact version checks and composition. |
-| [Migration](../spec/guides/migration.md) | Existing v1 identities and state versus new URL-identified Forms. |
-| [Form inventory](../forms/README.md) | Individual v2 source documents, selected v1 packages and retained history. |
+| [Form and Meter guide](../spec/guides/index.md) | Choose from the 18 Edge Forms `1.0.0` and 23 Edge Meters `1.0.0` for Takoform v1 (`takoform.com/v1`). |
+| [Use a Host](../spec/guides/use-host.md) | Discovery (`/.well-known/takoform`), Forms catalog, Offerings, operations and uncertain responses. |
+| [Terraform and OpenTofu](../spec/guides/providers.md) | Published `takos-inc/edge` and `takos-inc/takoform` (`v1.0.0`) providers, HCL examples and unified `TAKOFORM_*` env vars. |
+| [Migration](../spec/guides/migration.md) | Retained historical Host API v1 packages and `0.x` (legacy Host API v2) specs versus Takoform v1 (`1.0.0`). |
+| [Form inventory](../forms/README.md) | Historical `0.x` source documents, selected v1 packages and retained history. |
 
 The public reference is [edge.forms.takoform.com](https://edge.forms.takoform.com/).
 The repository's frozen sources, a successful local build and a Host's support
@@ -45,7 +45,7 @@ before using a contract.
 
 | Source or output | Role |
 | --- | --- |
-| `spec/forms/<Kind>/<version>/index.md` | Japanese normative source for each Host API v2 Form. The exact bytes are anchored by `spec/forms.freeze.json`; do not edit a frozen identity. |
+| `spec/forms/<Kind>/<version>/index.md`, `spec/meters/<version>/index.md` | Japanese normative source for Edge Forms (`1.0.0` for `takoform.com/v1` and retained `0.x` for legacy `forms.takoform.com/v2`) and Edge Meters (`1.0.0`). Exact bytes are anchored by `spec/forms.freeze.json`; do not edit a frozen identity. |
 | `spec/guides/` | Explanatory reader guides. These may change without allocating another Form version. |
 | `internal/` and `cmd/current-form-source` | Go authoring and selection of v1 Form, Interface and Binding candidates. |
 | `forms/candidates/`, `interfaces/candidates/`, `bindings/candidates/` | Generated selected v1 candidate output, checked by `check:generation`. |
@@ -68,7 +68,7 @@ See [local setup](../README.md#work-locally).
 ## Candidate and design notes
 
 These describe development work, not additional released Forms or Host support.
-Host API v2 specifications are linked above; v1 proposals do not amend them.
+Authored Form and Meter specifications are linked above; v1 proposals do not amend them.
 
 | Note | Status |
 | --- | --- |

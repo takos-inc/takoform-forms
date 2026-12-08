@@ -105,6 +105,85 @@ describe("publisher-owned Edge Form pages", () => {
           expect(html).toContain("60 秒");
         }
       }
+
+      const v1Forms = loadEdgeV2Docs(root).filter(
+        (entry) => entry.kind === "form" && entry.route.endsWith("/1.0.0/"),
+      );
+      expect(v1Forms).toHaveLength(18);
+      for (const prefix of ["", "ja/"]) {
+        const homeHtml = readFileSync(
+          path.join(output, `${prefix}index.html`),
+          "utf8",
+        );
+        const guideHtml = readFileSync(
+          path.join(output, `${prefix}v2/index.html`),
+          "utf8",
+        );
+        const useHostHtml = readFileSync(
+          path.join(output, `${prefix}v2/use-host/index.html`),
+          "utf8",
+        );
+        const providersHtml = readFileSync(
+          path.join(output, `${prefix}v2/providers/index.html`),
+          "utf8",
+        );
+        for (const pageHtml of [
+          homeHtml,
+          guideHtml,
+          useHostHtml,
+          providersHtml,
+        ]) {
+          expect(pageHtml).not.toContain("Host API v2 guides");
+          expect(pageHtml).not.toContain("Forms for Host API v2");
+          expect(pageHtml).not.toContain("Host API v2ガイド");
+          expect(pageHtml).not.toContain("Host API v2向けForms");
+          expect(pageHtml).not.toContain("Provider 5.0.0");
+          expect(pageHtml).not.toContain("/.well-known/takoform/v2");
+          expect(pageHtml).not.toContain(
+            "https://github.com/tako0614/takoform-forms",
+          );
+          expect(pageHtml).toContain(
+            "https://github.com/takos-inc/takoform-forms",
+          );
+        }
+        expect(homeHtml).toContain("takoform.com/v1");
+        expect(homeHtml).toContain("/.well-known/takoform");
+        expect(homeHtml).toContain("Takos Inc.");
+        expect(homeHtml).not.toContain("tako0614");
+        expect(homeHtml).toContain(`href="/${prefix}meters/1.0.0/"`);
+        expect(guideHtml).toContain(`href="/${prefix}meters/1.0.0/"`);
+        for (const form of v1Forms) {
+          expect(homeHtml).toContain(`href="/${prefix}${form.route.slice(1)}"`);
+          expect(guideHtml).toContain(
+            `href="/${prefix}${form.route.slice(1)}"`,
+          );
+          expect(providersHtml).toContain(
+            `href="/${prefix}${form.route.slice(1)}"`,
+          );
+        }
+        for (const meter of meters) {
+          expect(guideHtml).toContain(
+            `href="/${prefix}${meter.route.slice(1)}"`,
+          );
+        }
+        expect(useHostHtml).toContain("/.well-known/takoform");
+        expect(useHostHtml).toContain("Expected-Generation");
+        expect(providersHtml).toContain(
+          "https://registry.terraform.io/providers/takos-inc/edge/latest",
+        );
+        expect(providersHtml).toContain(
+          "https://search.opentofu.org/provider/takos-inc/edge/latest",
+        );
+        expect(providersHtml).toContain(
+          "https://registry.terraform.io/providers/takos-inc/takoform/latest",
+        );
+        expect(providersHtml).toContain(
+          "https://search.opentofu.org/provider/takos-inc/takoform/latest",
+        );
+        expect(providersHtml).toContain("TAKOFORM_ENDPOINT");
+        expect(providersHtml).toContain("TAKOFORM_TOKEN");
+        expect(providersHtml).toContain("TAKOFORM_ALLOWANCE_ID");
+      }
     } finally {
       rmSync(output, { recursive: true, force: true });
     }
