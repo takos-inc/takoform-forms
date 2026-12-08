@@ -110,6 +110,22 @@ export function renderVitePressPages({
           renderForm(form, trust, isPublic, locale, sourcePreview),
         );
       }
+      const guideEntries = orderGuideEntries(
+        v2Docs.entries.filter(
+          (entry) => entry.kind === "guide" && entry.route !== "/",
+        ),
+      );
+      const currentSpecForms = v2Docs.entries.filter(
+        (entry) =>
+          entry.kind === "form" && !isHistoricalZeroMajorFormRoute(entry.route),
+      );
+      const historicalZeroForms = v2Docs.entries.filter(
+        (entry) =>
+          entry.kind === "form" && isHistoricalZeroMajorFormRoute(entry.route),
+      );
+      const meterEntries = v2Docs.entries.filter(
+        (entry) => entry.kind === "meter",
+      );
       const sidebar = [
         {
           text: locale === "ja" ? "概要" : "Overview",
@@ -117,50 +133,51 @@ export function renderVitePressPages({
         },
         ...(hasV2Home
           ? [
-              {
-                text:
-                  locale === "ja" ? "Host API v2ガイド" : "Host API v2 guides",
-                collapsed: false,
-                items: [
-                  ...edgeV2SidebarItems(
-                    v2Docs.entries.filter(
-                      (entry) => entry.kind === "guide" && entry.route !== "/",
-                    ),
-                    locale,
-                  ),
-                  ...(v2Docs.entries.some((entry) => entry.kind === "form")
-                    ? [
-                        {
-                          text:
-                            locale === "ja"
-                              ? "Host API v2向けForms"
-                              : "Forms for Host API v2",
-                          collapsed: false,
-                          items: edgeV2SidebarItems(
-                            v2Docs.entries.filter(
-                              (entry) => entry.kind === "form",
-                            ),
-                            locale,
-                          ),
-                        },
-                      ]
-                    : []),
-                  ...(v2Docs.entries.some((entry) => entry.kind === "meter")
-                    ? [
-                        {
-                          text: "Edge Meters",
-                          collapsed: false,
-                          items: edgeV2SidebarItems(
-                            v2Docs.entries.filter(
-                              (entry) => entry.kind === "meter",
-                            ),
-                            locale,
-                          ),
-                        },
-                      ]
-                    : []),
-                ],
-              },
+              ...(guideEntries.length
+                ? [
+                    {
+                      text:
+                        locale === "ja"
+                          ? "Takoform v1 ガイド"
+                          : "Takoform v1 guides",
+                      collapsed: false,
+                      items: edgeV2SidebarItems(guideEntries, locale),
+                    },
+                  ]
+                : []),
+              ...(currentSpecForms.length
+                ? [
+                    {
+                      text:
+                        locale === "ja"
+                          ? "Edge Forms 1.0.0（Takoform v1）"
+                          : "Edge Forms 1.0.0 (Takoform v1)",
+                      collapsed: false,
+                      items: edgeV2SidebarItems(currentSpecForms, locale),
+                    },
+                  ]
+                : []),
+              ...(meterEntries.length
+                ? [
+                    {
+                      text: "Edge Meters 1.0.0",
+                      collapsed: false,
+                      items: edgeV2SidebarItems(meterEntries, locale),
+                    },
+                  ]
+                : []),
+              ...(historicalZeroForms.length
+                ? [
+                    {
+                      text:
+                        locale === "ja"
+                          ? "過去の 0.x Forms（旧 Host API v2）"
+                          : "Historical 0.x Forms (legacy Host API v2)",
+                      collapsed: false,
+                      items: edgeV2SidebarItems(historicalZeroForms, locale),
+                    },
+                  ]
+                : []),
               {
                 text:
                   locale === "ja"
@@ -221,11 +238,11 @@ export function renderVitePressPages({
               {
                 text: v2Docs.entries.some((entry) => entry.kind === "guide")
                   ? locale === "ja"
-                    ? "Host API v2ガイド"
-                    : "Host API v2 guides"
+                    ? "Takoform v1 ガイド"
+                    : "Takoform v1 guides"
                   : locale === "ja"
-                    ? "Host API v2向けForms"
-                    : "Forms for Host API v2",
+                    ? "Edge Forms（Takoform v1）"
+                    : "Edge Forms (Takoform v1)",
                 collapsed: false,
                 items: edgeV2SidebarItems(v2Docs.entries, locale),
               },
@@ -233,22 +250,50 @@ export function renderVitePressPages({
           : []),
         {
           text: locale === "ja" ? "関連リンク" : "Related links",
-          items: [
-            {
-              text:
-                locale === "ja"
-                  ? "TakoformのHost API v1（過去の仕様）"
-                  : "Takoform Host API v1 (historical)",
-              link:
-                locale === "ja"
-                  ? "https://takoform.com/host-api/"
-                  : "https://takoform.com/en/host-api/",
-            },
-            {
-              text: "GitHub",
-              link: "https://github.com/tako0614/takoform-forms",
-            },
-          ],
+          items: hasV2Home
+            ? [
+                {
+                  text:
+                    locale === "ja" ? "Takoform v1 仕様" : "Takoform v1 spec",
+                  link: "https://takoform.com/spec/v1/",
+                },
+                {
+                  text: "takos-inc/edge (Terraform Registry)",
+                  link: "https://registry.terraform.io/providers/takos-inc/edge/latest",
+                },
+                {
+                  text: "takos-inc/edge (OpenTofu Registry)",
+                  link: "https://search.opentofu.org/provider/takos-inc/edge/latest",
+                },
+                {
+                  text: "takos-inc/takoform (Terraform Registry)",
+                  link: "https://registry.terraform.io/providers/takos-inc/takoform/latest",
+                },
+                {
+                  text: "takos-inc/takoform (OpenTofu Registry)",
+                  link: "https://search.opentofu.org/provider/takos-inc/takoform/latest",
+                },
+                {
+                  text: "GitHub (takos-inc/takoform-forms)",
+                  link: "https://github.com/takos-inc/takoform-forms",
+                },
+              ]
+            : [
+                {
+                  text:
+                    locale === "ja"
+                      ? "TakoformのHost API v1（過去の仕様）"
+                      : "Takoform Host API v1 (historical)",
+                  link:
+                    locale === "ja"
+                      ? "https://takoform.com/host-api/"
+                      : "https://takoform.com/en/host-api/",
+                },
+                {
+                  text: "GitHub",
+                  link: "https://github.com/takos-inc/takoform-forms",
+                },
+              ],
         },
       ];
       writeFileSync(
@@ -259,6 +304,12 @@ export function renderVitePressPages({
         v2Docs.entries.find((entry) => entry.route === "/") ??
         v2Docs.entries.find((entry) => entry.route === "/v2/") ??
         v2Docs.entries.find((entry) => entry.kind === "guide");
+      const hasMetersCatalog = v2Docs.entries.some(
+        (entry) => entry.route === "/meters/1.0.0/",
+      );
+      const hasProvidersGuide = v2Docs.entries.some(
+        (entry) => entry.route === "/v2/providers/",
+      );
       const nav = [
         {
           text: "Forms",
@@ -270,15 +321,37 @@ export function renderVitePressPages({
                 text: locale === "ja" ? "利用ガイド" : "Guides",
                 link: locale === "ja" ? "/ja/v2/" : "/v2/",
               },
+              ...(hasMetersCatalog
+                ? [
+                    {
+                      text: "Meters",
+                      link:
+                        locale === "ja"
+                          ? "/ja/meters/1.0.0/"
+                          : "/meters/1.0.0/",
+                    },
+                  ]
+                : []),
+              ...(hasProvidersGuide
+                ? [
+                    {
+                      text: "Providers",
+                      link:
+                        locale === "ja"
+                          ? "/ja/v2/providers/"
+                          : "/v2/providers/",
+                    },
+                  ]
+                : []),
               {
-                text: "Takoform API v2",
-                link: `https://takoform.com/${locale === "ja" ? "" : "en/"}spec/host-api/v2/`,
+                text: "Takoform v1",
+                link: "https://takoform.com/spec/v1/",
               },
             ]
           : v2Landing
             ? [
                 {
-                  text: "Host API v2",
+                  text: "Takoform v1",
                   link: `${locale === "ja" ? "/ja" : ""}${v2Landing.route}`,
                 },
               ]
@@ -365,6 +438,30 @@ export function renderVitePressPages({
   } finally {
     rmSync(temporary, { recursive: true, force: true });
   }
+}
+
+function isHistoricalZeroMajorFormRoute(route) {
+  return /^\/forms\/[^/]+\/0\.\d+\.\d+\/$/u.test(route);
+}
+
+const GUIDE_ROUTE_ORDER = [
+  "/v2/",
+  "/v2/use-host/",
+  "/v2/providers/",
+  "/v2/migration/",
+];
+
+function orderGuideEntries(entries) {
+  return [...entries].sort((left, right) => {
+    const leftIndex = GUIDE_ROUTE_ORDER.indexOf(left.route);
+    const rightIndex = GUIDE_ROUTE_ORDER.indexOf(right.route);
+    if (leftIndex !== -1 || rightIndex !== -1) {
+      if (leftIndex === -1) return 1;
+      if (rightIndex === -1) return -1;
+      return leftIndex - rightIndex;
+    }
+    return left.route.localeCompare(right.route);
+  });
 }
 
 function routeFor(form, locale = "en") {
@@ -586,7 +683,7 @@ function renderForm(
   const properties = Object.entries(definition.desiredSchema.properties ?? {});
   const sourceUrl = sourcePreview
     ? null
-    : `https://github.com/tako0614/takoform-forms/tree/${encodeURIComponent(form.locator.tag)}/${form.locator.sourcePath}`;
+    : `https://github.com/takos-inc/takoform-forms/tree/${encodeURIComponent(form.locator.tag)}/${form.locator.sourcePath}`;
   const fields = properties
     .map(
       ([name, schema]) =>

@@ -7,28 +7,33 @@ verify and publish it.
 
 ## Build modes
 
-| Mode | V1 package pages | Host API v2 Form pages |
+| Mode | V1 package pages | Authored Form & Meter pages (`1.0.0` / `0.x`) |
 | --- | --- | --- |
 | Source preview (`check:edge-form-pages:source`) | Selected unsigned source plus retained history, explicitly marked unpublished | All authored source documents, without public availability claims |
 | Default signed offline build | Exact installed signed roster plus explicitly retained versions | None unless a published Form inventory is supplied |
 | Frozen candidate (`--include-frozen`) | Exact installed signed roster plus explicitly retained versions | All hash-verified frozen documents, eligible for publication |
-| Routine site update (`edge-form-pages`) | Exact installed signed roster plus explicitly retained versions | Only the Forms already in the public inventory |
+| Routine site update (`edge-form-pages`) | Exact installed signed roster plus explicitly retained versions | Only the Forms and Meters already in the public inventory |
 
 A local build checks rendering and source identity. Anonymous readback establishes
 which exact pages and source assets the public site serves. Host support and
 resource readiness must be checked separately with the Host.
 
-## Human-authored Form specifications
+## Human-authored Form and Meter specifications
 
-The new Host API v2 Form specifications are authored in Japanese under
-`spec/forms/<Kind>/<version>/index.md`. Their exact identifiers are
-`https://edge.forms.takoform.com/forms/<Kind>/<version>/`, including the trailing
-slash. At publication, each exact URL must serve its normative content directly;
+Authored Form specifications are written in Japanese under
+`spec/forms/<Kind>/<version>/index.md` (`1.0.0` targeting `takoform.com/v1`,
+and retained historical `0.x` targeting legacy `forms.takoform.com/v2`), and the
+Edge Meters catalog lives under `spec/meters/<version>/index.md`. Their exact
+identifiers are `https://edge.forms.takoform.com/forms/<Kind>/<version>/`
+(including the trailing slash) and
+`https://edge.forms.takoform.com/meters/<slug>/<version>` (without a trailing
+slash). At publication, each exact URL must serve its normative content directly;
 a redirect or a locale alias does not transfer its identity.
 The corresponding `/ja/` page is a reading view, not another Form identity.
-`spec/guides/` provides the overview, Host usage, Provider guidance and Migration.
-Guides are explanatory and their `/v2/` path denotes the Host API they discuss,
-not a collective Form release version.
+`spec/guides/` provides the overview, Host usage, Provider guidance and Migration
+for Takoform v1 (`takoform.com/v1`). Guides are explanatory and retain the
+`/v2/` route prefix for stable bookmarks rather than denoting a collective Form
+release version.
 
 These sources are loaded independently of v1 package verification and rendered
 into the same site. They must not be inserted into a v1 signed set, promoted by

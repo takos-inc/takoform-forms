@@ -1,215 +1,179 @@
 ---
-title: Hostで資源を作る
-description: 対応確認、作成、状態確認、更新、削除をHost API v2で進める手順。
+title: Host で資源を作る
+description: Takoform v1（takoform.com/v1）のDiscovery（/.well-known/takoform）、Forms一覧確認、資源の作成・観測・更新・削除とSettlementの基本手順。
 ---
 
-# Hostで資源を作る
+# Host で資源を作る
 
-以下は、`EdgeKVNamespace`を一つ作るHost API v2の通信例です。説明用の架空Host（`host.example`）を使っており、実環境での成功記録ではありません。
-HostがこのFormを実装し、利用者にSpaceへの権限があることを前提にします。認証方式、APIの接続先、料金はHostの案内で確認します。
+以下は、`EdgeKVNamespace 1.0.0` を一つ作成・観測・更新・削除する [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http)（`takoform.com/v1`）の通信例です。説明用の架空 Host（`host.example`）を使っており、実環境での成功記録ではありません。
+Host が対象 Form を実装し、利用者に操作権限があることを前提にします。認証方式、API の接続先、料金・利用条件は利用する Host の案内と Discovery / Offerings で確認します。
 
-- 実行可能な`curl`コマンド一式は[TakoformのUsing v2](https://takoform.com/use/)にあります。
-- 長さ未申告のobject streamを扱う場合は[ObjectBucket 0.3.0の手順](#長さが分からないobject-streamを保存する)へ進んでください。
-- OpenTofu / Terraformで管理する場合は[OpenTofu / Terraformで使う](/v2/providers/)（Provider 5の18 exact Form URL・v4 state境界）を確認してください。
+- Core Protocol および Settlement Profile の完全な通信例は [Takoform v1 Examples](https://takoform.com/spec/v1/examples) にあります。
+- OpenTofu / Terraform で宣言的に管理する場合は [OpenTofu / Terraform で使う](/v2/providers/)（`takos-inc/edge` `v1.0.0`・`takos-inc/takoform` `v1.0.0`）を確認してください。
 
-## 1. 接続先と対応するFormを確認する
+## 1. 接続先と対応する Form を確認する {#discovery-and-forms}
 
-`GET https://host.example/.well-known/takoform/v2`で、APIの`baseUrl`、認証案内、上限、任意機能を確認します。
-以後はその`baseUrl`を使います。Formの仕様はこのサイトで読み、Hostから仕様を取り寄せる必要はありません。
+最初に認証なしで `GET https://host.example/.well-known/takoform` を取得し、`"api": "takoform.com/v1"`、`baseUrl`（例: `https://host.example/v1`）、`authentication.schemes`、`publicForms`、`login`、`privateInputs`、任意の `settlement`、および `limits` を確認します。
+以後の API 呼出しはすべてこの `baseUrl` を起点にします。クライアントはリダイレクト（`3xx`）を自動追従せず、認証情報を `baseUrl` のオリジン外へ送ってはなりません。
 
-使うForm URLは次の文字列です。末尾の`/`まで含めて識別子で、転送先や別のバージョンとは同一視しません。
+使う Form URL は次の文字列です。末尾の `/` まで含めて完全一致の識別子であり、転送先や別バージョン（過去の `0.x` 等）とは同一視しません。
 
 ```text
-https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/
+https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/
 ```
 
 ```http
-GET /.well-known/takoform/v2 HTTP/1.1
+GET /.well-known/takoform HTTP/1.1
 Host: host.example
 
-GET /apis/forms.takoform.com/v2/support?form=https%3A%2F%2Fedge.forms.takoform.com%2Fforms%2FEdgeKVNamespace%2F0.2.0%2F HTTP/1.1
+GET /v1/forms?form=https%3A%2F%2Fedge.forms.takoform.com%2Fforms%2FEdgeKVNamespace%2F1.0.0%2F HTTP/1.1
 Host: host.example
-Authorization: Bearer <host-credential>
 ```
 
-`GET {baseUrl}/support?form={URLエンコードしたForm URL}`で`form`の一致と`supported:true`を確認します。
-Formに必須の操作が実装されていなければ、このHostでは利用できません。
-APIのバージョンだけが同じでも、すべてのFormを扱えるとは限りません。
+`Discovery.publicForms` が `true` の場合、`GET {baseUrl}/forms` は認証なしで取得できます（`false` の場合は認証ヘッダーを付けます）。応答の `items` に正確な Form URL が含まれていることと、`update`・`privateInputs` フラグを確認します。
+API が `takoform.com/v1` であっても、すべての Host がすべての Edge Forms を実装するわけではありません。
 
-Discoveryの`capabilities.offerings`が`true`なら、`GET {baseUrl}/offerings?form=...&space=...`で
-提供条件を選びます。選んだ`id`と`revision`を作成時に渡し、料金や制約の確認を省略しません。
-以下の例ではOfferingのないHostを使います。Offeringがないことは無料という意味ではありません。
+`Discovery.login` が `true` の Host では、`POST {baseUrl}/login` と `POST {baseUrl}/login/{id}/poll` による直接ログインで Bearer トークンを取得できます。操作前に `GET {baseUrl}/me` を呼ぶと、現在の認証先アカウント・組織（`principal`）を確認できます。
 
-## 2. 作成する
+`Discovery.settlement` が存在する Host（[Settlement Profile](https://takoform.com/spec/v1/settlement) 有効）では、`GET {baseUrl}/offerings?form=...` で利用可能な `Offering`（`id`・`revision`・料金モデル・`components[].meter`）を確認します。従量コンポーネントが Edge Meters を参照している場合、[Edge Meters 1.0.0](/meters/1.0.0/) で正確な計測単位と 60 秒集約規則を確認できます。有料の Offering を使う場合は、事前に `POST {baseUrl}/allowances` で有効な `Allowance` を用意し、作成時に `settlement` ブロックで指定します。以下の最小例では Settlement なしの Host を使います。
+
+## 2. 作成する {#create}
 
 ```http
-POST /apis/forms.takoform.com/v2/resources HTTP/1.1
+POST /v1/resources HTTP/1.1
 Host: host.example
+Authorization: Bearer <host-token>
 Content-Type: application/json
-Idempotency-Key: 0494f052-d72f-4a95-916a-5c5c3e791fd3
+Idempotency-Key: 0194b1a0-7f01-7000-8000-000000000001
 
 {
-  "form": "https://edge.forms.takoform.com/forms/EdgeKVNamespace/0.2.0/",
-  "space": "personal",
+  "form": "https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/",
   "name": "page-cache",
   "spec": {}
 }
 ```
 
-認証ヘッダーは説明上省略しています。`spec:{}`は、このFormが調整可能な設定を持たないためです。
-結果整合性などの性質は、空の設定であっても個別仕様が定めます。
+Takoform v1 では Resource の `name` は認証済み Principal の名前空間内で一意です（旧 `space` フィールドはありません）。必要に応じて最大 128 文字の任意の不変タグ `clientReference` を付けられます。`spec: {}` は、[EdgeKVNamespace 1.0.0](/forms/EdgeKVNamespace/1.0.0/) が調整可能な設定を持たないためです。結果整合性などの性質は、空の `spec` であっても個別仕様が定めます。
 
-HostはOperationを返します。`202`ならまだ処理中です。応答の`Location`でOperationを取得し、
-`status:succeeded`を確認した後、その`resourceUid`を使ってResourceを取得します。
-`failed`ならエラーと残った効果を確認します。`reconciling`は結果不明の調査中であり、別の作成を始める理由にはなりません。
+Settlement 有効 Host で有料 Offering を選ぶ場合は、同じ JSON に次のような `settlement` メンバーを添えます（`id`・`revision`・`allowanceId` は例です）。
 
-## 3. 状態を確認する
+```json
+{
+  "form": "https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/",
+  "name": "page-cache",
+  "spec": {},
+  "settlement": {
+    "offering": { "id": "kv-standard", "revision": "r1" },
+    "allowanceId": "alw_01"
+  }
+}
+```
 
-`GET {baseUrl}/resources/{resourceUid}`で`generation`、`observedGeneration`、`observedAt`と
-Form固有の`observed`を確認します。取得時刻と外部の最終観測時刻は別です。
-このFormの管理操作が成功しても、Workerが接続済みとは限りません。利用するには別途WorkerVersionのBindingが必要です。
+Host は Operation を返します。同期完了時は `200 OK`、非同期処理中は `202 Accepted`（`Retry-After` 付き）です。`202` の場合は `GET {baseUrl}/operations/{id}` をポーリングし、`status: "succeeded"` を確認してから `resourceUid` で Resource を取得します。`status: "failed"` ならエラーと `effect`（`"none" | "partial" | "unknown"`）を確認します。`status: "pending"` かつ `reconciling: true` は結果照合中であり、別の作成を始める理由にはなりません。
 
-## 4. 更新する
+## 3. 状態を確認する {#read}
+
+`GET {baseUrl}/resources/{uid}`（実行先から最新の生状態を読み出す場合は `GET {baseUrl}/resources/{uid}?refresh=true`）で、`generation`、`confirmed`、`observedAt`、`phase`（`"pending" | "idle" | "deleting" | "error"`）、`observed`、`output`、`lastError` を確認します。
+`phase: "idle"` は最後の管理操作が成功したことを示しますが、実行時の準備完了は各 Form の `observed` で確認します。また、`EdgeKVNamespace` の作成が成功しても Worker へ接続済みとは限らず、利用するには [WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/) の `kvBindings` が必要です。
+
+## 4. 更新する {#update}
 
 ```http
-PUT /apis/forms.takoform.com/v2/resources/r_kv_1 HTTP/1.1
+PUT /v1/resources/res_kv_01 HTTP/1.1
 Host: host.example
+Authorization: Bearer <host-token>
 Content-Type: application/json
-Idempotency-Key: 55bdc29f-b7c5-4444-82fe-154ebdc1750b
-Takoform-Expected-Generation: 1
+Idempotency-Key: 0194b1a0-7f01-7000-8000-000000000002
+Expected-Generation: 1
 
 { "spec": {} }
 ```
 
-このFormでは入力を変えられないため、同じ設定を照合する更新です。新しいキーの更新は新しいOperationと世代を持ちます。
-一般のFormではPUTが`spec`全体の置換になります。変更不能なbundleやWorkerVersionの内容を変える場合は、
-新しいResourceを作り、参照元を明示的に切り替えます。
-WorkerVersionの秘密値も実行バージョンの一部です。秘密を変更する場合は新しいWorkerVersionを用意し、
-Deploymentで切り替えます。同じUIDのまま、稼働中バージョンの意味を変えません。
+更新と削除の楽観ロックヘッダーは `Expected-Generation` です。`phase: "idle"` かつ確定済みの Resource に対して、正規化後 `spec` が変わらない `PUT`（`privateInputs` なし・`force` なし）を送ると、Host は新しい `generation` や課金を作らず `204 No Content`（安全 no-op）を返します。明示的に実行先と再照合したい場合は `{ "spec": {}, "force": true }` を指定します。
 
-## 5. 削除する
+可変 Form（[WorkerDeployment 1.0.0](/forms/WorkerDeployment/1.0.0/)、[WorkerCronTrigger 1.0.0](/forms/WorkerCronTrigger/1.0.0/)、[AtLeastOnceQueue 1.0.0](/forms/AtLeastOnceQueue/1.0.0/)、[QueueConsumer 1.0.0](/forms/QueueConsumer/1.0.0/)、[Container 1.0.0](/forms/Container/1.0.0/) 等）では `PUT` が `spec` 全体を置換します。一方、不変リビジョン（[WorkerBundle 1.0.0](/forms/WorkerBundle/1.0.0/)、[StaticAssetBundle 1.0.0](/forms/StaticAssetBundle/1.0.0/)、[WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/) 等）の内容や秘密値を変更する場合は、新しい Resource を作成し、[WorkerDeployment 1.0.0](/forms/WorkerDeployment/1.0.0/) で参照先を明示的に切り替えます。
 
-最新の世代を取得して、別の`Idempotency-Key`と`Takoform-Expected-Generation`を付けた
-`DELETE {baseUrl}/resources/{resourceUid}`を送ります。参照しているWorkerVersionが残っていれば、
-先に利用を終了し、その参照を片付ける必要があります。Hostは暗黙にアプリ全体を削除しません。
-Operationの成功が確認できるまで削除完了として扱いません。KVの内容も削除対象なので、必要なデータは事前に退避します。
+## 5. 削除する {#delete}
 
-## 応答が消えた場合
+最新の `generation` を取得し、新しい `Idempotency-Key` と `Expected-Generation` を付けた `DELETE {baseUrl}/resources/{uid}`（本文なし）を送ります。
 
-同じ操作の応答を受け取れなかった場合は、同じ認証主体、経路、本文、キーで再送します。
-タイムアウトだけでキーやResource名を変えると別の操作になります。Hostが知らせた再送保証期間とOperationの保持期限を確認し、
-保証期間を過ぎた場合は現状を照合してから判断します。再起動後も重複した外部資源を作らないことはHost実装側の要件です。
+```http
+DELETE /v1/resources/res_kv_01 HTTP/1.1
+Host: host.example
+Authorization: Bearer <host-token>
+Idempotency-Key: 0194b1a0-7f01-7000-8000-000000000003
+Expected-Generation: 1
+```
 
-秘密入力が必要なFormでは、再送や補給も[共通HTTP仕様](https://takoform.com/spec/host-api/v2/http)に従います。
-秘密値をURL、公開`spec`、ソース管理や確認用ログへ書きません。
+参照している未削除の `WorkerVersion` 等が残っていれば、副作用前に `409 dependency-conflict` で拒否されます。Host は暗黙にアプリ全体を削除しません。Operation の成功が確認できるまで削除完了として扱わず、KV やデータベース・バケット内の必要なデータは削除前に退避してください。Settlement 有効 Host でも削除自体は無料です。
 
-## コードとファイルを渡す
+## 応答が消えた場合（冪等再送と秘密入力） {#idempotency}
 
-WorkerBundle、StaticAssetBundle、SQLiteMigrationSetでは、manifestのHTTPS URLとSHA-256を指定します。
-Formの仕様URLとは別の、アプリの実データです。Hostはmanifestと各ファイルを検証して保持するため、
-後で配布元に接続できなくなっても、保持した資源を復旧できる必要があります。
+同じ操作の応答を受け取れなかった場合は、`Discovery.limits.replayWindowSeconds` の範囲内で、同じ認証主体・経路・本文・`Idempotency-Key` のまま再送します。
+タイムアウトだけでキーや Resource 名を変えると重複作成になります。保持期間を過ぎた場合は `GET {baseUrl}/resources/{uid}` と `GET {baseUrl}/operations` で現状を照合してから次の操作を決めます。
 
-非公開コードを公開サイトへ置くことは必須ではありません。利用者に権限のあるHost管理の保管領域や、
-運用者が接続を許可した非公開の配布元も使えます。利用者がURLを書くだけで内部ネットワークへの接続や
-他の利用者のファイルへのアクセスが許可されるわけではありません。事前アップロード等の補助機能を提供するかはHostの選択です。
+秘密入力が必要な Form（[WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/) や [Container 1.0.0](/forms/Container/1.0.0/)）では、秘密値を `spec` ではなく `privateInputs` で渡します（[Takoform v1 Core Protocol §8](https://takoform.com/spec/v1/http#8-private-inputs)）。秘密値を URL、公開 `spec`、ソース管理、確認用ログへ書きません。
 
-## 長さが分からないobject streamを保存する
+## コードとファイルを渡す {#artifacts}
 
-[ObjectBucket 0.2.0](https://edge.forms.takoform.com/forms/ObjectBucket/0.2.0/)のWorker Bindingでは、
-`ReadableStream<Uint8Array>`を渡すとき正確な`contentLength`が必要です。
-[ObjectBucket 0.3.0](https://edge.forms.takoform.com/forms/ObjectBucket/0.3.0/)では、長さを事前に
-知らないstreamを`put`または`uploadPart`へ渡せます。`contentLength`を明示する場合は実byte数と
-一致させます。省略と`contentLength: 0`、`undefined`、`null`は同じ意味ではありません。
+[WorkerBundle 1.0.0](/forms/WorkerBundle/1.0.0/)、[StaticAssetBundle 1.0.0](/forms/StaticAssetBundle/1.0.0/)、[SQLiteMigrationSet 1.0.0](/forms/SQLiteMigrationSet/1.0.0/) では、manifest の HTTPS URL と SHA-256 を指定します。
+Form の仕様 URL とは別の、アプリの実データです。Host は manifest と各ファイルを検証して永続保持するため、後から配布元に接続できなくなっても保持済み資源を復旧できる必要があります。
 
-この組み合わせでは、次の3つの正確なForm URLすべてについて事前にHostの`support`を確認します（なお、Provider 5.0.0は`ObjectBucket 0.2.0`・`WorkerVersion 0.5.0`・`WorkerDeployment 0.4.0`を固定参照するため、長さ未申告streamを使う場合はHTTP APIから直接操作します。[Provider対応表](/v2/providers/)参照）。
+非公開コードを公開サイトへ置くことは必須ではありません。利用者に権限のある Host 管理の保管領域や、運用者が接続を許可した配布元も使えます。URL を書くだけで内部ネットワークや他利用者のファイルへアクセスできるわけではありません。
 
-- Bucket: `https://edge.forms.takoform.com/forms/ObjectBucket/0.3.0/`
-- Version: `https://edge.forms.takoform.com/forms/WorkerVersion/0.7.0/`
-- Deployment: `https://edge.forms.takoform.com/forms/WorkerDeployment/0.6.0/`
+## 長さが分からない object stream を保存する {#object-stream}
 
-先に0.3.0のBucket Resourceを作り、対応するHostで
-[WorkerVersion 0.7.0](https://edge.forms.takoform.com/forms/WorkerVersion/0.7.0/)の
-`bucketBindings`にそのUIDを指定します。例えば次は、既存のWorkerとbundleを使うVersionの
-`spec`です。UIDとBinding名は説明用です。
+[ObjectBucket 1.0.0](/forms/ObjectBucket/1.0.0/) は、長さを事前に知らない `ReadableStream<Uint8Array>` を含む EOF 計数型の `put` / `uploadPart` を標準で定めています。`contentLength` を明示する場合は実 byte 数と完全一致させます。省略と `contentLength: 0` は同じ意味ではありません。
+
+次の 3 つの Form URL について `GET {baseUrl}/forms` で Host の対応を確認し（OpenTofu / Terraform の `takos-inc/edge` `v1.0.0` でもそのまま利用できます）、`ObjectBucket 1.0.0` を作成して [WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/) の `bucketBindings` へ接続します。UID と Binding 名は説明用です。
+
+- Bucket: `https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/`
+- Version: `https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`
+- Deployment: `https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`
 
 ```json
 {
-  "worker": { "resourceUid": "worker-uid" },
-  "bundle": { "resourceUid": "bundle-uid" },
+  "worker": { "resourceUid": "res_worker_01" },
+  "bundle": { "resourceUid": "res_bundle_01" },
   "handlers": ["fetch"],
   "bucketBindings": [
-    { "name": "OBJECTS", "resource": { "resourceUid": "bucket-uid" } }
+    { "name": "OBJECTS", "resource": { "resourceUid": "res_bucket_01" } }
   ]
 }
 ```
 
-[WorkerDeployment 0.6.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.6.0/)でこのVersionを
-選びます。WorkerVersion 0.7.0は0.2.0のBucketも参照できますが、そのBindingは従来どおり
-長さ必須です。HostはBinding先の**正確なForm URL**で挙動を選びます。既存BucketやVersionを
-新しいバージョンへ暗黙に移行しません。利用前に三つのFormそれぞれのHost supportとOperation結果を
-確認してください。Form URLの公開だけではHostの実行対応を示しません。
-
-Workerの`fetch` handler内で`request`、アプリケーションが決めた`key`、上のBindingを使う場合の
-呼出し例です。`request.body`がない要求は、アプリケーション側で先に処理します。
+[WorkerDeployment 1.0.0](/forms/WorkerDeployment/1.0.0/) でこの Version を選びます。Worker の `fetch` handler 内で長さ未申告の `request.body` を保存する呼出し例です（`request.body` がない要求はアプリ側で先に処理します）。
 
 ```js
 const { etag, size } = await env.OBJECTS.put(key, request.body, {
-  ifNoneMatch: "*"
+  ifNoneMatch: "*",
 });
 ```
 
-成功時の`etag`と`size`は保存したobjectの結果です。正常EOFや上限の検証に失敗した場合、
-0.3.0は旧objectを保持します。`put`は非冪等で、確定後に応答だけを失った場合は保存済みか
-不明です。Promise拒否や切断を未保存の証拠にせず、本文を自動再送しません。
-`ifNoneMatch: "*"`は既存objectの上書きを防ぎますが、失われた応答の結果を証明しません。
-アプリケーションの記録と元の書込みの確定証拠を照合してから次の操作を決めます。
-この本文操作にはHost APIの管理Operation IDや`Idempotency-Key`はありません。
+成功時の `etag` と `size` は保存した object の実測結果です。正常 EOF や上限の検証に失敗した場合、旧 object が保持されます。`put` は非冪等であり、確定後に応答だけを失った場合は保存済みか不明なため、Promise 拒否や切断を未保存の証拠にせず自動再送しません。
 
-## 静的ファイルだけを公開する場合
+## 静的ファイルだけを公開する場合 {#static-assets}
 
-対応するHostでは、[StaticAssetBundle 0.2.0](https://edge.forms.takoform.com/forms/StaticAssetBundle/0.2.0/)を先に作成・検証し、
-[ModuleWorker 0.3.0](https://edge.forms.takoform.com/forms/ModuleWorker/0.3.0/)の空の同一性を作ります。そのWorkerとassetの
-UIDを使い、[WorkerVersion 0.5.0](https://edge.forms.takoform.com/forms/WorkerVersion/0.5.0/)を例えば次の`spec`で作成します。
-コード用WorkerBundleやダミーの`fetch` handlerは必要ありません。UIDは説明用です。
+[StaticAssetBundle 1.0.0](/forms/StaticAssetBundle/1.0.0/) と [ModuleWorker 1.0.0](/forms/ModuleWorker/1.0.0/) を作成し、[WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/) を次の `spec` で作成します。コード用 `WorkerBundle` やダミーの `fetch` handler は不要です（UID は説明用）。
 
 ```json
 {
-  "worker": { "resourceUid": "worker-uid" },
+  "worker": { "resourceUid": "res_worker_01" },
   "handlers": [],
   "assets": {
-    "bundle": { "resourceUid": "assets-uid" },
+    "bundle": { "resourceUid": "res_assets_01" },
     "runWorkerFirst": false,
     "notFoundHandling": "none"
   }
 }
 ```
 
-そのバージョンを10000 basis pointで選ぶ[WorkerDeployment 0.4.0](https://edge.forms.takoform.com/forms/WorkerDeployment/0.4.0/)を
-作り、[WorkerEndpoint 0.3.0](https://edge.forms.takoform.com/forms/WorkerEndpoint/0.3.0/)か
-[WorkerCustomDomain 0.3.0](https://edge.forms.takoform.com/forms/WorkerCustomDomain/0.3.0/)をWorkerへ添付します。
-GET/HEADは検証済みassetを探索し、該当しなければ404を返します。その他のmethodも
-この静的専用構成では404です。SPA fallbackを選ぶ場合はasset bundle rootに`index.html`が
-必要です。公開前にHostの`support`、各Operation、Version/Deployment/入口のReady観測を確認します。この例は特定Hostの対応や公開済みサイトの存在を示しません。
+この Version を 10000 basis point で選ぶ [WorkerDeployment 1.0.0](/forms/WorkerDeployment/1.0.0/) を作り、[WorkerEndpoint 1.0.0](/forms/WorkerEndpoint/1.0.0/) または [WorkerCustomDomain 1.0.0](/forms/WorkerCustomDomain/1.0.0/) を Worker へ接続します。`notFoundHandling: "single_page_application"` を選ぶ場合は asset bundle root に `index.html` が必要です。
 
-## ActorとWorkflowのclassを追加・撤去する
+## Actor と Workflow の class を追加・撤去する {#actor-workflow-lifecycle}
 
-新しいWorkerなら、空のModuleWorkerを作り、ActorNamespaceまたはDurableWorkflowを先に
-作れます。Deploymentがない間、それらはまだReadyではありません。必要なclassと
-Bindingを含むWorkerVersionを作り、全weighted Versionがclass ABIを満たす
-WorkerDeploymentを作ると、新しいeventを受け付けられます。WorkerVersionのBindingは
-先に作ったNamespace/WorkflowのUIDを参照します。
+新しい Worker なら、空の [ModuleWorker 1.0.0](/forms/ModuleWorker/1.0.0/) を作り、[ActorNamespace 1.0.0](/forms/ActorNamespace/1.0.0/) または [DurableWorkflow 1.0.0](/forms/DurableWorkflow/1.0.0/) を先に作成できます。有効な Deployment がない間はまだ Ready ではありません。必要な class と Binding を含む `WorkerVersion 1.0.0` を作り、全 weighted Version が class ABI を満たす `WorkerDeployment 1.0.0` を有効化すると新しいイベントを受け付けられます。
 
-すでに稼働中のWorkerへclassを追加する場合は、先に全weighted Versionをそのclassを
-提供するバージョンへ切り替え、切替Operationの成功を確認してからNamespace/Workflowを作ります。
-古いバージョンと新しいバージョンを併用する間も全バージョンにclassが必要です。classのないバージョンが一つでも
-現在の配分に残れば、Namespace/Workflowの作成は`409 dependency_conflict`で拒否され、
-既存の配分は維持されます。作成後にそのUIDを使うBindingが必要なら、新しい
-WorkerVersionを作ってDeploymentを切り替えます。
+すでに稼働中の Worker へ class を追加する場合は、先に全 weighted Version をその class を提供するバージョンへ切り替え、切替 Operation の成功を確認してから Namespace / Workflow を作ります。class のないバージョンが配分に残っていれば、作成は `409 dependency-conflict` で拒否され既存配分が維持されます。
 
-稼働を続けながらclassとBindingを外す場合は、まずclassを残しBindingだけを外した
-中間WorkerVersionへ切り替えます。旧Versionの実行退役を確認し、Namespace/Workflowを
-Bindingしている未削除Versionをすべて削除してから、Namespace/Workflowを削除します。
-その後にclassも外したバージョンへ切り替えられます。Bindingを持つバージョンを残したまま
-Namespace/Workflowを削除したり、Namespace/Workflowが残るうちにclassのないバージョンを
-選んだりはできません。削除対象のActor dataやWorkflow履歴は各FormのDELETE条件に従い、
-Deployment切替では暗黙に消えません。
+稼働を続けながら class と Binding を外す場合は、まず class を残して Binding だけを外した中間 `WorkerVersion 1.0.0` へ切り替え、旧 Version をすべて削除してから Namespace / Workflow を削除します。その後に class も外した Version へ切り替えられます。Actor の永続データや Workflow 履歴は各 Form の `DELETE` 条件に従い、Deployment 切替では暗黙に消えません。

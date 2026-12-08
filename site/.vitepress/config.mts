@@ -15,14 +15,14 @@ export default defineConfig({
   lang: "en",
   title: "Edge Forms",
   description:
-    "Takoform Edge Form specifications for Host API v2, plus published Host API v1 package references.",
+    "Edge Forms 1.0.0 and Edge Meters 1.0.0 specifications for Takoform v1 (takoform.com/v1), plus retained historical 0.x and Host API v1 references.",
   locales: {
     root: { label: "English", lang: "en" },
     ja: {
       label: "日本語",
       lang: "ja-JP",
       description:
-        "Host API v2向けEdge Form仕様と、公開済みHost API v1パッケージの資料。",
+        "Takoform v1（takoform.com/v1）向けEdge Forms 1.0.0・Edge Meters 1.0.0正規仕様と、過去の0.x・Host API v1仕様資料。",
       themeConfig: {
         nav: JSON.parse(
           readFileSync(path.join(buildRoot, "nav-ja.json"), "utf8"),
@@ -97,7 +97,7 @@ export default defineConfig({
       readFileSync(path.join(buildRoot, "sidebar-en.json"), "utf8"),
     ),
     socialLinks: [
-      { icon: "github", link: "https://github.com/tako0614/takoform-forms" },
+      { icon: "github", link: "https://github.com/takos-inc/takoform-forms" },
     ],
     notFound: {
       title: "Form page not found",
@@ -124,7 +124,7 @@ export default defineConfig({
         {
           property: "og:image:alt",
           content:
-            "Edge Forms — 18 version-fixed Form specifications for Takoform Host API v2.",
+            "Edge Forms — 18 Edge Forms 1.0.0 and 23 Edge Meters 1.0.0 specifications for Takoform v1 (takoform.com/v1).",
         },
       ],
       ["meta", { name: "twitter:card", content: "summary_large_image" }],
