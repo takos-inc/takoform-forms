@@ -48,7 +48,7 @@ published resource is silently migrated to a successor URL.
 - Forms commit d5e69bfc19155b2c35726e7ca1d96ef4224e2b3e (2026-08-27)
   removed the five unpublished container.forms.takoform.com candidates. Its
   message and TASK-0036 record the maintainer's Edge-first release scope.
-- [PR6](https://github.com/tako0614/takoform-forms/pull/6), merged
+- [PR6](https://github.com/takos-inc/takoform-forms/pull/6), merged
   2026-10-02, restored source-only ContainerService/ContainerEndpoint. Main's
   container_forms.go and source-candidates remain intact. Its v1 HTTP Binding
   gap does not prohibit a v2 Form-owned runtime contract.

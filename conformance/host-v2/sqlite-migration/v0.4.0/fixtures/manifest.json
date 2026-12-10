@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "source": {
-    "repository": "https://github.com/tako0614/yurucommu",
+    "repository": "https://github.com/takos-inc/yurucommu",
     "ref": "50b797ddb93f25fe53520d3aaccf8e2e848817f5",
     "deploymentBundlePath": "deploy/takoform/migrations/schema-bundle.json",
     "note": "All captured source SQL matches the deployment schema bundle byte-for-byte. The 0003 sql source also matches takoform-overrides/0003_activity_remote_object_edges.sql."
