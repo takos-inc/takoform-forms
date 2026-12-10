@@ -9,7 +9,7 @@ for source, verification and publication work.
 | --- | --- |
 | [Form and Meter guide](../spec/guides/index.md) | Choose from the 18 Edge Forms `1.0.0` and 23 Edge Meters `1.0.0` for Takoform v1 (`takoform.com/v1`). |
 | [Use a Host](../spec/guides/use-host.md) | Discovery (`/.well-known/takoform`), Forms catalog, Offerings, operations and uncertain responses. |
-| [Terraform and OpenTofu](../spec/guides/providers.md) | Published `takos-inc/edge` and `takos-inc/takoform` (`v1.0.0`) providers, HCL examples and unified `TAKOFORM_*` env vars. |
+| [Terraform and OpenTofu](../spec/guides/providers.md) | Published `takos-inc/edge` and `takos-inc/takoform` (`v1.0.1`) providers, HCL examples and unified `TAKOFORM_*` env vars. |
 | [Migration](../spec/guides/migration.md) | Retained historical Host API v1 packages and `0.x` (legacy Host API v2) specs versus Takoform v1 (`1.0.0`). |
 | [Form inventory](../forms/README.md) | Historical `0.x` source documents, selected v1 packages and retained history. |
 

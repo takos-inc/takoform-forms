@@ -134,14 +134,22 @@ if (!sourcePreview && !existsSync(path.join(build.outputDirectory, "_headers")))
   );
 const authoredRoutes = new Set(
   sourcePreview
-    ? loadEdgeV2Docs(root).flatMap((entry) => [
-        entry.route,
-        `/ja${entry.route}`,
-        ...(entry.meters ?? []).flatMap((meter) => [
-          meter.route,
-          `/ja${meter.route}`,
-        ]),
-      ])
+    ? loadEdgeV2Docs(root)
+        .filter(
+          (entry) =>
+            entry.kind !== "guide" ||
+            /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(
+              entry.source,
+            ),
+        )
+        .flatMap((entry) => [
+          entry.route,
+          `/ja${entry.route}`,
+          ...(entry.meters ?? []).flatMap((meter) => [
+            meter.route,
+            `/ja${meter.route}`,
+          ]),
+        ])
     : [],
 );
 const server = createServer((request, response) => {
