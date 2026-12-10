@@ -1,7 +1,7 @@
 # Container 0.2.0 successor source decision
 
 This source decision answers the five open questions on
-[PR #17](https://github.com/tako0614/takoform-forms/pull/17) with concrete
+[PR #17](https://github.com/takos-inc/takoform-forms/pull/17) with concrete
 successor texts and fixture expectations:
 
 - `spec/forms/Container/0.2.0/index.md`

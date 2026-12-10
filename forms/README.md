@@ -143,8 +143,8 @@ Equal version numbers, when they occur, do not imply a coordinated release.
 Other identifiers such as package digests, schema digests and publication tags
 pin specific content; they are not release clocks.
 
-See the [Core Form Package spec](https://github.com/tako0614/takoform/blob/v1.1.0/spec/form-package/README.md)
-and [Core versioning spec](https://github.com/tako0614/takoform/blob/v1.1.0/spec/versioning.md)
+See the [Core Form Package spec](https://github.com/takos-inc/takoform/blob/v1.1.0/spec/form-package/README.md)
+and [Core versioning spec](https://github.com/takos-inc/takoform/blob/v1.1.0/spec/versioning.md)
 for the shared rules.
 
 ## Selected v1 source packages

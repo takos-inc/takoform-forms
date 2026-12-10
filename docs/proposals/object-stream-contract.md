@@ -60,7 +60,7 @@ range/list semantics and the JavaScript result types remain unchanged.
 ## Exact graph and compatibility
 
 This candidate inherits the Container source prerequisite from
-`tako0614/takoform-forms` PR #17 at commit
+`takos-inc/takoform-forms` PR #17 at commit
 `55811b390dbae8bd0c67a65e471d68d3ffb72006`: Container 0.1.0,
 WorkerVersion 0.6.0 and WorkerDeployment 0.5.0. It preserves those files and
 their containerBindings rules. WorkerVersion 0.7.0 retains ModuleWorker 0.3.0's
@@ -94,7 +94,7 @@ prove that such an implementation exists or passes native or staging E2E.
 
 The three raw normative sources append to spec/forms.freeze.json using the
 existing publisher-local freeze procedure. This source candidate in
-[PR #20](https://github.com/tako0614/takoform-forms/pull/20) also owns its complete
+[PR #20](https://github.com/takos-inc/takoform-forms/pull/20) also owns its complete
 freeze closure: it explicitly appends the unchanged Container 0.1.0,
 WorkerVersion 0.6.0 and WorkerDeployment 0.5.0 source inherited from exact
 PR #17 commit `55811b390dbae8bd0c67a65e471d68d3ffb72006`. Their source bytes remain
