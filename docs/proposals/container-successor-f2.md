@@ -171,8 +171,8 @@ also require the backend's record that its native upload read ended, and a
 following ordinary call.
 
 Container 0.1.0's own text (its lines 123–125) still conflicts with its
-`duplex-stream` case. Qualifying 0.1.0 needs the publisher to say whether its
-"早期response" means a completed response, as this proposal reads it.
+`duplex-stream` case. Qualifying 0.1.0 needs the publisher to clarify whether
+its early-response rule means a completed response, as this proposal reads it.
 
 ## How the caller successors are checked
 

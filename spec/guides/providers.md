@@ -1,47 +1,53 @@
 ---
-title: OpenTofu / Terraform で使う
-description: Terraform RegistryとOpenTofu Registryで公開中のtakos-inc/edge・takos-inc/takoform v1.0.0 Providerの使い方、HCL例、環境変数と18 Form対応表。
+title: Use with OpenTofu / Terraform
+description: Published takos-inc/edge and takos-inc/takoform v1.0.1 OpenTofu and Terraform providers, HCL examples, TAKOFORM_* env vars, and 18 Edge Forms mapping.
 ---
 
-# OpenTofu / Terraform で使う
+# Use with OpenTofu / Terraform
 
-OpenTofu / Terraform では、Provider が HCL の入力を [Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/) の HTTP API へ変換し、Resource UID と state を管理します。
-Form 仕様は資源の意味と実行契約を定めますが、HCL の resource 名や引数名を固定しません。同じ Form に対して別の Provider を実装することもできます。
+OpenTofu and Terraform providers translate HCL configuration into
+[Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/) HTTP requests
+and track Resource UIDs in state. Form specs define resource behavior, not HCL
+names — any party can publish independent providers against the same exact Form
+URLs.
 
-## 公開中の 2 つの Takoform v1 Provider（`v1.0.0`） {#published-providers}
+## Published Providers (`v1.0.1`) {#published-providers}
 
-**Takos Inc.** は、Terraform Plugin Protocol v6 に準拠した 2 つの Takoform v1 Provider を **Terraform Registry** と **OpenTofu Registry** の両方で公開しています。いずれも共通 Go SDK（[`takos-inc/takoform-provider-sdk-go`](https://github.com/takos-inc/takoform-provider-sdk-go)）上に構築され、共通の `TAKOFORM_*` 環境変数でそのまま連携できます。
+**Takos Inc.** publishes two Terraform Plugin Protocol v6 providers on both the
+**Terraform Registry** and the **OpenTofu Registry**, built on the shared Go SDK
+[`takos-inc/takoform-provider-sdk-go`](https://github.com/takos-inc/takoform-provider-sdk-go) (`v1.0.1`):
 
-| Provider | バージョン | 役割 | レジストリ・リポジトリ |
+| Provider | Latest | Scope | Registries & Source |
 | --- | --- | --- | --- |
-| **`takos-inc/edge`** | `v1.0.0` | **全 18 Edge Forms `1.0.0`** を型付き HCL リソース（`edge_*`）として管理する Provider | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/edge/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/edge/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-edge) |
-| **`takos-inc/takoform`** | `v1.0.0` | Form 非依存の汎用 Takoform v1 Provider。任意の正規 Form URL を扱う `takoform_resource` と、Host / Offering / Resource を読む 3 つの Data Source を提供 | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/takoform/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/takoform/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-takoform) |
+| **`takos-inc/edge`** | `v1.0.1` | Typed HCL resources (`edge_*`) for all **18 Edge Forms `1.0.0`** | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/edge/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/edge/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-edge) |
+| **`takos-inc/takoform`** | `v1.0.1` | Generic Form-agnostic provider: `takoform_resource` for any exact Form URL + read-only `takoform_host`, `takoform_offering`, and `takoform_resource` data sources | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/takoform/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/takoform/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-takoform) |
 
-### 要件 {#requirements}
+### Requirements {#requirements}
 
-- **OpenTofu `>= 1.11.0`** または **Terraform `>= 1.11.0`**（Write-Only 属性 `private_inputs_wo` を利用するため）
-- 接続先 Host が **Takoform v1（`GET /.well-known/takoform` → `"api": "takoform.com/v1"`）** および使用する Form URL（`GET {baseUrl}/forms`）に対応していること
+- **OpenTofu `>= 1.11.0`** or **Terraform `>= 1.11.0`** (required for Write-Only `private_inputs_wo`)
+- A **Takoform v1** Host serving `GET /.well-known/takoform` (`"api": "takoform.com/v1"`) and supporting your target Form URLs in `GET {baseUrl}/forms`
 
-いずれの Provider も特別な特権や公式 Host 独占権を持ちません。任意の Takoform v1 互換 Host に対して同じ手順で利用できます。
+Neither provider carries privileged Host access; both work against any
+conforming Takoform v1 Host.
 
-## 共通環境変数（`TAKOFORM_*`） {#environment}
+## Shared Environment Variables (`TAKOFORM_*`) {#environment}
 
-`takos-inc/edge`・`takos-inc/takoform` および同じ SDK を使う第三者 Provider はすべて同じ環境変数を継承します。単一の Host を使う場合、各 `provider` ブロックへ設定を重複記述する必要はありません。
+All SDK-based providers share the same environment variables so one Host needs
+no duplicated `provider` blocks:
 
-| Provider 属性 | 環境変数 | 説明 |
+| Attribute | Environment Variable | Purpose |
 | --- | --- | --- |
-| `endpoint` | `TAKOFORM_ENDPOINT` | Takoform v1 Host の正確なオリジン（例: `https://host.example`）。属性または環境変数で必須。 |
-| `host_api_root` | `TAKOFORM_HOST_API_ROOT` | 任意の API ルート URL（末尾スラッシュなし）。Discovery の `baseUrl` と照合されます。 |
-| `token` | `TAKOFORM_TOKEN` | 静的 Bearer トークン（`token_file` とは排他）。 |
-| `token_file` | `TAKOFORM_TOKEN_FILE` | 各リクエスト時に再読込される `0600` 通常ファイルのパス（POSIX のみ）。 |
-| `settlement_allowance_id` | `TAKOFORM_ALLOWANCE_ID` | 有料 Offering（`metered` / `included`）に使う既定の Settlement Allowance ID（`free` Offering には送信されません）。 |
-| `allow_insecure_loopback` | `TAKOFORM_ALLOW_INSECURE_LOOPBACK` | ループバック（`127.0.0.1`、`[::1]`、`localhost`）限定で平文 `http://` を明示許可します。 |
+| `endpoint` | `TAKOFORM_ENDPOINT` | Exact Takoform v1 Host origin (e.g. `https://host.example`). Required via attribute or env. |
+| `host_api_root` | `TAKOFORM_HOST_API_ROOT` | Optional exact API base URL (no trailing slash), verified against Discovery `baseUrl`. |
+| `token` | `TAKOFORM_TOKEN` | Static Bearer token (mutually exclusive with `token_file`). |
+| `token_file` | `TAKOFORM_TOKEN_FILE` | Path to a `0600` regular file re-read on every request (POSIX only). |
+| `settlement_allowance_id` | `TAKOFORM_ALLOWANCE_ID` | Default Settlement Allowance ID for metered/included Offerings (never sent for `free` Offerings). |
+| `allow_insecure_loopback` | `TAKOFORM_ALLOW_INSECURE_LOOPBACK` | Opt-in plain `http://` for loopback endpoints only (`127.0.0.1`, `[::1]`, `localhost`). |
 
-複数の Takoform Host を同時に扱う場合は、標準の `provider` `alias` ブロックで Host ごとに `endpoint` や資格情報を分けてください。
+Use standard `provider` `alias` blocks to target multiple Takoform Hosts in one
+configuration.
 
-## HCL 設定例（`takos-inc/edge` + `takos-inc/takoform`） {#hcl-example}
-
-以下は、Terraform Registry / OpenTofu Registry の両方からそのまま取得できる `takos-inc/edge`（`~> 1.0`）と `takos-inc/takoform`（`~> 1.0`）を組み合わせた最小構成例です。
+## HCL Example (`takos-inc/edge` + `takos-inc/takoform`) {#hcl-example}
 
 ```hcl
 terraform {
@@ -50,17 +56,17 @@ terraform {
   required_providers {
     edge = {
       source  = "takos-inc/edge"
-      version = "~> 1.0"
+      version = ">= 1.0.1, < 2.0"
     }
     takoform = {
       source  = "takos-inc/takoform"
-      version = "~> 1.0"
+      version = ">= 1.0.1, < 2.0"
     }
   }
 }
 
-// 両 Provider が TAKOFORM_ENDPOINT / TAKOFORM_TOKEN（または TAKOFORM_TOKEN_FILE）
-// および任意の TAKOFORM_ALLOWANCE_ID を自動継承します。
+// Both providers read TAKOFORM_ENDPOINT, TAKOFORM_TOKEN (or TAKOFORM_TOKEN_FILE),
+// and optional TAKOFORM_ALLOWANCE_ID from the environment.
 provider "edge" {}
 provider "takoform" {}
 
@@ -70,14 +76,12 @@ variable "api_secret" {
   ephemeral = true
 }
 
-// Host の Discovery / 対応 Form と Offering を確認
 data "takoform_host" "this" {}
 
 data "takoform_offering" "worker" {
   form = "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/"
 }
 
-// 型付き Edge Forms 1.0.0 リソース
 resource "edge_kv_namespace" "cache" {
   name = "api-cache"
 }
@@ -91,7 +95,7 @@ resource "edge_worker_bundle" "v1" {
 
   spec = {
     artifact = {
-      url    = "https://artifacts.example.com/api-v1.tgz"
+      url    = "https://artifacts.example.com/api-v1/worker-manifest.json"
       sha256 = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
     }
   }
@@ -114,7 +118,7 @@ resource "edge_worker_version" "v1" {
     ]
   }
 
-  // Write-Only 秘密値: apply 時に Host へ直接配送され、tfstate には保存されません。
+  // Write-Only secrets: sent to the Host on apply, never stored in tfstate.
   private_inputs_wo = {
     API_SECRET = var.api_secret
   }
@@ -145,6 +149,8 @@ resource "edge_worker_endpoint" "api" {
   spec = {
     worker = { resource_uid = edge_module_worker.api.id }
   }
+
+  depends_on = [edge_worker_deployment.live]
 }
 
 output "api_url" {
@@ -152,21 +158,24 @@ output "api_url" {
 }
 ```
 
-環境変数を設定して実行します（`terraform` でも同じコマンドで動作します。Settlement 有効 Host で有料 Offering を使う場合は `TAKOFORM_ALLOWANCE_ID` も設定します）。
+Export credentials and run OpenTofu or Terraform (set `TAKOFORM_ALLOWANCE_ID` on
+Hosts that meter Offerings against a Settlement Allowance):
 
 ```sh
 export TAKOFORM_ENDPOINT="https://host.example"
 export TAKOFORM_TOKEN="<bearer-token>"
 export TAKOFORM_ALLOWANCE_ID="<allowance-id>"
+export TF_VAR_api_secret="<secret-value>"
 
 tofu init
 tofu plan
 tofu apply
 ```
 
-### 任意の Takoform v1 Form を扱う（`takoform_resource`） {#generic-resource}
+### Generic Takoform v1 Resource (`takoform_resource`) {#generic-resource}
 
-`takos-inc/edge` が扱わない第三者の Form や新規 Form には、`takos-inc/takoform` の `takoform_resource` を同じ設定内で併用できます。
+Use `takos-inc/takoform` alongside `takos-inc/edge` for any third-party or new
+Form URL:
 
 ```hcl
 resource "takoform_resource" "custom" {
@@ -179,52 +188,68 @@ resource "takoform_resource" "custom" {
 }
 ```
 
-## `takos-inc/edge` `v1.0.0` の全 18 Edge Forms 対応表 {#edge-resources}
+## All 18 Edge Forms Mapped by `takos-inc/edge` {#edge-resources}
 
-`takos-inc/edge` `v1.0.0` は次の全 18 種類の正規 Edge Forms `1.0.0` URL を管理します。利用前に Host の `GET {baseUrl}/forms` で対象 Form の対応（秘密入力を使う Form では `privateInputs: true`）を確認してください。
+Verify Host support for each Form URL in `GET {baseUrl}/forms` before apply
+(including `privateInputs: true` when using secrets).
 
-| HCL Resource 名 | 正規 Form URL（1.0.0） | 更新性と主な役割 |
+| Resource | Exact Form URL (`1.0.0`) | Mutability & Role |
 | --- | --- | --- |
-| `edge_module_worker` | [`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`](/forms/ModuleWorker/1.0.0/) | Worker の永続的な同一性（空 `spec`） |
-| `edge_worker_bundle` | [`https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/`](/forms/WorkerBundle/1.0.0/) | 不変コード配布物 |
-| `edge_static_asset_bundle` | [`https://edge.forms.takoform.com/forms/StaticAssetBundle/1.0.0/`](/forms/StaticAssetBundle/1.0.0/) | 不変静的ファイル配布物 |
-| `edge_worker_version` | [`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`](/forms/WorkerVersion/1.0.0/) | 不変スナップショット＋Write-Only `private_inputs_wo`（ローテーション時は置換） |
-| `edge_worker_deployment` | [`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`](/forms/WorkerDeployment/1.0.0/) | `spec.versions` はインプレース更新可、`spec.worker` 変更は置換 |
-| `edge_worker_endpoint` | [`https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/`](/forms/WorkerEndpoint/1.0.0/) | 不変、Host 割当 HTTPS 入口（`hostname`・`url` 出力） |
-| `edge_worker_custom_domain` | [`https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/`](/forms/WorkerCustomDomain/1.0.0/) | 不変、独自ドメイン HTTPS 入口（`hostname`・`url` 出力） |
-| `edge_worker_cron_trigger` | [`https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/`](/forms/WorkerCronTrigger/1.0.0/) | `spec.cron` はインプレース更新可、`spec.worker` 変更は置換 |
-| `edge_kv_namespace` | [`https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/`](/forms/EdgeKVNamespace/1.0.0/) | 結果整合 KV 名前空間（空 `spec`） |
-| `edge_object_bucket` | [`https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/`](/forms/ObjectBucket/1.0.0/) | 強整合オブジェクト保管・長さ未申告 stream 対応（空 `spec`） |
-| `edge_sqlite_database` | [`https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`](/forms/SQLiteDatabase/1.0.0/) | 組込み SQLite データベース（空 `spec`） |
-| `edge_sqlite_migration_set` | [`https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`](/forms/SQLiteMigrationSet/1.0.0/) | 不変の順序付き SQL マイグレーション集合 |
-| `edge_sqlite_migration_application` | [`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`](/forms/SQLiteMigrationApplication/1.0.0/) | 不変のマイグレーション適用 |
-| `edge_at_least_once_queue` | [`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`](/forms/AtLeastOnceQueue/1.0.0/) | インプレース更新可、非同期キュー |
-| `edge_queue_consumer` | [`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`](/forms/QueueConsumer/1.0.0/) | 配信設定・DLQ はインプレース更新可、`worker` / `queue` 変更は置換 |
-| `edge_actor_namespace` | [`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/`](/forms/ActorNamespace/1.0.0/) | 不変、Actor ID 空間と class |
-| `edge_durable_workflow` | [`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`](/forms/DurableWorkflow/1.0.0/) | 不変、Durable Workflow class |
-| `edge_container` | [`https://edge.forms.takoform.com/forms/Container/1.0.0/`](/forms/Container/1.0.0/) | 全 `spec` 項目＋Write-Only `private_inputs_wo` インプレース更新可 |
+| `edge_module_worker` | [`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`](/forms/ModuleWorker/1.0.0/) | Identity only (empty `spec`) |
+| `edge_worker_bundle` | [`https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/`](/forms/WorkerBundle/1.0.0/) | Immutable code artifact |
+| `edge_static_asset_bundle` | [`https://edge.forms.takoform.com/forms/StaticAssetBundle/1.0.0/`](/forms/StaticAssetBundle/1.0.0/) | Immutable static asset artifact |
+| `edge_worker_version` | [`https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/`](/forms/WorkerVersion/1.0.0/) | Immutable snapshot + Write-Only `private_inputs_wo` (rotations force replace) |
+| `edge_worker_deployment` | [`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`](/forms/WorkerDeployment/1.0.0/) | `spec.versions` mutable in place; `spec.worker` forces replace |
+| `edge_worker_endpoint` | [`https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/`](/forms/WorkerEndpoint/1.0.0/) | Immutable Host-assigned HTTPS endpoint (`hostname`, `url` outputs) |
+| `edge_worker_custom_domain` | [`https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/`](/forms/WorkerCustomDomain/1.0.0/) | Immutable custom DNS HTTPS origin (`hostname`, `url` outputs) |
+| `edge_worker_cron_trigger` | [`https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/`](/forms/WorkerCronTrigger/1.0.0/) | `spec.cron` mutable in place; `spec.worker` forces replace |
+| `edge_kv_namespace` | [`https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/`](/forms/EdgeKVNamespace/1.0.0/) | Identity only, eventually consistent KV (empty `spec`) |
+| `edge_object_bucket` | [`https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/`](/forms/ObjectBucket/1.0.0/) | Identity only, strongly consistent objects & unknown-length streams (empty `spec`) |
+| `edge_sqlite_database` | [`https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/`](/forms/SQLiteDatabase/1.0.0/) | Identity only, embedded SQLite (empty `spec`) |
+| `edge_sqlite_migration_set` | [`https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/`](/forms/SQLiteMigrationSet/1.0.0/) | Immutable ordered SQL migration set |
+| `edge_sqlite_migration_application` | [`https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/`](/forms/SQLiteMigrationApplication/1.0.0/) | Immutable migration application |
+| `edge_at_least_once_queue` | [`https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/`](/forms/AtLeastOnceQueue/1.0.0/) | Mutable in place, async queue |
+| `edge_queue_consumer` | [`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`](/forms/QueueConsumer/1.0.0/) | Delivery settings & DLQ mutable in place; `worker` / `queue` force replace |
+| `edge_actor_namespace` | [`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/`](/forms/ActorNamespace/1.0.0/) | Immutable Actor ID space and class |
+| `edge_durable_workflow` | [`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`](/forms/DurableWorkflow/1.0.0/) | Immutable Durable Workflow class |
+| `edge_container` | [`https://edge.forms.takoform.com/forms/Container/1.0.0/`](/forms/Container/1.0.0/) | All `spec` fields + Write-Only `private_inputs_wo` mutable in place |
 
-`takos-inc/takoform` `v1.0.0` は上記に加えて次の読み取り専用 Data Source を提供します。
+`takos-inc/takoform` adds three read-only data sources:
 
-- `data "takoform_host"` — `GET /.well-known/takoform` と `GET {baseUrl}/forms` を取得
-- `data "takoform_offering"` — 指定 Form URL の有効な Settlement Offering と単価・Meter 構成を取得
-- `data "takoform_resource"` — 既存の Takoform v1 Resource を UID（`id`）または `form`＋`name` で参照
+- `data "takoform_host"` — reads `GET /.well-known/takoform` and `GET {baseUrl}/forms`
+- `data "takoform_offering"` — resolves active Settlement Offerings and meter components
+- `data "takoform_resource"` — reads an existing Resource by UID (`id`) or `form` + `name`
 
-既存の Takoform v1 Resource は Host が発行した UID だけで `import` できます（例: `tofu import edge_kv_namespace.cache <resource-uid>`）。
+Import any existing Takoform v1 Resource by its Host-issued UID:
+`tofu import edge_kv_namespace.cache <resource-uid>`.
 
-## Write-Only 秘密入力とマルチプロバイダ連携 {#composition}
+## Write-Only Secrets & Multi-Provider Composition {#composition}
 
-`edge_worker_version`・`edge_container`・`takoform_resource` の `private_inputs_wo` は OpenTofu / Terraform 1.11+ の Write-Only 属性であり、apply 時に Host へ直接送信され、`terraform.tfstate` へ一切書き込まれず、診断出力でも自動的にマスクされます。秘密値をローテーションするときは `private_inputs_wo_version` を更新します（`edge_worker_version` のような不変 Form では `lifecycle { create_before_destroy = true }` と組み合わせて無停止置換できます）。
+`private_inputs_wo` on `edge_worker_version`, `edge_container`, and
+`takoform_resource` uses OpenTofu/Terraform 1.11+ Write-Only attributes: secret
+values are delivered to the Host during apply, never written to
+`terraform.tfstate`, and redacted in diagnostics. Bump
+`private_inputs_wo_version` to rotate secrets (pair `edge_worker_version` with
+`lifecycle { create_before_destroy = true }` for zero-downtime replacement).
 
-Takoform v1 の Resource 参照は単純な UID 文字列であるため、`takos-inc/edge`・`takos-inc/takoform` と、`cloudflare/cloudflare`・`hashicorp/aws`・`hashicorp/random` などの他 Provider を 1 つの HCL グラフで自然に組み合わせられます。専用の仲介層は不要です。
+Because Takoform v1 Resource references are plain string UIDs, `takos-inc/edge`
+and `takos-inc/takoform` compose directly with `cloudflare/cloudflare`,
+`hashicorp/aws`, `hashicorp/random`, or other Takoform providers in one graph.
 
-## 過去の `tako0614/takoform`（4.x / 5.x）からの置き換え {#legacy-providers}
+## Replacing Legacy `tako0614/takoform` (4.x / 5.x) {#legacy-providers}
 
-旧アドレス `tako0614/takoform`（Host API v1 向けの `4.x` 系列および旧 `forms.takoform.com/v2` の `0.x` Forms を参照していた `5.x` 系列）は、Takoform v1 向けの **`takos-inc/edge` (`v1.0.0`)** と **`takos-inc/takoform` (`v1.0.0`)** へ置き換わりました。
+Legacy `tako0614/takoform` (`4.x` for Host API v1 and `5.x` for legacy `0.x`
+Host API v2 Forms) is superseded by **`takos-inc/edge` (`v1.0.1`)** and
+**`takos-inc/takoform` (`v1.0.1`)**.
 
-**旧 `tako0614/takoform` の state は `takos-inc/edge` / `takos-inc/takoform` へ自動変換・自動移行されません。** 既存のワークスペースとは分離した新しいワークスペースと state を用意し、[移行と過去の仕様](/v2/migration/)および利用先 Host の案内に従って計画・検証してください。
+**State from `tako0614/takoform` does not auto-migrate to `takos-inc/edge` or
+`takos-inc/takoform`.** Create a fresh workspace and state, and follow
+[Migration & Historical Specs](/v2/migration/) and your Host's migration guide.
 
-## Provider を独自実装する場合 {#implementing-providers}
+## Implementing Your Own Provider {#implementing-providers}
 
-[Takoform v1 Core Protocol](https://takoform.com/spec/v1/http)（必要に応じて共有 Go SDK [`takos-inc/takoform-provider-sdk-go`](https://github.com/takos-inc/takoform-provider-sdk-go)）と、対象とする正規 Form URL の仕様を実装します。
-実行時に Form の仕様 URL を取得してコードやスキーマを自動生成することは必須ではありません。`Idempotency-Key`、Operation、`Expected-Generation`、Write-Only `privateInputs`、および削除状態の整合を Provider 側で保証します。
+Implement [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http)
+(optionally via [`takos-inc/takoform-provider-sdk-go`](https://github.com/takos-inc/takoform-provider-sdk-go))
+against the exact Form URLs you target. Runtime schema generation from Form URLs
+is not required; the provider owns `Idempotency-Key`, Operation polling,
+`Expected-Generation`, Write-Only `privateInputs`, and state reconciliation.

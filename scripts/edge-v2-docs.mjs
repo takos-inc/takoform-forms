@@ -169,11 +169,14 @@ export function writeEdgeV2Docs({
       const relative = route.replace(/^\//u, "");
       const directory = path.join(docsRoot, relative);
       mkdirSync(directory, { recursive: true });
+      const sourceIsJapanese =
+        entry.kind !== "guide" || hasJapaneseText(preparedSource);
       const notices = buildDocNotices({
         kind: entry.kind,
         route: entry.route,
         locale,
         sourcePreview,
+        sourceIsJapanese,
       });
       const localizedSource =
         locale === "ja"
@@ -181,7 +184,7 @@ export function writeEdgeV2Docs({
           : preparedSource;
       writeFileSync(
         path.join(directory, "index.md"),
-        withNotices(localizedSource, notices),
+        withNotices(localizedSource, notices, sourceIsJapanese),
       );
       routes.push(route);
     }
@@ -321,11 +324,17 @@ export function edgeV2SidebarItems(entries, locale = "en") {
   ]);
 }
 
-function buildDocNotices({ kind, route, locale, sourcePreview }) {
+function buildDocNotices({
+  kind,
+  route,
+  locale,
+  sourcePreview,
+  sourceIsJapanese = true,
+}) {
   const notices = [];
-  if (locale === "en")
+  if (locale === "en" && sourceIsJapanese)
     notices.push(`::: info Japanese source
-The original specification and guide are authored in Japanese. The Japanese route contains the same source text; this English route is a reading aid, not a separate translation or an implementation-availability claim.
+The original specification is authored in Japanese. The Japanese route contains the same source text; this English route is a reading aid, not a separate translation or an implementation-availability claim.
 :::`);
   if (kind === "form")
     notices.push(
@@ -572,11 +581,17 @@ function normalizeRoute(route) {
   return route.endsWith("/") ? route : `${route}/`;
 }
 
-function withNotices(source, notices) {
+function hasJapaneseText(text) {
+  return /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text);
+}
+
+function withNotices(source, notices, sourceIsJapanese = true) {
   const frontmatter = source.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n/u)?.[0];
   if (!frontmatter)
     throw new Error("authored documentation requires YAML frontmatter");
   const body = source.slice(frontmatter.length).replace(/^\s+/u, "");
+  if (!sourceIsJapanese)
+    return `${frontmatter}${notices.length ? `${notices.join("\n\n")}\n\n` : ""}${body}\n`;
   const metadata = "edgeSourceLanguage: ja\n";
   const amendedFrontmatter = frontmatter.replace(
     /---\r?\n$/u,

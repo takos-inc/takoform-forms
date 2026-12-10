@@ -1,47 +1,55 @@
 ---
-title: 移行と過去の仕様
-description: 過去のHost API v1パッケージおよび0.x（旧Host API v2）仕様の保持方針と、Takoform v1（1.0.0）への明示的な移行境界。
+title: Migration & Historical Specs
+description: Retention policy for historical Host API v1 packages and 0.x (legacy Host API v2) specs, and explicit migration boundaries to Takoform v1 (1.0.0).
 ---
 
-# 移行と過去の仕様
+# Migration & Historical Specs
 
-現行の Edge Forms `1.0.0`（18 種類）および Edge Meters `1.0.0`（23 種類）は、**[Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/)** を対象とした版固定の正規仕様です。
-それ以前に公開・凍結された **過去の `0.x` Edge Forms（旧 `forms.takoform.com/v2`）** および **過去の Host API v1 パッケージ（`/v1/`）** のバイト列と識別子は、既存の参照や検証を壊さないよう変更不可のまま保持しています。
+Current **Edge Forms `1.0.0`** (18 kinds) and **Edge Meters `1.0.0`** (23 meters)
+target **[Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/)**.
+Previously frozen **`0.x` Edge Forms** (legacy `forms.takoform.com/v2`) and
+signed **Host API v1 packages** (`/v1/`) remain byte-for-byte unchanged at their
+original URLs so existing references and verifications never break.
 
-## 3 つの系統の整理 {#generations}
+## Three Generations {#generations}
 
-| 系統 | プロトコル | 識別子と URL | 対応 Provider | 位置づけ |
+| Generation | Protocol | Identity & URL | Provider | Status |
 | --- | --- | --- | --- | --- |
-| **現行: Edge Forms `1.0.0` & Edge Meters `1.0.0`** | **Takoform v1 (`takoform.com/v1`)** | `/forms/<Kind>/1.0.0/`（18 種）・`/meters/<slug>/1.0.0`（23 種） | **`takos-inc/edge` `v1.0.0`**・**`takos-inc/takoform` `v1.0.0`** | **現行の安定仕様** |
-| 過去: Edge Forms `0.x`（30 件） | 旧 Host API v2 (`forms.takoform.com/v2`) | `/forms/<Kind>/0.x.0/` | 旧 `tako0614/takoform` `5.x` | 凍結済み過去仕様として原文保持 |
-| 過去: Host API v1 パッケージ | 旧 Host API v1 | 4 項目 `FormRef`＋署名付きパッケージ（[一覧](/v1/)） | 旧 `tako0614/takoform` `4.x` 以前 | 署名済み過去資料として保持 |
+| **Current: Edge Forms `1.0.0` & Edge Meters `1.0.0`** | **Takoform v1 (`takoform.com/v1`)** | `/forms/<Kind>/1.0.0/` (18), `/meters/<slug>/1.0.0` (23) | **`takos-inc/edge` `v1.0.1`**, **`takos-inc/takoform` `v1.0.1`** | **Current stable** |
+| Historical: Edge Forms `0.x` (30 specs) | Legacy Host API v2 (`forms.takoform.com/v2`) | `/forms/<Kind>/0.x.0/` | Legacy `tako0614/takoform` `5.x` | Frozen historical archive |
+| Historical: Host API v1 packages | Legacy Host API v1 | 4-field `FormRef` + signed packages ([archive](/v1/)) | Legacy `tako0614/takoform` `4.x` | Signed historical archive |
 
-## 変わるものと変わらないもの {#preserved-vs-changed}
+## What Changes vs. What Stays Immutable {#preserved-vs-changed}
 
-| 対象 | 扱い |
+| Artifact | Policy |
 | --- | --- |
-| 現行の `1.0.0` Form・Meter 仕様 | `takoform.com/v1` の Core Protocol および任意の Settlement Profile に準拠します。 |
-| 過去の `0.x` Form 仕様（30 件） | 元の URL と原文 SHA-256 をそのまま保持します。`1.0.0` へ黙って置換しません。 |
-| 過去の Host API v1 パッケージ・タグ・署名 | 既存のバイト列・Git タグ・ページ（`/v1/`）を保持します。上書きしません。 |
-| OpenTofu / Terraform Provider | 新規導入では `takos-inc/edge` `v1.0.0`・`takos-inc/takoform` `v1.0.0` を使用します。 |
+| Current `1.0.0` Forms & Meters | Conform to `takoform.com/v1` Core Protocol and optional Settlement Profile. |
+| Historical `0.x` Forms (30 docs) | Original URLs and raw Markdown SHA-256 digests stay frozen; never overwritten by `1.0.0`. |
+| Historical Host API v1 packages, tags & signatures | Original bytes, Git tags, and `/v1/` pages stay intact. |
+| OpenTofu / Terraform providers | New deployments use `takos-inc/edge` `v1.0.1` and `takos-inc/takoform` `v1.0.1`. |
 
-Takoform v1 は仕様パッケージのインストール、署名検証、Core ライブラリの組込みを参加条件にしません。
-一方、`WorkerBundle 1.0.0` 等のアプリ実データ（artifact）に対する SHA-256 検証は、仕様配布パッケージとは別の実行データ整合性要件として引き続き必須です。
+Takoform v1 does not require package installation, signature verification, or a
+shared Core library to participate. SHA-256 verification of application data
+artifacts (`WorkerBundle 1.0.0`, `StaticAssetBundle 1.0.0`,
+`SQLiteMigrationSet 1.0.0`) remains mandatory as a runtime integrity guarantee.
 
-## 自動では引き継がない 3 つの境界 {#boundaries}
+## Three Non-Automatic Migration Boundaries {#boundaries}
 
-1. **Form 識別子の境界（v1 `FormRef` / 過去 `0.x` URL → `1.0.0` URL）**: Form URL は Resource 作成後に変更できず、過去の `0.x` URL や v1 `FormRef` の UID を `1.0.0` 資源として暗黙に読み替えることはできません。
-2. **プロトコルの境界（旧 `forms.takoform.com/v2` / 旧 v1 → `takoform.com/v1`）**: Discovery は `GET /.well-known/takoform`（旧 `/.well-known/takoform/v2` は廃止）、対応 Form 確認は `GET {baseUrl}/forms`（旧 `/support` は廃止）、楽観ロックは `Expected-Generation`（旧 `Takoform-Expected-Generation` は廃止）、Resource 名前空間は Principal 単位（旧 `space` は廃止）へ整理されました。また任意機能として [Settlement Profile](https://takoform.com/spec/v1/settlement) が加わっています。
-3. **OpenTofu / Terraform state の境界（旧 `tako0614/takoform` `4.x` / `5.x` → `takos-inc/edge`・`takos-inc/takoform` `1.0.0`）**: 旧 Provider の state は新 Provider へ自動変換・自動移行されません。既存ワークスペースとは分離した新しいワークスペースと state を用意し、対象 Host の移行手順に従って移行・検証してください（Takoform v1 上の既存 Resource は UID で明示的に `import` できます。詳細は [OpenTofu / Terraform で使う](/v2/providers/) を参照）。
+1. **Form identity (`FormRef` / `0.x` URL → `1.0.0` URL):** A Resource's Form URL is immutable after creation. Legacy v1 UIDs or `0.x` Resources are not implicitly reinterpreted as `1.0.0`.
+2. **Protocol (`forms.takoform.com/v2` / legacy v1 → `takoform.com/v1`):** Discovery moved to `GET /.well-known/takoform` (replacing `/.well-known/takoform/v2`), Form support to `GET {baseUrl}/forms` (replacing `/support`), optimistic concurrency to `Expected-Generation` (replacing `Takoform-Expected-Generation`), and resource naming to the Principal namespace (removing `space`), alongside the optional [Settlement Profile](https://takoform.com/spec/v1/settlement).
+3. **OpenTofu / Terraform state (`tako0614/takoform` `4.x`/`5.x` → `takos-inc/edge` & `takos-inc/takoform` `1.0.x`):** Legacy provider state does not auto-upgrade. Create a separate workspace and state, recreate or explicitly `import` existing Takoform v1 Resources by UID (see [Use with OpenTofu / Terraform](/v2/providers/)).
 
-## 既存 Resource を引き継ぐときの確認事項 {#checklist}
+## Checklist Before Migrating Live Resources {#checklist}
 
-移行前には、元の Form と state、背後のデータ（KV / ObjectBucket / SQLite / Actor / Workflow 履歴）、参照元、保持すべきデータを確認します。
-新しい Resource の作成や `import` が必要か、既存の背後資源を二重所有しないか、接続を切り替えた後に何を安全に削除できるかを、利用先の Host の案内で確認してください。このサイトは特定 Host における移行の成功を保証しません。
+Before migrating, inventory existing Forms, backing data (KV, ObjectBucket,
+SQLite, Actor state, Workflow history), references, and retention requirements.
+Follow your Host's migration guide to avoid dual-ownership or accidental data
+deletion. This repository publishes neutral specifications and does not certify
+migration outcomes on any specific Host.
 
-## 関連資料 {#references}
+## Related Links {#references}
 
-- 現行の共通仕様: [Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/)
-- 現行の Provider 案内: [OpenTofu / Terraform で使う](/v2/providers/)
-- 過去の Host API v1 パッケージ一覧: [旧 Host API v1 一覧](/v1/)
-- 公開リポジトリ: [takos-inc/takoform-forms](https://github.com/takos-inc/takoform-forms)（Takos Inc.）
+- Protocol specification: [Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/)
+- Providers: [Use with OpenTofu / Terraform](/v2/providers/)
+- Historical packages: [Host API v1 Package Archive](/v1/)
+- Repository: [`takos-inc/takoform-forms`](https://github.com/takos-inc/takoform-forms) (Takos Inc.)

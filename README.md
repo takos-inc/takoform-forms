@@ -23,7 +23,7 @@ the Settlement Profile.
   check `GET {baseUrl}/forms` and Offerings, then create, observe, update and
   delete resources.
 - [Terraform and OpenTofu](spec/guides/providers.md): use the published
-  `takos-inc/edge` (`v1.0.0`) and `takos-inc/takoform` (`v1.0.0`) providers from
+  `takos-inc/edge` (`v1.0.1`) and `takos-inc/takoform` (`v1.0.1`) providers from
   Terraform Registry or OpenTofu Registry.
 - [Migration and historical specs](spec/guides/migration.md): boundaries between
   current Takoform v1 (`1.0.0`), retained historical `0.x` (legacy Host API v2),
