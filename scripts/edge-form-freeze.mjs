@@ -478,7 +478,7 @@ const PRE_GA_ENGLISH_CUTOVER = new Map([
   ],
 ]);
 
-function allowedEntryTransition(previous, next) {
+export function allowedEntryTransition(previous, next) {
   if (sameEntry(previous, next)) return true;
   const cutover = PRE_GA_ENGLISH_CUTOVER.get(previous?.url);
   return (

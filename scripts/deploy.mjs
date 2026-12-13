@@ -6,6 +6,7 @@
 // This entrypoint has no signer, private key, delete, retag or force path.
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -33,6 +34,7 @@ import {
   readPublishedV1Guide,
 } from "./edge-form-pages.mjs";
 import {
+  allowedEntryTransition,
   deriveEdgeFormFreezeCandidates,
   verifyEdgeFormFreeze,
 } from "./edge-form-freeze.mjs";
@@ -489,11 +491,17 @@ export function runEdgeFormPagesDeploy(invocation, dependencies) {
   const frozen = validateEdgeV2PublicationEntries(freeze.frozen ?? []);
   const publicForms = bootstrap
     ? []
-    : readPublicEdgeV2Forms(dependencies, frozen);
+    : readPublicEdgeV2Forms(dependencies, frozen, {
+        allowCutover: formPublication,
+      });
   const prior = validateEdgeV2PublicationEntries(publicForms);
   const byUrl = new Map(frozen.map((entry) => [entry.url, entry]));
   for (const entry of prior) {
-    if (JSON.stringify(byUrl.get(entry.url)) !== JSON.stringify(entry))
+    const candidate = byUrl.get(entry.url);
+    const matches = formPublication
+      ? allowedEntryTransition(entry, candidate)
+      : JSON.stringify(candidate) === JSON.stringify(entry);
+    if (!matches)
       throw new DeployBlocked(
         `public Form source is not frozen unchanged: ${entry.url}`,
       );
@@ -501,7 +509,7 @@ export function runEdgeFormPagesDeploy(invocation, dependencies) {
   const publishedForms = formPublication ? frozen : prior;
   if (
     formPublication &&
-    publishedForms.length === prior.length &&
+    JSON.stringify(publishedForms) === JSON.stringify(prior) &&
     invocation.mode !== "verify"
   )
     throw new DeployBlocked(
@@ -543,7 +551,13 @@ export function runEdgeFormPagesDeploy(invocation, dependencies) {
       sourceCommit
     )
       throw new DeployBlocked("source changed during the scoped gate");
-    assertEdgeV2PublicFormsUnchanged(dependencies, frozen, prior, bootstrap);
+    assertEdgeV2PublicFormsUnchanged(
+      dependencies,
+      frozen,
+      prior,
+      bootstrap,
+      formPublication,
+    );
   }
 
   const temporary = mkdtempSync(
@@ -616,7 +630,13 @@ export function runEdgeFormPagesDeploy(invocation, dependencies) {
       sourceCommit
     )
       throw new DeployBlocked("source changed before upload");
-    assertEdgeV2PublicFormsUnchanged(dependencies, frozen, prior, bootstrap);
+    assertEdgeV2PublicFormsUnchanged(
+      dependencies,
+      frozen,
+      prior,
+      bootstrap,
+      formPublication,
+    );
     const immediatelyBefore = readEdgeHistory(dependencies);
     if (
       immediatelyBefore.absent !== before.absent ||
@@ -724,9 +744,12 @@ function assertEdgeV2PublicFormsUnchanged(
   frozen,
   prior,
   bootstrap,
+  allowCutover = false,
 ) {
   if (bootstrap) return;
-  const observed = readPublicEdgeV2Forms(dependencies, frozen);
+  const observed = readPublicEdgeV2Forms(dependencies, frozen, {
+    allowCutover,
+  });
   if (JSON.stringify(observed) !== JSON.stringify(prior))
     throw new DeployBlocked(
       "public Form inventory or source changed before upload",
@@ -734,7 +757,11 @@ function assertEdgeV2PublicFormsUnchanged(
 }
 
 /** Read the complete deployed Form source set before any full-asset replacement. */
-export function readPublicEdgeV2Forms(dependencies, frozen) {
+export function readPublicEdgeV2Forms(
+  dependencies,
+  frozen,
+  { allowCutover = false } = {},
+) {
   validateEdgeV2PublicationEntries(frozen);
   if (typeof dependencies.readPublicEdgeV2Forms === "function") {
     const supplied = dependencies.readPublicEdgeV2Forms(frozen);
@@ -756,7 +783,11 @@ export function readPublicEdgeV2Forms(dependencies, frozen) {
   const frozenByUrl = new Map(frozen.map((entry) => [entry.url, entry]));
   // Validate the entire remote inventory before letting any remote value select a URL.
   for (const entry of prior) {
-    if (JSON.stringify(frozenByUrl.get(entry.url)) !== JSON.stringify(entry))
+    const candidate = frozenByUrl.get(entry.url);
+    const matches = allowCutover
+      ? allowedEntryTransition(entry, candidate)
+      : JSON.stringify(candidate) === JSON.stringify(entry);
+    if (!matches)
       throw new DeployBlocked(
         `public Form inventory differs from frozen source: ${entry.url}`,
       );
@@ -770,11 +801,11 @@ export function readPublicEdgeV2Forms(dependencies, frozen) {
       `${route}source.md`,
       1024 * 1024,
     );
-    if (
-      page.status !== "200" ||
-      source.status !== "200" ||
-      !source.body.equals(readFileSync(path.join(root, entry.path)))
-    )
+    const actualSha = `sha256:${createHash("sha256").update(source.body).digest("hex")}`;
+    const sourceMatches = allowCutover
+      ? actualSha === entry.sha256
+      : source.body.equals(readFileSync(path.join(root, entry.path)));
+    if (page.status !== "200" || source.status !== "200" || !sourceMatches)
       throw new DeployBlocked(
         `published Form URL or normative source changed: ${entry.url}`,
       );
