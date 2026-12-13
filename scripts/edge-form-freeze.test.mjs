@@ -685,7 +685,13 @@ describe("Edge Form immutable URL source freeze", () => {
   test("derives the repository's authored Edge Meters 1.0.0 candidate alongside Forms", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const candidates = deriveEdgeFormFreezeCandidates(repoRoot);
-    expect(candidates).toHaveLength(49);
+    expect(candidates).toHaveLength(50);
+    expect(candidates).toContainEqual(
+      expect.objectContaining({
+        url: "https://edge.forms.takoform.com/forms/ContainerService/1.0.0/",
+        path: "spec/forms/ContainerService/1.0.0/index.md",
+      }),
+    );
     expect(candidates).toContainEqual(
       expect.objectContaining({
         url: "https://edge.forms.takoform.com/meters/1.0.0/",
@@ -697,7 +703,7 @@ describe("Edge Form immutable URL source freeze", () => {
       requireFrozen: true,
     });
     expect(frozen.status).toBe("FROZEN");
-    expect(frozen.frozen).toHaveLength(49);
+    expect(frozen.frozen).toHaveLength(50);
     expect(frozen.pending).toEqual([]);
   });
 });

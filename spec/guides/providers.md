@@ -1,6 +1,6 @@
 ---
 title: Use with OpenTofu / Terraform
-description: Published takos-inc/edge and takos-inc/takoform v1.0.1 OpenTofu and Terraform providers, HCL examples, TAKOFORM_* env vars, and 18 Edge Forms mapping.
+description: Published takos-inc/edge and takos-inc/takoform OpenTofu and Terraform providers, HCL examples, TAKOFORM_* env vars, and Edge Forms 1.0.0 mapping.
 ---
 
 # Use with OpenTofu / Terraform
@@ -19,7 +19,7 @@ URLs.
 
 | Provider | Latest | Scope | Registries & Source |
 | --- | --- | --- | --- |
-| **`takos-inc/edge`** | `v1.0.1` | Typed HCL resources (`edge_*`) for all **18 Edge Forms `1.0.0`** | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/edge/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/edge/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-edge) |
+| **`takos-inc/edge`** | `v1.0.1` | Typed HCL resources (`edge_*`) for Edge Forms `1.0.0` (`v1.0.1` covers the initial 18 Forms; `edge_container_service` targets `ContainerService 1.0.0`) | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/edge/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/edge/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-edge) |
 | **`takos-inc/takoform`** | `v1.0.1` | Generic Form-agnostic provider: `takoform_resource` for any exact Form URL + read-only `takoform_host`, `takoform_offering`, and `takoform_resource` data sources | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/takoform/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/takoform/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-takoform) |
 
 ### Requirements {#requirements}
@@ -188,7 +188,7 @@ resource "takoform_resource" "custom" {
 }
 ```
 
-## All 18 Edge Forms Mapped by `takos-inc/edge` {#edge-resources}
+## Edge Forms `1.0.0` Mapped by `takos-inc/edge` {#edge-resources}
 
 Verify Host support for each Form URL in `GET {baseUrl}/forms` before apply
 (including `privateInputs: true` when using secrets).
@@ -212,7 +212,8 @@ Verify Host support for each Form URL in `GET {baseUrl}/forms` before apply
 | `edge_queue_consumer` | [`https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/`](/forms/QueueConsumer/1.0.0/) | Delivery settings & DLQ mutable in place; `worker` / `queue` force replace |
 | `edge_actor_namespace` | [`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/`](/forms/ActorNamespace/1.0.0/) | Immutable Actor ID space and class |
 | `edge_durable_workflow` | [`https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/`](/forms/DurableWorkflow/1.0.0/) | Immutable Durable Workflow class |
-| `edge_container` | [`https://edge.forms.takoform.com/forms/Container/1.0.0/`](/forms/Container/1.0.0/) | All `spec` fields + Write-Only `private_inputs_wo` mutable in place |
+| `edge_container` | [`https://edge.forms.takoform.com/forms/Container/1.0.0/`](/forms/Container/1.0.0/) | Worker-bound private HTTP container; `spec` + Write-Only `private_inputs_wo` mutable in place |
+| `edge_container_service` | [`https://edge.forms.takoform.com/forms/ContainerService/1.0.0/`](/forms/ContainerService/1.0.0/) | Standalone scale-to-zero HTTP container service; `spec` + Write-Only `private_inputs_wo` mutable in place |
 
 `takos-inc/takoform` adds three read-only data sources:
 

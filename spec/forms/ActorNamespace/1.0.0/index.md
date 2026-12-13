@@ -1,50 +1,33 @@
 ---
 title: ActorNamespace 1.0.0
-description: 単一writerのActor ID空間、private SQL、alarm、およびHost所有WebSocketを定めるEdge Form契約。
+description: Single-writer Actor ID space with per-ID private SQLite storage, alarms, and Host-managed WebSockets with Hibernation.
 formUrl: https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/
 hostApi: takoform.com/v1
 ---
 
 # ActorNamespace 1.0.0
 
-## 1. 目的、範囲、適合性 {#conformance}
+Resource framing, auth, idempotency, and Settlement follow [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http). Data-plane operations (`stub.fetch`, private SQL, alarms, WebSockets) do not take management `Idempotency-Key` or Operation IDs.
 
-この Form は、一つの [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/)（`https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`）が export する単一の Actor class について、その論理的な Actor ID 空間、単一 writer の逐次実行、ID ごとの private SQLite store、alarm、および Host 所有 WebSocket（Hibernation を含む）を定める。個別の Actor ID、store、alarm、socket はこの Resource が所有する実行データであり、個別の Takoform Resource ではない。
+## 1. Scope & Conformance {#conformance}
 
-この Resource の作成、取得、更新、削除、認可、世代管理、および管理 Operation の冪等再送は [Takoform v1 Core Protocol](https://takoform.com/spec/v1/http) に従う。一方、Caller Binding からの `stub.fetch`、Actor 内部の private SQL・alarm・WebSocket 操作、および Host から Actor へのイベント配送はデータ面の実行契約であり、管理用の `Idempotency-Key` や管理 Operation ID を引数に取らない。
+`ActorNamespace` defines one logical Actor ID space, single-writer serialized execution per Actor ID, per-ID private SQLite storage, alarms, and Host-managed WebSockets (including Hibernation) for one Actor class exported by one [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/). Individual Actor IDs, stores, alarms, and sockets are owned runtime data, not separate Takoform Resources.
 
-Canonical Form URL は `https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` である。末尾スラッシュを含む完全な文字列一致を用い、URL 正規化、リダイレクト、または別名への読み替えを行ってはならない。本仕様は版固定の安定仕様（Stable 1.0.0）であり、MIT License（`LICENSE`）のもとで提供される。
+- **Canonical Form URL:** `https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` (exact match including trailing slash; MUST NOT normalize, redirect, or alias).
+- **Status & License:** Version-fixed Stable `1.0.0`, MIT License (`LICENSE`). Publication does not imply Host or Provider support, capacity, performance, or availability.
+- **`FormSupport`:** To advertise `form: "https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/"` (`update: true`, `privateInputs: false`, `interfaces: []`), a Host MUST implement all CRUD, delete-protection, Actor class ABI, single-writer serialization, private SQL, alarm, isolation, exit-grace, and Host-managed WebSocket/Hibernation rules below.
+- **Normative Language:** `MUST`, `MUST NOT`, and `MAY` are normative (RFC 2119); examples and notes are non-normative.
 
-### 規範語と非規範記述の区別
+## 2. Input & Defaults {#input}
 
-本仕様における「〜しなければならない」は必須要件（MUST）、「〜してはならない」は禁止要件（MUST NOT）、「〜してよい」は許容（MAY）を表す。「例（非規範）」または「注記（非規範）」と明示した記述、ならびに JSON コード例は理解を助けるための参考情報であり、規範的な要件を追加・緩和・変更しない。
+`spec` is a closed JSON object with **no Form defaults**. Reject unknown keys, `null`, arrays, primitives, or invalid values before side effects with `400 invalid-request` (HTTP/JSON envelope) or `422 invalid-spec`. Clients MUST NOT send duplicate JSON keys; the Host MUST parse the UTF-8 JSON body once after auth (Core §1.3). Normalized `spec` equality (including no-op `PUT`) compares `worker.resourceUid` and `className` strictly.
 
-Host が `GET {root}/forms` の `FormSupport` にこの Form URL（`form: "https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/"`、`update: true`、`privateInputs: false`、`interfaces: []`）を掲載するには、本仕様の CRUD、参照・削除保護、Actor class ABI、単一 writer 逐次実行、private SQL、alarm、隔離、データアクセス／離脱猶予、および Hibernation を含む Host 所有 WebSocket を一体として実装し、すべてに適合しなければならない。本仕様の公開は、特定の Host または Provider による対応、稼働、容量、可用性、または性能を主張・保証しない。
-
-## 2. 入力と既定値 {#input}
-
-公開 `spec` は次の 2 フィールドのみを必須とする閉じた JSON オブジェクトである。Form 由来の既定値は存在しない。同一 `spec` の比較（no-op `PUT` 判定を含む）は `worker.resourceUid` および `className` の厳密一致で行う。
-
-| フィールド | 型・要件 | 作成後の変更 |
+| Field | Type & Constraints | Mutability |
 | --- | --- | --- |
-| `worker` | 必須の `{"resourceUid": string}`。同一 Host・同一 Principal 名前空間に存在する [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) の Resource UID を指す。 | 不変。変更不可。 |
-| `className` | 必須の `string`。`^[A-Za-z_$][A-Za-z0-9_$]{0,63}$` に一致し、かつ main ES module の有効な named export 識別子でなければならない。`"default"`、`"__proto__"`、`"eval"`、`"arguments"`、および ECMAScript の予約語（キーワード、将来予約語、strict mode 予約語、`null`、`true`、`false` を含む export 識別子として使用できない語）は許可しない。 | 不変。変更不可。 |
+| `worker` | Required `{"resourceUid": string}` referencing a [ModuleWorker 1.0.0](../../ModuleWorker/1.0.0/) (or a future `1.x` Form URL whose own specification explicitly declares backward-compatible additive succession to `1.0.0/`, provided the Host explicitly implements **both** canonical Form URLs; exact Form URL pinned at acceptance) in the same Host & Principal namespace. | Immutable. |
+| `className` | Required `string` matching `^[A-Za-z_$][A-Za-z0-9_$]{0,63}$` and valid as a named ES module export. MUST reject `"default"`, `"__proto__"`, `"eval"`, `"arguments"`, and all ECMAScript reserved words (keywords, future/strict reserved words, `null`, `true`, `false`). | Immutable. |
 
-`spec` または入れ子の参照オブジェクトに未知のキー、`null`、配列、プリミティブ値、あるいは上記制約に違反する値が含まれる場合、Host は副作用を起こす前に `400 invalid-request`（HTTP/JSON エンベロープ違反）または `422 invalid-spec`（Form 入力仕様違反）で拒否しなければならない。クライアントは要求 JSON オブジェクト内に重複キーを送ってはならない。Host は認証後に UTF-8 JSON 本文を一度だけ解析し、重複キーを `400 invalid-request` で拒否してよいか、あるいは最後にデコードされた値を採用してよく、検証・認可・実行・冪等比較のすべてがその単一の解析済みオブジェクトを消費しなければならない（[Takoform v1 Core Protocol §1.3](https://takoform.com/spec/v1/http#13-json-and-framing)）。
-
-### 参照検証、一意性、および Deployment ABI の事前検査
-
-Host は CREATE 要求を受理する前に、副作用を起こさず次をすべて検証しなければならない。複数の独立したクライアント前提条件違反が同時に存在する場合は、[Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い非公開対象を漏洩しない範囲で該当するいずれかの `4xx` Problem を返してよい。
-
-1. **参照先 Worker の検証:** `worker.resourceUid` が同一 Host・同一 Principal 名前空間の生存中（live）かつ確認済み（`confirmed !== null`、`phase !== "deleting"`）の Resource を指し、その Form URL が `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に完全一致し、かつ呼出者にその Worker の読取り・参照および接続（対象への変更）権限があること（受理時は exact Form URL を封入・固定し、暗黙昇格しない）。[Takoform v1 Core Protocol §3.1](https://takoform.com/spec/v1/http#31-authorization-and-visibility)・[§5.6](https://takoform.com/spec/v1/http#56-references) に従い、存在しない・削除済み・参照不能な参照先は `422 reference-not-found`、参照可能だが必要な接続・変更権限を欠く場合は `403 forbidden`、Form URL 不一致は `422 invalid-spec`、参照先が `confirmed: null` または `deleting` の場合は `409 dependency-conflict` で拒否しなければならない。名前や「最新」からの再解決を行ってはならない。
-2. **`(worker, className)` の一意性:** 同一の `worker.resourceUid` と `className` の組を持つ削除未完了の `ActorNamespace`（`pending`、`idle`、`error`、`deleting` のすべての生存（live）フェーズおよび受理済み作成 Operation を含む。ただし初回 CREATE および後続の回復 PUT があればそのすべてが `effect: "none"` で終端失敗し、`confirmed === null`、非終端 Operation なし、かつ外部 ID 空間・実行データ・custody が一切生じていないことが証明済みの未成立 `error` Resource を除く）が他に存在しないこと。重複する場合は副作用前に `409 dependency-conflict` で拒否しなければならない。上記例外に該当する未成立 `error` Resource へ後から `PUT` で再収束する場合は、副作用前に `(worker, className)` の一意性に加えて、下記第 3 項の有効 Deployment および適用予定配分の Actor class ABI 検査を改めて検証しなければならない。
-3. **有効 Deployment と適用予定配分の ABI 検査:** コードは当該 Worker に対して現在有効な [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/)（`https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/`）、または受理済み `spec.worker` の Form URL を明示的対象とする将来の `WorkerDeployment` Form URL が選ぶ全 weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（およびその Deployment が対応するバージョン）から得る。Namespace 作成要求の受理前に、Host は「現在有効な Deployment の配分」と「先に受理された未完了の Deployment 作成・配分更新の適用予定」に含まれるすべての weighted Version について、この `className` が第 7.1 節の Actor class ABI を満たすことを検証しなければならない。
-   - 対象 Version に `className` の欠落または ABI 不適合が確定した場合は、副作用前に `409 dependency-conflict` で拒否し、既存の Deployment とその配分を変更してはならない。
-   - 対象 Version の検証が未完了で適合性を判定できない場合、または Deployment に対する競合操作により安全に確定できない場合は、副作用前に `409 resource-busy` で拒否しなければならない。未検証を ABI 不適合と断定してはならない。
-   - 有効な Deployment も、先に受理された未完了の Deployment 作成・配分更新も存在しない場合、Host は Deployment に先行する Namespace 作成を許可しなければならない。この場合、適合する weighted Version を持つ有効な Deployment が成立するまで `observed.ready` を `true` にしてはならない。
-4. **受理済み Operation の保護:** いったん受理した管理 Operation の結果を、後から HTTP の事前拒否へ置き換えてはならない。
-
-例（非規範）: `spec` の記述例（UID は説明用の架空値）。
+Example (non-normative):
 
 ```json
 {
@@ -53,32 +36,36 @@ Host は CREATE 要求を受理する前に、副作用を起こさず次をす�
 }
 ```
 
-## 3. 秘密入力 {#private-inputs}
+### Pre-Acceptance Validation
 
-この Form は秘密入力を持たない。Host は `GET {root}/forms` の本 Form URL に対する `FormSupport` において `privateInputs: false` を広告しなければならない（`GET /.well-known/takoform` の `Discovery.privateInputs` の値にかかわらない）。
+Before causing side effects on `CREATE` (and on recovery `PUT` for an excluded unestablished `error` Resource below), the Host MUST validate (returning any applicable non-leaking `4xx` Problem per Core §10.2 when multiple violations coexist):
 
-クライアントは CREATE および PUT 要求から `privateInputs` フィールドを省略しなければならない。要求に `privateInputs` が存在する場合、Host は副作用を起こす前に、HTTP/JSON エンベロープ違反、`privateInputs` がオブジェクト以外の値、または `privateInputs` 内の非文字列メンバー値を `400 invalid-request` で拒否し、文字列マップ（空オブジェクト `{}` を含む）の `privateInputs` の存在を `422 invalid-spec` で拒否しなければならない（[Takoform v1 Core Protocol §8](https://takoform.com/spec/v1/http#8-private-inputs)）。複数の独立したクライアント前提条件違反が同時に存在する場合は、[Takoform v1 Core Protocol §10.2](https://takoform.com/spec/v1/http#102-order-of-evaluation) に従い非公開対象を漏洩しない範囲で該当するいずれかの `4xx` Problem を返してよい。
+1. **Worker reference & authz:** `worker.resourceUid` MUST exist in the same Host & Principal namespace, be live and confirmed (`confirmed !== null`, `phase !== "deleting"`), match its exact Form URL, and authorize read/reference/attach permissions (`422 reference-not-found`, `403 forbidden`, `422 invalid-spec`, or `409 dependency-conflict`). Never re-resolve by name or "latest".
+2. **`(worker, className)` uniqueness:** At most **1** undeleted `ActorNamespace` per `(worker.resourceUid, className)` across all live phases (`pending`, `idle`, `error`, `deleting`, including accepted `CREATE` Operations) — **except** an unestablished `error` Resource whose initial `CREATE` and all recovery `PUT`s terminally failed with `effect: "none"`, `confirmed === null`, no non-terminal Operation, and proven zero ID-space/data/custody creation. Reject duplicates with `409 dependency-conflict`.
+3. **Active & pending Deployment ABI pre-check:** Code comes from weighted [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) resources selected by the Worker's active [WorkerDeployment 1.0.0](../../WorkerDeployment/1.0.0/) (or matching successor). Inspect every weighted version in BOTH the currently active Deployment AND any previously accepted pending Deployment create/update against §7.1 Actor class ABI:
+   - Confirmed missing export or ABI mismatch -> `409 dependency-conflict` (MUST NOT mutate the Deployment).
+   - Unverified version or concurrent Deployment mutation -> `409 resource-busy` (never treat unverified as ABI mismatch).
+   - Neither active nor pending Deployment exists -> MUST permit creating the Namespace before Deployment, keeping `observed.ready: false` until a valid Deployment is active.
+4. **Accepted Operations:** Never replace an already-accepted Operation's result with a retroactive HTTP pre-rejection.
 
-## 4. 観測状態、出力、利用可能状態 {#observed}
+## 3. Private Inputs {#private-inputs}
 
-初回の確定観測が完了する前の `confirmed` は `null`、`observed` は `{}`、`observedAt` は `null` である。確定後は `confirmed.generation` および `confirmed.spec` が最新の確認済み構成を表す。確定観測後の `observed` は正確に次の 4 フィールドのみを持つ閉じたオブジェクトであり、未知のフィールドを含めてはならない。
+This Form has no `privateInputs`. The Host MUST advertise `FormSupport.privateInputs: false` regardless of `Discovery.privateInputs`.
 
-| フィールド | 型 | 意味 |
+Clients MUST omit `privateInputs`. If present, reject non-object `privateInputs` or non-string member values with `400 invalid-request`, and any string map (including `{}`) with `422 invalid-spec` before side effects (Core §8, §10.2).
+
+## 4. Observed State & Output {#observed}
+
+Before first confirmed observation, `confirmed` is `null`, `observed` is `{}`, and `observedAt` is `null`. Once observed, `observed` is a closed object with **exactly** these 4 fields:
+
+| Field | Type | Meaning |
 | --- | --- | --- |
-| `ready` | `boolean` | 当該 Worker に有効な Deployment が存在し、全 weighted Version が本 `className` の Actor class ABI を満たし、Host が同一 ID の逐次実行・private SQL・alarm・Host 所有 WebSocket を提供できる状態であれば `true`、そうでなければ `false`。 |
-| `activeActorCount` | 非負安全整数 | 観測時点で live execution context を持つ Actor ID 件数。 |
-| `pendingAlarmCount` | 非負安全整数 | 観測時点で次回配送待ちの alarm が設定されている Actor ID 件数。 |
-| `openSocketCount` | 非負安全整数 | 観測時点でこの Namespace UID に属する live / closing 状態の Host 所有 WebSocket 総数。 |
+| `ready` | `boolean` | `true` iff an active Deployment exists, all weighted versions satisfy `className` Actor class ABI, and the Host can serve single-writer execution, private SQL, alarms, and Host-managed WebSockets; MUST be `false` when no active Deployment exists. |
+| `activeActorCount` | Non-negative safe integer | Actor IDs with a live execution context at `observedAt`. |
+| `pendingAlarmCount` | Non-negative safe integer | Actor IDs with a scheduled next alarm at `observedAt`. |
+| `openSocketCount` | Non-negative safe integer | Live or closing Host-managed WebSockets in this Namespace UID at `observedAt`. |
 
-各計数と `ready` は `observedAt` および `confirmed`（`confirmed.generation`・`confirmed.spec`）時点の観測値（point-in-time observation）であり、通常の `GET`（`refresh` 省略または `"false"`）で実行先へ同期照会する義務を負わない。一時的な障害やタイムアウトにより外部状態を確定できない場合、Host は `ready: false` や `0` を捏造してはならず、最後に確定観測した `observed` と `observedAt` を保持しなければならない（初回観測前であれば `{}` と `null` を維持する）。
-
-`GET {root}/resources/{uid}?refresh=true`（[Takoform v1 Core Protocol §5.3](https://takoform.com/spec/v1/http#53-read-and-refresh)）では、Host は実行先を変更せず、管理 Operation を作らず、`generation`・`confirmed`・`phase` を変えずにライブ状態を照会して `observed` と `observedAt` を更新する。`phase` が `"pending"` または `"deleting"` の間は `409 resource-busy`（`operationId` 付き）を返し、実行先が到達不能な場合は既存の `observed` / `observedAt` を上書きせず `503 temporarily-unavailable` を返す。Namespace 実体または有効 Deployment が実行先で権威ある形で不在と確認された場合は HTTP `404` ではなく `200` で `{"ready": false, "activeActorCount": 0, "pendingAlarmCount": 0, "openSocketCount": 0}` を返さなければならない。
-
-有効な Deployment が存在しない間、`ready` は必ず `false` でなければならない。`ready: true` は Host がこの Namespace に対する実行・永続化・socket 基盤を提供可能であることだけを表し、個別のアプリケーション handler の成功や外部到達性を保証しない。
-
-`output` は常に `{}` である。内部実行基盤 ID、秘密値、未宣言のエンドポイントを `observed` または `output` に含めてはならない。
-
-例（非規範）: 確定観測後の `observed` 例。
+Example (non-normative):
 
 ```json
 {
@@ -89,68 +76,62 @@ Host は CREATE 要求を受理する前に、副作用を起こさず次をす�
 }
 ```
 
-## 5. 操作、ライフサイクル、管理失敗 {#lifecycle}
+- Values are point-in-time observations at `observedAt`. On transient failure or timeout, MUST NOT fabricate `ready: false` or `0`; retain last confirmed `observed`/`observedAt`.
+- **Live refresh (`GET {root}/resources/{uid}?refresh=true`, Core §5.3):** Read-only; no Operation, no `generation`/`confirmed`/`phase` change. Return `409 resource-busy` (with `operationId`) if `pending`/`deleting`; preserve prior `observed`/`observedAt` and return `503 temporarily-unavailable` if unreachable; return HTTP `200` (not `404`) with `{"ready": false, "activeActorCount": 0, "pendingAlarmCount": 0, "openSocketCount": 0}` if Namespace or active Deployment is authoritatively absent.
 
-- **CREATE（作成）:** `POST {root}/resources` は `Idempotency-Key` を必須とし、第 2 節の検証通過後、新しい Resource UID、初期 epoch、および空の Actor ID 空間を確保する。既存の別 Namespace のデータを引き継いではならない。
-- **READ（取得）:** `GET {root}/resources/{uid}` は Resource の管理記録、`spec`、および最後に確定観測した `observed` を返す（`?refresh=true` 指定時は §4 に従う）。`GET` によって Actor を実体化したり、イベント配送や修復を開始したりしてはならない。管理記録が存在する間、実行基盤の一時的な不在や障害を `404` に置き換えてはならない。
-- **UPDATE（更新）:** `PUT {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とし、`spec` の全体置換を行う。作成時と同一の `worker` および `className` のみを受け付け、異なる `worker` または `className` への変更要求は副作用前に `422 invalid-spec` で拒否しなければならない。`worker` や `className` を変更するには新しい `ActorNamespace` UID を作成する必要があり、Host は既存の Actor データを暗黙に移行してはならない。
-  - **安全な no-op `PUT`（`204 No Content`）と `force: true`:** `FormSupport.update: true`、`phase: "idle"`、`confirmed !== null` であり、正規化後の `spec` が `confirmed.spec` と一致し、`privateInputs` が省略され、`force` が `true` でなく、拡張変更要求もない場合、すべての前提条件が満たされれば Host は新しい `generation` および `Operation` を作成せず **`204 No Content`** を返さなければならない（`Idempotency-Key` の再送も `204` を再生する）。明示的な再照合・ドリフト確認には `force: true` を用いる（`phase: "error"` または `confirmed: null` からの回復 `PUT` も新しい `generation` と `Operation` を作成する）。これらの再照合 `PUT` は、進行中の Actor turn、永続化された SQL・alarm、および接続中の Host 所有 WebSocket を中断・遮断してはならない。
-- **DELETE（削除）:** `DELETE {root}/resources/{uid}` は `Idempotency-Key` および `Expected-Generation`（不一致時は `412 generation-mismatch`）を必須とする。
-  1. 第 6 節に定める「生きた Actor Binding」が残存する間、Host は副作用前に `409 dependency-conflict` で拒否し、状態を変更してはならない。
-  2. 依存参照がない場合、Host はまずこの Namespace UID への新規イベント配送（`fetch`、alarm、WebSocket upgrade、socket callback）を閉じ、epoch を進め、進行中の実行 context・HTTP stream・WebSocket upgrade 予約を取消し、接続中の Host 所有 WebSocket を best effort で close code `1001` により閉じる。
-  3. 続いて、この Namespace UID に属するすべての private SQL store、alarm、socket attachment、および ID 空間を**この Namespace UID に限って**完全に除去する。実行先で既に不在であると権威ある形で確認できた場合は削除を完了とする。
-  4. Host は、すべての child 実行・stream・予約の安全な退役と、この Namespace UID の実行データおよび所有実体の権威ある不在確認が完了するまで DELETE Operation を成功にしてはならない。単なる Promise rejection や未強制の DB フラグだけを退役の証明としてはならない。なお、退役の証明は (a) ランタイム／プロセス監督による実行コンテキスト・stream の物理的終了確認、または (b) プロセス終了ハンドルを持たない isolate／サーバレス基盤において、単調増加する epoch／fencing token が永続的に進行して当該実行へ付与されたすべての storage・alarm・socket・Binding・外部副作用 capability で同期的に強制遮断され、かつ当該実行の有界リース／プラットフォーム実行上限が経過した（または権威ある退避・失効が確認された）強制フェンス付きリース境界のいずれかによって成立する。
-  5. 削除完了後に同じ Resource 名で再作成しても、それは新しい Resource UID・新しい epoch・空の ID 空間であり、旧 UID の ID・データ・配送を復活させてはならない。削除済み Resource への新しい `Idempotency-Key` による `DELETE` は `404 not-found` とする。
+### Output {#output}
 
-### 応答喪失時の回復と並行制御 {#recovery}
+`output` is always `{}`. Never expose internal runtime IDs, secrets, or undeclared endpoints in `observed` or `output`.
 
-この Resource に対して非終端（`status: "pending"`）の Operation が進行中である間、別の新しい `PUT` または `DELETE` 要求（および `GET ?refresh=true`）は副作用前に `409 resource-busy` で拒否しなければならない（同一の認証主体・経路・本文・`Expected-Generation`・`Idempotency-Key` による冪等再送を除く）。
+## 5. Lifecycle, Recovery & Errors {#lifecycle}
 
-CREATE / PUT / DELETE の応答を失った場合、クライアントは [Takoform v1 Core Protocol §7（冪等性）](https://takoform.com/spec/v1/http#7-idempotency) に従い、`GET /.well-known/takoform` が広告する `Discovery.limits.replayWindowSeconds` の範囲内で、同じ認証主体、同じ HTTP 経路、同じ要求本文、同じ `Expected-Generation`（必須ルートの場合）、同じ `Idempotency-Key` を再送して元の結果（Operation または no-op `PUT` の `204`）を取得する。`replayWindowSeconds` を過ぎた場合、または Operation 保持期間外になった場合は、`GET` で対象 Resource および既存 Operation の状態を照合してから次の操作を判断しなければならない。タイムアウトや接続切断だけを根拠に成功・失敗・無効果を推定してはならず、別の名前や新しい UID で盲目的に Namespace を作り直してはならない。
+- **CREATE (`POST {root}/resources`, `Idempotency-Key` required):** Passes §2 validation, then allocates a new Resource UID, initial epoch, and empty Actor ID space (never adopts another Namespace's data).
+- **READ (`GET {root}/resources/{uid}`):** Read-only; MUST NOT instantiate Actors or start delivery/repair; never convert transient backend absence into `404`.
+- **UPDATE (`PUT {root}/resources/{uid}`, `Idempotency-Key` & `Expected-Generation` required; mismatch -> `412 generation-mismatch`):** Full `spec` replacement. Reject any change to immutable `worker` or `className` with `422 invalid-spec` (changing either requires a new UID; never silently migrate Actor data).
+  - **Safe no-op `PUT` (`204 No Content`) & non-disruptive reconciliation:** If `phase: "idle"`, `confirmed !== null`, `spec` matches `confirmed.spec`, `privateInputs` is omitted, `force` is not `true`, and no extension changes are requested, return `204 No Content` without a new `generation` or `Operation` (replayed as `204` on idempotent retry). Use `force: true` for reconciliation/drift check (and recovery `PUT` from `phase: "error"` or `confirmed: null`). Reconciliation `PUT` MUST NOT interrupt in-flight Actor turns, persisted SQL/alarms, or open Host-managed WebSockets.
+- **DELETE (`DELETE {root}/resources/{uid}`, `Idempotency-Key` & `Expected-Generation` required):**
+  1. Reject with `409 dependency-conflict` before side effects if any live Actor Binding (§6) exists.
+  2. Seal namespace: block all new delivery (`fetch`, `alarm`, WebSocket upgrade, socket callbacks), advance epoch, cancel in-flight execution contexts, HTTP streams, and WebSocket upgrade reservations, and best-effort close open Host-managed WebSockets with close code **`1001`**.
+  3. Completely purge all private SQL stores, alarms, socket attachments, and ID space **scoped strictly to this Namespace UID** (or complete if authoritatively absent).
+  4. MUST NOT mark DELETE `succeeded` until safe retirement of every child execution/stream/reservation AND authoritative absence of all owned data are proven. Safe retirement requires either **(a)** physical runtime/process termination, or **(b)** a **forced-fenced lease boundary** where a monotonically incremented epoch/fencing token is durably advanced and synchronously enforced across all storage, alarm, socket, Binding, and side-effect capabilities AND the bounded execution lease/platform limit has elapsed (or authoritative eviction/revocation is confirmed). Mere Promise rejection or an unenforced DB flag is NOT proof of retirement.
+  5. Recreating with the same Resource name produces a new UID, new epoch, and empty ID space; a new `Idempotency-Key` `DELETE` on a deleted Resource returns `404 not-found`.
 
-Host は副作用を起こす前に、Resource UID、Operation ID、generation、epoch、および実行基盤との所有対応記録を永続化しなければならない。Operation `status` は `"pending" | "succeeded" | "failed"` の 3 状態と真偽値 `reconciling` で表す。障害、再起動、またはタイムアウトにより外部効果や退役・除去の完了を確定できない場合、Host は Operation を `status: "pending"`・`reconciling: true`・`effect: "unknown"` に保ち（部分的な反映や削除進捗が確定して進行中の間は `status: "pending"`・`reconciling: false`・`effect: "partial"`）、所有記録と実状態を照合し続けなければならない。特に DELETE 途中で障害が発生した場合、新規配送の遮断を維持したまま照合を継続し、安全な退役（物理的終了確認または強制フェンス付きリース境界）と権威ある不在を証明できるまで完了としてはならない。`status: "failed"`・`reconciling: false`・`effect: "unknown"` で終了してよいのは、当該 Operation のすべての実行試行を恒久的に停止・フェンスした後（`Discovery.limits.operationTimeoutSeconds` 満了時を含む）に限る。
+### Recovery, Concurrency & Error Codes {#recovery}
 
-管理 Operation の `effect` フィールドは次の規則に従わなければならない。
+- **Concurrency:** While a non-terminal Operation is `pending`, reject concurrent `PUT`, `DELETE`, and `GET ?refresh=true` with `409 resource-busy` (except exact idempotent replays).
+- **Lost responses:** Replay within `Discovery.limits.replayWindowSeconds` (Core §7); afterward inspect via `GET` before acting; never blindly create another Namespace.
+- **Crash recovery:** Persist UID, Operation ID, generation, epoch, and backend ownership before side effects and reconcile across restarts. If interrupted mid-DELETE, keep delivery sealed and resume retirement/purge until proven. Follow Core Operation 3-state, `reconciling`, and `effect` (`none` only with proven zero side effects; `partial` for confirmed partial progress; `unknown` while uncertain; terminal `failed`/`unknown` only after permanently stopping/fencing all attempts, including at `operationTimeoutSeconds`). On `phase: "error"`, `Resource.lastError` persists past Operation retention (cleared on `"idle"`); clients MUST be able to repair or clean up on the same UID via `PUT`/`DELETE` with latest `Expected-Generation`.
 
-- `none`: 外部基盤および実行データに一切の副作用が生じていないと確実に証明できた場合にのみ用いる。タイムアウトや再起動だけを理由に `none` としてはならない。
-- `partial`: 一部の管理状態・データ・実行実体に変更または削除残存が残っていると確定した場合に用いる。
-- `unknown`: 外部効果の有無または退役完了を安全に確定できない場合に用いる。
+Pre-acceptance rejections use Takoform v1 RFC 9457 Problem Details. Post-acceptance terminal Operation failures MUST use only Core `execution_failed` or these Form `error.code` values:
 
-Resource が `phase: "error"` になった場合、失敗要約は Operation 保持期限経過後も `Resource.lastError` に保持される（`phase: "idle"` 遷移時に `null`）。クライアントは同一 Resource UID の最新 `generation` を `Expected-Generation` に指定した明示的な `PUT` または `DELETE` によって、その同一 UID 上で状態を収束または後始末できなければならない。
-
-受理前の拒否は Takoform v1 の RFC 9457 Problem Details（`https://takoform.com/v1/problems/{name}`: `400 invalid-request`、`401 unauthenticated`、`403 forbidden`、`404 not-found`、`409 name-conflict`、`409 dependency-conflict`、`409 resource-busy`、`409 idempotency-conflict`、`412 generation-mismatch`、`422 invalid-spec`、`422 reference-not-found`、`429 rate-limited`、`503 temporarily-unavailable` 等）を用いる。受理後の管理 Operation が終端失敗（`failed`）となる場合、本 Form が用いる Form 定義 `error.code` は以下の閉じた集合に限る（加えて Takoform v1 Core の一般失敗コード `execution_failed` を使用してよい）。
-
-| `error.code` | 条件 |
+| `error.code` | Condition |
 | --- | --- |
-| `dependency_conflict` | 受理後の照合または削除開始時に、削除未完了の参照元（生きた Actor Binding、重複 Namespace、または依存競合）が残存していることが確定した。 |
-| `class_abi_mismatch` | 受理後の照合において、有効 Deployment の weighted Version が本 `className` の Actor class ABI を満たさないことが確定した。 |
-| `retirement_failed` | 削除時に未完了の Actor 実行 context、HTTP stream、または WebSocket upgrade 予約の安全な退役（物理的終了または強制フェンス付きリース境界）を確認できなかった。 |
-| `cleanup_failed` | 削除または失敗後の後始末において、この Namespace UID の private SQL store、alarm、socket attachment、または ID 空間の除去を完了できなかった。 |
-| `backend_unavailable` | 基盤障害または恒常的な到達不能により、Namespace の確保、再照合、または解放を完了できなかった。 |
+| `dependency_conflict` | Live Actor Binding, duplicate Namespace, or dependency conflict confirmed post-acceptance or at delete start. |
+| `class_abi_mismatch` | Any weighted `WorkerVersion` in the active Deployment fails the `className` Actor class ABI. |
+| `retirement_failed` | Could not prove safe retirement of in-flight Actor contexts, HTTP streams, or WebSocket upgrade reservations on delete. |
+| `cleanup_failed` | Failed to purge this Namespace UID's private SQL stores, alarms, socket attachments, or ID space. |
+| `backend_unavailable` | Backend outage or unreachable runtime prevented creating, reconciling, or releasing the Namespace. |
 
-## 6. 参照、所有、削除の範囲 {#ownership}
+## 6. Ownership, References & Exit Grace {#ownership}
 
-この Resource が所有するのは、本 Namespace UID、その Actor ID 空間、ID ごとの private SQL store、alarm、Host 所有 WebSocket の識別子と attachment、および epoch である。`worker` 参照は同一 Host・同一 Principal 名前空間の `https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/`（または第 2 節の規則に従い `ModuleWorker/1.0.0/` の対象契約に対する後方互換な追加的後継であることを自身の規範仕様で明示宣言した将来の `1.x` `ModuleWorker` Form URL であって、Host が双方の正規 Form URL を明示的に実装するもの）に UID および受理済み exact Form URL で固定され、参照の存在自体は管理操作やデータ面操作の認可を付与しない。
+This Resource owns its Namespace UID, Actor ID space, per-ID private SQLite stores, alarms, Host-managed WebSocket IDs/attachments, and epoch. `worker` is pinned by UID and exact Form URL in the same Host and Principal namespace (references do not grant access).
 
-- **生きた Actor Binding による本 Resource の削除保護:** 「生きた Actor Binding」とは、削除が完了していない [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/)（または本 Form URL を参照する削除未完了の WorkerVersion）の `actorBindings` に本 Namespace UID への参照が残っている状態を指し、その Version が現在 weighted であるかどうかを問わない。生きた Actor Binding が 1 件でも存在する間、Host は本 `ActorNamespace` の DELETE を副作用前に `409 dependency-conflict` で拒否しなければならない。
-- **参照先 ModuleWorker の削除保護:** 本 `ActorNamespace` が削除未完了である間（作成 Operation を受理済みの状態を含むすべての生存（live）フェーズ）、Host は参照先 `ModuleWorker` の DELETE を副作用前に `409 dependency-conflict` で拒否しなければならない。
-- **休眠データと旧 WorkerVersion 削除の独立性:** 休眠中の WebSocket、待機中の alarm、および private SQL store はこの `ActorNamespace` UID の Host 管理データであり、稼働中の実行 context がない限り古い `WorkerVersion` UID への参照を保持しない。したがって、これらは古い `WorkerVersion` の削除を妨げてはならない。有効な Deployment が存在しない間、Host は新しい socket callback や alarm event を配送してはならない。
-- **連鎖削除の禁止:** 本 Resource の削除は、他の Worker、WorkerVersion、WorkerDeployment、他 Namespace、または外部 Resource を一切削除してはならない。
+- **Live Actor Binding guard (`409 dependency-conflict`):** While any undeleted `WorkerVersion` targeting this Form URL (including [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) or any other version, weighted or not) references this UID in `actorBindings`, reject `DELETE` of this `ActorNamespace` before side effects.
+- **Target `ModuleWorker` guard (`409 dependency-conflict`):** While this `ActorNamespace` is undeleted (all live phases including accepted `CREATE`), reject `DELETE` of the referenced `ModuleWorker` before side effects.
+- **Decoupled from old `WorkerVersion`:** Hibernating WebSockets, pending alarms, and private SQL stores belong to this `ActorNamespace` UID and MUST NOT block deleting old `WorkerVersion`s once no live execution context runs on them. While no active Deployment exists, the Host MUST NOT deliver new socket callbacks or alarms.
+- **No cascade delete:** Deleting this Resource MUST NOT delete Workers, Versions, Deployments, other Namespaces, or external Resources.
 
-### データアクセスと離脱猶予（Exit Grace）
+### Data Access & Exit Grace
 
-本 Form は Actor ID ごとの永続 private SQLite store、alarm、および socket attachment を所有するため、認可された Principal は明示的な `DELETE` の前および Settlement Profile の離脱猶予期間中に、`PUT {root}/resources/{uid}` を必要とせず（かつ `output` へ秘密値を置くことなく）永続データを読み取り・エクスポートし、別 Host 上の代替 `ActorNamespace` へ移行できなければならない（[Authoring Contracts §2.7](https://takoform.com/spec/v1/authoring#27-data-access-and-exit)）。
+Because this Form owns per-ID persistent SQLite stores, alarms, and socket attachments, authorized Principals MUST be able to inspect (`GET ?refresh=true`) and export private SQLite data and alarm state — via read-only Actor `fetch` (when unpaused) or a Host-advertised `{root}/ext/...` export endpoint — without `PUT` or secrets in `output` (Authoring Contracts §2.7).
 
-- **確認およびエクスポート・移行経路:** 認可された Principal は `GET {root}/resources/{uid}?refresh=true` で Namespace の観測状態を確認し、実行が一時停止されていない間は既存 Actor の読取専用 `fetch` 経路、または Host が `Discovery.extensions` で広告する `{root}/ext/...` エクスポート経路（もしくはクライアント指定のデータ面認証情報）を用いて Actor ID ごとの private SQLite データおよび alarm 状態を読み取り・エクスポートし、移行先の `ActorNamespace` へアプリケーション経路またはインポート手段で復元できる。
-- **離脱猶予中の一時停止（paused）挙動:** Settlement Profile の離脱猶予期間中に Host が実行を一時停止（paused）する場合、Host は新規 `stub.fetch`・alarm 配送・WebSocket upgrade および callback 実行を一時停止し（`backend_unavailable`、接続中 WebSocket は close code `1001` または `1012` で終了してよい）、永続 private SQLite store および alarm 記録を破壊せずに保持したまま、`GET {root}/resources/{uid}`（`?refresh=true` を含む）、Host 広告の `{root}/ext/...` エクスポート経路、課金先の切替、および無償の明示的 `DELETE {root}/resources/{uid}` を離脱猶予期間の満了まで利用可能に保たなければならない。資金補充や課金先の切替により課金が再有効化されると一時停止を解除し、保持済みデータを失わずに Actor 実行・alarm・WebSocket 受付を再開する。
+During Settlement Exit Grace pause, the Host MAY pause new `stub.fetch`, alarm delivery, WebSocket upgrades, and callbacks (`backend_unavailable`; MAY close open WebSockets with code `1001` or `1012`), MUST preserve persistent SQLite stores and alarms intact, and MUST keep `GET`, advertised export paths, billing switch, and free explicit `DELETE` available until grace expires. Re-enabling billing lifts the pause without data loss.
 
-## 7. 実行モデル、Caller Binding、SQL・Alarm、WebSocket {#interface}
+## 7. Runtime ABI, Caller Binding, Private SQL, Alarms & WebSockets {#interface}
 
-### 7.1 Actor Class ABI、逐次実行、および Hibernation {#runtime}
+### 7.1 Actor Class ABI, Single-Writer Execution & Hibernation {#runtime}
 
-有効な Deployment が選択するすべての weighted Version の main ES module は、`className` に一致する constructible な named export を持たなければならない。Host は新しい実行 context ごとに `new Export(context, env)` によってインスタンス化する。
-
-クラスの `prototype`（継承したアプリケーションメソッドを含む）には、次の必須 5 メソッドが callable として定義されていなければならない。`start` のみ任意である。accessor（getter/setter）やインスタンスごとのプロパティ差替えは prototype ABI 要件を満たさない。Host の ABI 検査はアプリケーションコードの副作用を起こしてはならない。
+Every weighted version's main ES module MUST export a constructible named export `className` instantiated as `new Export(context, env)` per new execution context. Its `prototype` (including inherited methods) MUST define the 5 required methods as callable functions (`start` is optional; accessors or per-instance property replacements do not satisfy ABI; Host ABI checks MUST NOT execute application side effects):
 
 ```typescript
 interface ActorTurn {
@@ -179,21 +160,20 @@ interface ActorInstance {
 }
 ```
 
-- **`constructor` と `start`:** `constructor(context, env)` は同期的に `context` と `env` を保存するにとどめ、非同期の副作用を開始してはならない。`start(turn)` が定義されている場合、Host は新しい実行 context へ最初のイベントを配送する前に `start(turn)` を `await` しなければならない。`start` は eviction や Hibernation からの復帰のたびに再度呼び出されるため、冪等でなければならない。
-- **Hibernation からのコールドウェイク ABI:** Host 所有 WebSocket を保持したまま実行 context が休眠（Hibernation）または eviction された後に復帰（cold wake）する場合、Host は起動要因となったイベント（`socketMessage`、`socketClose`、`socketError`、`alarm`、または `fetch`）を配送する**前**に、選択した Version で `new Export(context, env)` を再構築し、任意メソッド `start(turn)` が存在する場合はそれを完了まで `await` しなければならない。`start(turn)` および後続のすべてのコールバックの時点で、`context.sockets.get(id)` および `context.sockets.list()` は、その Actor ID に属するすべての生存中 Host 所有 WebSocket と永続化された attachment をすでに反映していなければならない。実行境界を越えて渡される `env` および `context` オブジェクトは、Actor インスタンスごとに構造的に妥当かつ独立して隔離されていなければならない。
-- **`env` と `turn`:** `env` は選択された Version の [ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) に定める宣言済み環境のみを持ち、Host の管理 credential を含めてはならない。`turn.signal` は当該ターンの取消を通知する `AbortSignal` である。
-- **単一 writer の逐次実行とバージョン選択:** 同一の `(namespace UID, Actor ID)` に対して同時に存在できる live execution context は高々一つである。Host は一つのイベントを完了、中断、または安全に退役（物理的終了確認または強制フェンス付きリース境界）させてから次のイベントを開始しなければならない。異なる Actor ID のイベントは並行実行してよい。実行 Version はイベントごとに現在の有効 Deployment から選択し、そのイベントの終了まで固定する。次のイベントで別 Version が選ばれても、private SQL store、alarm、および Host 所有 socket identity は保持される。永続データのスキーマ互換性はアプリケーション作者の責任であり、Host は eviction やバージョン切替でストアを暗黙に初期化・ロールバックしてはならない。
-- **ストリーミング応答と退役境界:** HTTP `fetch` で応答ヘッダを送信した後であっても、Actor が所有する response body producer が残存する間、同じ Actor ID に対する次のイベントは待機しなければならない。呼出者取消や期限超過が発生した場合、Host は stream および WebSocket upgrade 予約を取消し、child 実行の安全な退役（ランタイムによる物理的終了確認、または単調 epoch／fencing token が当該実行へ付与されたすべての storage・alarm・socket・Binding・外部副作用 capability で同期的に強制遮断され有界リース経過もしくは権威ある失効が確認された強制フェンス付きリース境界）を確認してから次のイベントを通さなければならない。単なる Promise rejection や未強制の DB フラグだけを退役の証明としてはならない。
-- **時間および CPU 上限:**
-  - `constructor` と `start` の合計 wall 期限: **30 秒**。
-  - 各イベントの active CPU 上限: **30 秒**。
-  - 接続中の HTTP `fetch`: 独立した総 wall 期限は設けない（接続状態、abort、active CPU 上限に従う）。
-  - `alarm`、`socketMessage`、`socketClose`、`socketError` コールバックの wall 上限: **15 分（900 秒）**。
-- **実行失敗の分類:** イベント開始後の未捕捉例外は、機密を含まない Host 生成 HTTP 500 応答（`fetch` 時）またはコールバック失敗（socket 時は close code `1011`、alarm 時は配送失敗）となる。実行を開始できない場合のみ `Error.name === "backend_unavailable"` とする。HTTP 応答ヘッダ送信前の期限切れは HTTP 504、ヘッダ送信後の body 中断は `Error.name === "response_aborted"`、呼出者取消は `Error.name === "request_aborted"` として区別しなければならない。
+- **`constructor` & `start`:** `constructor(context, env)` MUST synchronously store `context`/`env` only (no async side effects). If `start(turn)` exists, the Host MUST `await start(turn)` before delivering the first event to a new context; `start` MUST be idempotent (runs again on every eviction or Hibernation wake).
+- **Hibernation cold-wake ABI:** When waking from Hibernation or eviction, the Host MUST construct `new Export(context, env)` on the selected version and `await start(turn)` (if defined) **before** delivering the waking event (`socketMessage`, `socketClose`, `socketError`, `alarm`, or `fetch`). By `start(turn)` and all subsequent callbacks, `context.sockets.get(id)` and `context.sockets.list()` MUST already expose every live Host-managed WebSocket and its persisted attachment. `env` and `context` MUST be isolated per Actor instance; `env` contains only declared [ModuleWorker 1.0.0 §runtime](../../ModuleWorker/1.0.0/#runtime) bindings/vars/secrets (no Host admin credentials).
+- **Single-writer serialization & version selection:** At most **1** live execution context MAY exist per `(namespace UID, Actor ID)` at once. The Host MUST finish, abort, or safely retire (physical exit or forced-fenced lease boundary) the current event before starting the next; different Actor IDs MAY run concurrently. Version is selected per event from the active Deployment and pinned until event completion; private SQL, alarms, and Host-managed sockets survive evictions and version switches (schema compatibility is the application's responsibility; never silently reset/rollback storage).
+- **Streaming responses & retirement:** After HTTP response headers are sent, the next event for the same Actor ID MUST wait while an Actor-owned response body producer remains active. On caller abort or timeout, cancel streams and WebSocket upgrade reservations and prove safe retirement before admitting the next event.
+- **Execution limits:**
+  - `constructor` + `start` wall timeout: **30 seconds**.
+  - Active CPU per event: **30 seconds**.
+  - Connected HTTP `fetch`: no independent wall timeout (governed by connection state, abort, and active CPU limit).
+  - `alarm`, `socketMessage`, `socketClose`, `socketError` wall timeout: **15 minutes (900 seconds)**.
+- **Failure classification:** Uncaught post-start exception -> secret-free Host HTTP `500` (`fetch`), close code `1011` (socket), or delivery failure (alarm). Inability to start execution -> `backend_unavailable`. Pre-headers HTTP timeout -> HTTP `504`. Post-headers body abort -> `response_aborted`. Caller abort -> `request_aborted`.
 
 ### 7.2 Caller Binding {#binding}
 
-[WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) の `actorBindings[].resource` がこの `ActorNamespace` UID を参照すると、呼出し元 Worker の `env[NAME]` は次のオブジェクトを提供する。
+Referencing this UID in [WorkerVersion 1.0.0](../../WorkerVersion/1.0.0/) `actorBindings[].resource` exposes `env[NAME]`:
 
 ```typescript
 interface ActorStub {
@@ -208,17 +188,14 @@ interface ActorNamespaceBinding {
 }
 ```
 
-- `idFromName(name)`、`newUniqueId()`、および `get(id)` は同期メソッドである。`get(id)` は stub を返すのみで Host とのネットワーク往復を行わない。また、Host は `env[NAME]` を投影するだけの段階（当該 Binding を一度も呼び出さない HTTP・cron・queue 実行）で遠隔制御面への事前ネットワーク往復を行う義務を負わず、実際の `stub.fetch` 実行時に epoch・認可・有効 Deployment を遅延検証してよい（その場合もエラー境界は同一とする）。
-- `name` は 1〜2,048 個の有効な Unicode スカラー値（孤立サロゲートを含まない文字列）でなければならない。不正な `name`（空文字列、2,048 スカラー値超過、孤立サロゲート、または文字列以外の値）は `Error.name === "invalid_name"` のエラーを同期的に throw する。
-- 返却される Actor ID は非空・最大 256 文字の不透明文字列である。同一 Namespace UID 内では同じ `name` から常に同じ ID が導出され、`newUniqueId()` の返す ID はいかなる `name` からも導出できない。呼出側は ID の内部構造を解釈してはならず、同じ `name` を再生成できることをデータ所有権の証明として扱ってはならない。
-- `stub.fetch(request)` または `stub.fetch(url, init?)` は `Promise<Response>` を返し、リクエスト・レスポンス双方の body を stream 処理する。`url` 文字列は絶対 HTTP(S) URL でなければならず、相対 URL や非 HTTP(S) スキームは [ModuleWorker 1.0.0 §service-binding](../../ModuleWorker/1.0.0/#service-binding) と同様に `TypeError` で拒否する。
-- 最初の `stub.fetch` 配送が Actor の実体化であり、`create` や `exists` メソッドは存在しない。
-- Actor 内の未捕捉例外による Host 生成 HTTP 500 は `Promise<Response>` の resolve として返却する。実行を開始できない場合（有効 Deployment 不在、未 Ready、基盤障害等）のみ `Error.name === "backend_unavailable"` で reject する。呼出者取消は `request_aborted`、応答ヘッダ後の body 中断は `response_aborted` で区別する。
-- 別 Worker への service Binding 転送を経由して、元のクライアント要求が持つ Host の WebSocket upgrade 権限を伝播させてはならない。
+- `idFromName(name)`, `newUniqueId()`, and `get(id)` are synchronous (`get(id)` performs no network round-trip). Hosts MAY defer epoch/authz/Deployment checks until `stub.fetch` (preserving identical error boundaries).
+- `name` MUST be `1..2,048` valid Unicode scalar values (no unpaired surrogates); invalid values synchronously throw `Error.name === "invalid_name"`.
+- Actor IDs are non-empty opaque strings (`<= 256` chars). Within one Namespace UID, equal `name` always yields the same ID; `newUniqueId()` cannot be derived from any `name`. Do not parse IDs or treat name derivation as proof of data ownership.
+- `stub.fetch` streams request and response bodies; string `url` MUST be an absolute `http:`/`https:` URL (relative or non-HTTP(S) -> `TypeError`, matching [ModuleWorker 1.0.0 §service-binding](../../ModuleWorker/1.0.0/#service-binding)). First `stub.fetch` materializes the Actor (no `create`/`exists`).
+- Uncaught Actor exceptions resolve with Host HTTP `500`; inability to start rejects with `backend_unavailable`; caller abort -> `request_aborted`; post-headers body abort -> `response_aborted`.
+- MUST NOT propagate original client WebSocket upgrade authority across a service Binding hop to another Worker.
 
-### 7.3 Private SQL と Alarm {#storage-alarm}
-
-Actor の `context` は次の構造を提供する。
+### 7.3 Private SQL & Alarms {#storage-alarm}
 
 ```typescript
 type EdgeSqlBlobValue = {
@@ -263,36 +240,31 @@ interface ActorContext {
 }
 ```
 
-#### Private SQL 規則
+#### Private SQL Rules
 
-`context.storage` は現在の `(namespace UID, context.id)` 専用の永続 SQLite store であり、同一 ID の逐次実行によって単一 writer となる。値モデル、プレースホルダ規則、結果列名の一意性、`rowsWritten` 定義、および SQL 安全検査の原則は [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/) と共通であり、Actor 固有の差異として**当該 Actor 自身の private store に対するスキーマ DDL（`CREATE`、`ALTER`、`DROP`）を許可する**。
+`context.storage` is a persistent SQLite store dedicated to `(namespace UID, context.id)`, single-writer via serialized turns. It shares the value model, placeholders, column-uniqueness, `rowsWritten`, and safety rules of [SQLiteDatabase 1.0.0](../../SQLiteDatabase/1.0.0/), **except that schema DDL (`CREATE`, `ALTER`, `DROP`) is permitted on the Actor's own private store**.
 
-- `execute(sql, params?)`: 単一の SQL 文を実行し、全結果と上限を検証してから commit して `{ rows, rowsWritten }` を返す。
-- `query(sql, params?)`: 常に rollback される読取専用 transaction で単一文を実行し、`rowsWritten: 0` を返す。
-- `transaction(statements)`: 1〜100 件の単一 SQL 文を serializable な単一 transaction として順に実行し、全結果を materialize して上限・値域を検証してから一括 commit し `{ results }` を返す。all-or-none であり、部分 commit を行ってはならない。
-- **単一文・禁止作用の強制とスキーマ進化用 PRAGMA / Introspection:** 各 SQL 文字列はちょうど 1 文のみを含み、複数 statement を禁止する。transaction 制御文（`BEGIN`、`COMMIT`、`END`、`ROLLBACK`、`SAVEPOINT`、`RELEASE`）、外部接続・拡張・管理文（`ATTACH`、`DETACH`、`VACUUM`、`REINDEX`、`load_extension`）、および Host 内部システムテーブルへの不正操作は、SQLite の parser および authorizer 等の実作用検査機構で禁止しなければならない（文字列リテラルやコメントに対する単純な部分文字列検索で誤拒否してはならない）。
-  - Actor 自身の private store 上での安全なスキーマ進化（外部キー付きテーブル再構築等）を可能にするため、[SQLiteMigrationApplication 1.0.0 §5](../../SQLiteMigrationApplication/1.0.0/#lifecycle) と同じ厳格な構文・作用境界に従い、以下に限って許可しなければならない。
-    1. **`PRAGMA defer_foreign_keys` の代入:** `PRAGMA defer_foreign_keys = ON | OFF | TRUE | FALSE | 1 | 0` の厳密な代入形のみ（`foreign_keys` 自体の有効化状態は変更しない。当該 `execute()` または `transaction()` の commit / rollback 時に必ずリセットし、後続の呼出しへ持ち越してはならない）。
-    2. **読取り専用の schema introspection 4 種:** `main` スキーマに厳格限定した `table_info` / `pragma_table_info`、`foreign_key_list` / `pragma_foreign_key_list`、`index_list` / `pragma_index_list`、`index_info` / `pragma_index_info`（Host 内部システムテーブルを対象とする introspection を禁止）。
-    3. **`main.sqlite_master` / `main.sqlite_schema` の読取り専用 `SELECT`:** `main` スキーマのみに限定し、`sqlite_temp_*` や attached schema の参照、直接書込み、`writable_schema`、および Host 内部システムテーブルの読書き・DDL は引き続き禁止する。
-  - 上記 1〜3 以外のすべての `PRAGMA` 文および `pragma_*` 関数（`foreign_keys` の読書き、`defer_foreign_keys` の読取り、`table_xinfo`、`table_list` 等）は引き続き `invalid_sql` で禁止しなければならない。
-- **プレースホルダと列名:** 位置プレースホルダ（`?` または `?1`..`?N`）のみを許可し、混在・名前付きプレースホルダ・パラメータ数不一致は `invalid_sql` とする。結果セット内の重複列名は `invalid_sql` で拒否しロールバックする。
-- **上限と値モデル:**
-  - `sql`: 1〜100,000 文字（かつ 100,000 UTF-8 byte 以内）。
-  - `params`: 最大 100 値。
-  - `EdgeSqlValue`: `null`、有限 binary64 `number`（絶対値 `9,007,199,254,740,991` 以下、`-0` は入出力とも `0` に正規化）、最大 1,000,000 文字（かつ 1,000,000 UTF-8 byte 以内）の有効な UTF-8 文字列、または `{"encoding": "base64", "data": string}`（RFC 4648 section 4 標準・padding 付き・改行なし、復号後最大 1,000,000 byte）。
-  - **数値範囲外検査:** DB 結果に絶対値が `9,007,199,254,740,991`（`2^53 - 1`）を超える数値（64-bit 整数および実数の双方を含む）または非有限実数（`NaN`、`±Infinity`）が含まれる場合、Host は丸め・文字列化・暗黙変換を行わず `Error.name === "numeric_out_of_range"` で拒否し、transaction 全体をロールバックしなければならない。
-- **SQL エラー分類:** 失敗時は `Error.name` に `invalid_sql`、`constraint_violation`、`numeric_out_of_range`、`result_too_large`、`storage_full`、`busy`、`backend_unavailable` のいずれかを設定して拒否しなければならない。
+- **`execute(sql, params?)`:** Runs 1 SQL statement, validates all results/limits before commit, returns `{ rows, rowsWritten }`.
+- **`query(sql, params?)`:** Runs 1 SQL statement in an always-rolled-back read-only transaction, returns `{ rows, rowsWritten: 0 }`.
+- **`transaction(statements)`:** Runs `1..100` single SQL statements in one serializable all-or-none transaction; materializes and validates all results/limits before atomic commit; returns `{ results }`.
+- **Single-statement & forbidden effects:** Enforce via real SQLite parser/authorizer (never naive substring scans over literals/comments). Reject multi-statement strings, transaction control (`BEGIN`, `COMMIT`, `END`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`), admin/external statements (`ATTACH`, `DETACH`, `VACUUM`, `REINDEX`, `load_extension`), and Host internal system table access.
+- **Permitted schema-evolution exceptions** (matching [SQLiteMigrationApplication 1.0.0 §5](../../SQLiteMigrationApplication/1.0.0/#lifecycle)):
+  1. `PRAGMA defer_foreign_keys = ON | OFF | TRUE | FALSE | 1 | 0` (exact assignment form only; MUST NOT alter `foreign_keys`; MUST reset on commit/rollback of that `execute()`/`transaction()` and never carry over).
+  2. Read-only `main`-schema introspection: `table_info` / `pragma_table_info`, `foreign_key_list` / `pragma_foreign_key_list`, `index_list` / `pragma_index_list`, `index_info` / `pragma_index_info` (excluding Host internal system tables).
+  3. Read-only `SELECT` from `main.sqlite_master` / `main.sqlite_schema` (forbidding `sqlite_temp_*`, attached schemas, writes, `writable_schema`, and Host internal system tables).
+  All other `PRAGMA` statements and `pragma_*` functions (including reading/writing `foreign_keys`, reading `defer_foreign_keys`, `table_xinfo`, `table_list`) MUST fail with `invalid_sql`.
+- **Placeholders & columns:** Positional placeholders (`?` or `?1`..`?N`) only; reject mixing, named placeholders, count mismatches, and duplicate result column names with `invalid_sql` (and rollback).
+- **Limits & values:** `sql` `1..100,000` chars and `<= 100,000` UTF-8 bytes; `params` max `100` values; `EdgeSqlValue`: `null`, finite binary64 `number` with `|n| <= 9,007,199,254,740,991` (`2^53 - 1`, normalizing `-0` to `0` on input and output), valid UTF-8 string `<= 1,000,000` chars and `<= 1,000,000` UTF-8 bytes, or `{"encoding": "base64", "data": string}` (RFC 4648 §4 standard padded, no newlines, `<= 1,000,000` decoded bytes).
+- **Numeric out-of-range:** Any result containing `|n| > 9,007,199,254,740,991` (64-bit integer or float) or `NaN`/`±Infinity` MUST reject with `numeric_out_of_range` and roll back the entire transaction (never round or stringify).
 
-#### Alarm 規則
+#### Alarm Rules
 
-- `context.alarm.set(atMillis)` は非負安全整数の UTC Unix エポックミリ秒を受け取り、この Actor ID に対する唯一の次回 alarm を置換する。過去時刻を指定した場合は可能になり次第配送する。
-- `context.alarm.get()` は設定中の次回 alarm 時刻（非負安全整数）または `null` を返す。
-- `context.alarm.clear()` は次回 alarm を解除する。設定されていなくても成功する。
-- **配送中 alarm と次回 alarm の分離:** 配送中の alarm と次回予定の alarm は別に記録しなければならない。`alarm(turn)` の失敗によって配送中 alarm の再配送義務を暗黙に消去してはならず、配送中の `set()` / `clear()` は次回分のみを変更する。
-- Alarm と private SQL store は eviction および Hibernation を越えて永続化する。Actor イベントには `waitUntil` や切り離された非同期作業を持ち込まず、イベントの完了境界より後に同じ Actor ID への書込みを残してはならない。
+- `set(atMillis)` takes a non-negative safe integer UTC Unix epoch ms and replaces the single next alarm for this Actor ID (past timestamps deliver as soon as possible).
+- `get()` returns the next alarm timestamp (`number`) or `null`; `clear()` clears it (idempotent if unset).
+- **In-flight vs. next alarm separation:** Track separately; `alarm(turn)` failure MUST NOT erase redelivery of the in-flight alarm, and `set()`/`clear()` during `alarm(turn)` modify only the next alarm.
+- Alarms and SQL survive eviction and Hibernation. Actor turns have no `waitUntil` or detached async work (no writes to the same Actor ID after the turn boundary).
 
-### 7.4 Host 所有 WebSocket {#sockets}
+### 7.4 Host-Managed WebSockets {#sockets}
 
 ```typescript
 interface ActorSocketAcceptOptions {
@@ -318,52 +290,47 @@ interface ActorSocketRegistry {
 }
 ```
 
-- **Upgrade 予約と brand 付き 101 応答:** `context.sockets.accept(request, options?)` は、元のクライアント HTTP WebSocket-upgrade 要求からこの Actor へ直接届いた invocation に対してのみ許可する。`options.protocol` を指定する場合は、元要求が提示した単一のサブプロトコル token に一致しなければならず、一致しない場合や upgrade 対象外要求は `Error.name === "invalid_upgrade"` で拒否する。
-- `accept` は `{ response, socket }` を返す。`response` は Host が brand した `status: 101`、`body: null` の一回限りの予約であり、元 invocation の外へ転送・直列化できない。
-  - `new Response(upgrade.body, upgrade)` のみが同じ予約の有効な alias となる。
-  - `response.clone()` は `TypeError` を throw しなければならない。
-  - Host の brand を持たない `status: 101` の `Response` 生成・返却は `RangeError` としなければならない。
-  - 外側 handler が予約済み handshake header を矛盾して上書きした場合、Host は 101 を送信する前に HTTP 502 として失敗させなければならない。
-  - 外側 handler が予約 `response` を返却しない場合、例外を送出した場合、または応答ヘッダ送信に失敗した場合、Host は予約および暫定ソケット上の送信をすべて破棄する。予約単独の独立タイマーは設けず、元の接続と abort に従う。
-- **ライフサイクルと一覧:** `context.sockets.get(id)` は live または closing 状態の `ActorSocket`、あるいは `null` を返す。`context.sockets.list()` はそれらを `id` の辞書順で返す。upgrade 確定前の暫定ソケットは `accept` の戻り値以外（`get` / `list`）に露出してはならない。
-- **コールバックと終端状態:** 同一 Actor ID の全コールバックは逐次実行され、1 ソケットに対する終端コールバックは `socketClose` または `socketError` の高々一方である。終端後は `get()` / `list()` から即座に除外し、以後の `send`、`close`、`setAttachment` は `Error.name === "socket_closed"` で失敗させる。`getAttachment()` は終端コールバックの settlement まで読取り可能でなければならない。
-- **ソケット ID と Attachment:** ソケット ID は生存中一意であり再利用してはならない。eviction、Hibernation、および Worker Version 切替を越えて同一の ID と attachment を保持し、クライアント再接続には新しい ID を発行する。attachment は読み書き時にコピーされ、ポータブル上限は最大 **2,048 bytes（2 KiB）** とする（エッジランタイムのネイティブ Hibernation attachment 機能との高い移植性を保つため）。`null` で消去でき、サイズ超過時は旧値を保持したまま `Error.name === "attachment_too_large"` とする。
-- **上限と送信・切断規則:**
-  - Actor ID あたり同時接続数: 適合 Host は少なくとも **1,000** 同時ソケットをサポートしなければならない（Offering または Host 公開上限として最大 **10,000** まで設定してよい）。
-  - 最大フレームサイズ（送受信各方向）: **1,048,576 bytes（1 MiB）**。
-  - ソケットあたり最大 outbound queue サイズ: **1,048,576 bytes（1 MiB）**（さらに Host は isolate / ノード全体のメモリ保護のため総量バックプレッシャにより `transport_overloaded` を返してよい）。
-  - `send(data)` は broker によるローカル受理で復帰し、peer への到達を保証しない。サイズ超過は `Error.name === "message_too_large"`、outbound queue 満杯またはバックプレッシャ超過は `Error.name === "transport_overloaded"` とし、部分フレームを送信してはならない。
-  - `close(code?, reason?)` の既定値は `code: 1000`、`reason: ""` である。アプリケーションが指定できる `code` は `1000` または `3000..4999`、`reason` は UTF-8 で 123 bytes 以下とし、違反時は `Error.name === "invalid_close"` とする。
-  - Host が生成する切断コード: 受信フレームサイズ超過は `1009`、コールバック失敗または期限超過は `1011`、計画再起動は `1012`、Namespace 削除は `1001`。
-- **障害境界:** broker またはプロセス喪失時には終端コールバックが届かない場合があるため、アプリケーションは `socketClose` を永続データの必須クリーンアップ手段とみなしてはならない。Host は永続ソケット ID・ack・admission 制御を保持し、同一 Actor ID の重複 live execution context を防がなければならない。
+- **Upgrade reservation & branded 101:** `accept(request, options?)` is allowed ONLY on a direct client HTTP WebSocket upgrade invocation (never via service Binding hop). `options.protocol`, if specified, MUST match a single client-offered subprotocol token (otherwise throw `invalid_upgrade`).
+  - Returns `{ response, socket }`, where `response` is a Host-branded, one-shot `status: 101`, `body: null` reservation (non-transferable/non-serializable outside the invocation).
+  - Only `new Response(upgrade.body, upgrade)` aliases the reservation; `response.clone()` MUST throw `TypeError`; constructing or returning an unbranded `status: 101` `Response` MUST throw `RangeError`.
+  - Conflicting overwrite of reserved handshake headers by an outer handler MUST fail with HTTP `502` before sending `101`. If the outer handler fails to return the reservation, throws, or header write fails, discard the reservation and any provisional socket sends (governed by connection/abort, no separate timer).
+- **Listing & lifecycle:** `get(id)` returns a live/closing `ActorSocket` or `null`; `list()` returns live/closing sockets sorted lexicographically by `id`. Provisional pre-upgrade sockets MUST NOT appear in `get()`/`list()`.
+- **Callbacks & terminal state:** Serialized per Actor ID; at most 1 terminal callback (`socketClose` OR `socketError`) per socket. Remove immediately from `get()`/`list()` on terminal state; subsequent `send`/`close`/`setAttachment` fail with `socket_closed`; `getAttachment()` stays readable through terminal callback settlement.
+- **Socket ID & attachment:** Unique for life (never reused); identical ID and attachment survive eviction, Hibernation, and WorkerVersion changes; reconnects get new IDs. Attachments are copied on read/write with a portable cap of **`2,048` bytes (2 KiB)** (`null` clears; overflow preserves prior value and throws `attachment_too_large`).
+- **Limits & close codes:**
+  - Concurrent sockets per Actor ID: conformant Hosts MUST support at least **1,000** (MAY publish up to **10,000** via Offering/Host limit).
+  - Max frame size (inbound & outbound): **`1,048,576` bytes (1 MiB)**.
+  - Max outbound queue per socket: **`1,048,576` bytes (1 MiB)** (Hosts MAY also enforce node/isolate aggregate backpressure with `transport_overloaded`).
+  - `send(data)` returns on local broker acceptance (not peer delivery); never sends partial frames; throws `message_too_large` or `transport_overloaded` on overflow.
+  - `close(code?, reason?)`: defaults `code = 1000`, `reason = ""`; app-allowed `code` is `1000` or `3000..4999`, `reason <= 123` UTF-8 bytes (else `invalid_close`).
+  - Host close codes: inbound frame oversize = `1009`, callback failure/timeout = `1011`, planned restart = `1012`, Namespace deletion = `1001`.
+- **Crash boundary:** Broker/process loss may drop terminal callbacks (do not rely on `socketClose` for mandatory durable cleanup). Hosts MUST persist socket IDs, acks, and admission control to prevent duplicate live execution contexts per Actor ID.
 
-### 7.5 データ面エラーコード一覧
+### 7.5 Data-Plane Error Codes
 
-本 Form のデータ面（Caller Binding、Actor 実行、private SQL、Host 所有 WebSocket）で用いる `Error.name` の閉じた集合は次のとおりである。これらは Takoform v1 の管理 HTTP Problem Details や管理 `Operation.error` とは別のエラー境界である。
+Closed `Error.name` set for data-plane failures (separate from Takoform v1 CRUD Problem Details and `Operation.error`):
 
-| `Error.name` | 適用領域 | 意味 |
+| `Error.name` | Scope | Condition |
 | --- | --- | --- |
-| `invalid_name` | Caller Binding | `idFromName(name)` への不正な名前入力。 |
-| `backend_unavailable` | 全般 | Actor 実行の開始不能、有効 Deployment 不在・未 Ready、または基盤障害・到達不能。 |
-| `request_aborted` | Caller Binding / HTTP | 呼出者による取消により要求が中断された。 |
-| `response_aborted` | Caller Binding / HTTP | HTTP 応答ヘッダ送信後に response body ストリームが中断された。 |
-| `invalid_sql` | Private SQL | SQL 構文不正、複数文、禁止作用、プレースホルダ不正、重複列名、または SQL/パラメータ上限超過。 |
-| `constraint_violation` | Private SQL | SQLite 制約違反（`UNIQUE`、`FOREIGN KEY`、`CHECK`、`NOT NULL` 等）。 |
-| `numeric_out_of_range` | Private SQL | 結果に `\|n\| > 9,007,199,254,740,991` の整数・実数または非有限実数が含まれる。 |
-| `result_too_large` | Private SQL | クエリ結果サイズの上限超過。 |
-| `storage_full` | Private SQL | private SQL store の容量上限到達。 |
-| `busy` | Private SQL | 競合またはロックにより transaction 全体がロールバックされた。 |
-| `invalid_upgrade` | WebSocket | 非 upgrade 要求、service 転送経由の要求、または未提示サブプロトコルの指定。 |
-| `socket_closed` | WebSocket | すでに終端状態となったソケットへの `send` / `close` / `setAttachment`。 |
-| `attachment_too_large` | WebSocket | 2,048 bytes を超える attachment の設定。 |
-| `message_too_large` | WebSocket | 1,048,576 bytes（1 MiB）を超えるフレームの送信。 |
-| `transport_overloaded` | WebSocket | 1,048,576 bytes（1 MiB）の outbound queue 満杯または総量バックプレッシャによる送信拒否。 |
-| `invalid_close` | WebSocket | 許可範囲外の close code、または 123 UTF-8 bytes を超える close reason。 |
+| `invalid_name` | Caller Binding | Invalid `name` passed to `idFromName(name)`. |
+| `backend_unavailable` | General | Cannot start Actor, missing/unready Deployment, or backend outage. |
+| `request_aborted` | Caller Binding / HTTP | Caller aborted request. |
+| `response_aborted` | Caller Binding / HTTP | HTTP response body stream aborted after headers. |
+| `invalid_sql` | Private SQL | Syntax error, multi-statement, forbidden effect/PRAGMA, invalid placeholders, duplicate column name, or SQL/param limit exceeded. |
+| `constraint_violation` | Private SQL | SQLite constraint violation (`UNIQUE`, `FOREIGN KEY`, `CHECK`, `NOT NULL`, etc.). |
+| `numeric_out_of_range` | Private SQL | Result contains `abs(n) > 9,007,199,254,740,991` or `NaN`/`±Infinity`. |
+| `result_too_large` | Private SQL | Query result exceeds size limit. |
+| `storage_full` | Private SQL | Private SQLite store capacity reached. |
+| `busy` | Private SQL | Lock/contention rolled back transaction. |
+| `invalid_upgrade` | WebSocket | Non-upgrade request, service-Binding-forwarded request, or unoffered subprotocol. |
+| `socket_closed` | WebSocket | `send`, `close`, or `setAttachment` on a terminal socket. |
+| `attachment_too_large` | WebSocket | Attachment exceeds `2,048` bytes. |
+| `message_too_large` | WebSocket | Outbound frame exceeds `1,048,576` bytes (1 MiB). |
+| `transport_overloaded` | WebSocket | Outbound queue (`1,048,576` bytes) full or aggregate backpressure exceeded. |
+| `invalid_close` | WebSocket | Disallowed close code or `reason` exceeding `123` UTF-8 bytes. |
 
-## 8. 未知のフィールド、旧バージョンとの境界、非保証 {#compatibility}
+## 8. Compatibility & Non-Warranty {#compatibility}
 
-`spec`、参照オブジェクト、`observed`、`output`、および各オプションオブジェクトは閉じた形であり、未知のフィールドを拒否しなければならない（無視・保存・転送してはならない）。本 Form URL に未知の入力を暗黙に追加してはならず、ABI、永続化、または削除意味を変更する拡張には新しい Form URL を発行する。
+`spec`, reference objects, `observed`, `output`, and option objects are closed schemas; unknown fields MUST be rejected. ABI, persistence, or deletion changes require a new Form URL.
 
-本バージョン（`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/`）は旧バージョン `https://edge.forms.takoform.com/forms/ActorNamespace/0.3.0/` から完全に独立した契約である。旧バージョン URL との同一視、リダイレクト、暗黙の読み替え、および自動移行を行ってはならない。本バージョンと旧バージョンの Resource は別個の Resource UID、別個の Actor ID 空間、ならびに別個の private SQL・alarm・WebSocket 空間を持つ。
-
-本仕様の公開は、いかなる Host または Provider による対応、実装、容量、性能、可用性、料金、またはアプリケーション稼働も保証しない。
+`https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/` is completely independent from `https://edge.forms.takoform.com/forms/ActorNamespace/0.3.0/` (separate UIDs, Actor ID spaces, SQL, alarms, and WebSockets; no aliasing, redirects, reinterpretation, or auto-migration). Publication guarantees neither Host/Provider support nor capacity, performance, availability, pricing, or application uptime.

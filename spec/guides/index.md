@@ -1,6 +1,6 @@
 ---
 title: Edge Forms 1.0.0 & Edge Meters 1.0.0 Guide
-description: Task-oriented guide to all 18 Edge Forms 1.0.0 and 23 Edge Meters 1.0.0 for Takoform v1 (takoform.com/v1).
+description: Task-oriented guide to all 19 Edge Forms 1.0.0 and 23 Edge Meters 1.0.0 for Takoform v1 (takoform.com/v1).
 ---
 
 # Edge Forms 1.0.0 & Edge Meters 1.0.0 Guide
@@ -15,7 +15,7 @@ Shared HTTP transport is defined by [Takoform v1 Core Protocol](https://takoform
 (`takoform.com/v1`), optional billing and metering by [Takoform v1 Settlement Profile](https://takoform.com/spec/v1/settlement),
 and contract conventions by [Authoring Contracts](https://takoform.com/spec/v1/authoring).
 
-## 18 Edge Forms 1.0.0 by Task {#edge-forms}
+## 19 Edge Forms 1.0.0 by Task {#edge-forms}
 
 Every current Edge Form `1.0.0` targets `takoform.com/v1` and is identified by
 its exact URL including the trailing slash (`https://edge.forms.takoform.com/forms/<Kind>/1.0.0/`).
@@ -40,7 +40,8 @@ its exact URL including the trailing slash (`https://edge.forms.takoform.com/for
 - **Scheduled execution:** [WorkerCronTrigger 1.0.0](/forms/WorkerCronTrigger/1.0.0/) invokes a Worker's `scheduled` handler on a 5-field UTC cron schedule.
 - **Stateful actors:** [ActorNamespace 1.0.0](/forms/ActorNamespace/1.0.0/) defines a single-writer actor ID space with private SQLite storage, alarms, and Host-managed WebSockets (including Hibernation).
 - **Durable workflows:** [DurableWorkflow 1.0.0](/forms/DurableWorkflow/1.0.0/) runs checkpointed, replayable multi-step workflows with durable timers and event waits.
-- **Private containers:** [Container 1.0.0](/forms/Container/1.0.0/) runs a digest-pinned `linux/amd64` OCI image as a private HTTP service with `privateInputs`, egress boundaries, and `WorkerVersion 1.0.0` `containerBindings`.
+- **Private Worker containers:** [Container 1.0.0](/forms/Container/1.0.0/) runs a digest-pinned `linux/amd64` OCI image as a private HTTP service bound to a Worker via `containerBindings`.
+- **Standalone HTTP container services:** [ContainerService 1.0.0](/forms/ContainerService/1.0.0/) runs a digest-pinned OCI image as an independent, scale-to-zero HTTP service with configurable ingress, egress, concurrency, CPU/memory, and write-only secrets.
 
 ### Queue vs. Actor vs. Workflow {#queue-actor-workflow}
 
@@ -100,12 +101,11 @@ at `/billing` switches and `stoppedAt`), and defines measurement semantics only
 
 1. **OpenTofu / Terraform:** Read [Use with OpenTofu / Terraform](/v2/providers/) for `takos-inc/edge` (`v1.0.1`) and `takos-inc/takoform` (`v1.0.1`).
 2. **Direct HTTP:** Read [Use a Takoform v1 Host](/v2/use-host/) for `GET /.well-known/takoform` discovery, `GET {baseUrl}/forms`, CRUD, and Settlement.
-3. **Normative specs:** Inspect the individual Form and Meter pages (authored in Japanese and anchored by SHA-256 in `spec/forms.freeze.json`), then verify exact URL support on your target Host.
+3. **Normative specs:** Inspect the individual Form and Meter pages (canonical English, anchored by SHA-256 in `spec/forms.freeze.json`), then verify exact URL support on your target Host.
 4. **Legacy assets:** Read [Migration & Historical Specs](/v2/migration/) if upgrading from `0.x` (legacy Host API v2) or Host API v1 packages.
 
 ## Specification Status {#spec-status}
 
-Each Form and Meter normative body is authored in Japanese and frozen by exact
-URL and SHA-256 digest. Freezing or publishing a specification does not establish
-support, pricing, or availability on any Host or Provider. Each Form and Meter
-versions independently; there is no synchronized aggregate Edge release version.
+Each `1.0.0` Form and Meter specification is authored in English and frozen by
+exact URL and SHA-256 digest. Each Form and Meter versions independently; there
+is no synchronized aggregate Edge release version.

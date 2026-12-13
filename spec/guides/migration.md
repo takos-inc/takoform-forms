@@ -5,7 +5,7 @@ description: Retention policy for historical Host API v1 packages and 0.x (legac
 
 # Migration & Historical Specs
 
-Current **Edge Forms `1.0.0`** (18 kinds) and **Edge Meters `1.0.0`** (23 meters)
+Current **Edge Forms `1.0.0`** (19 kinds) and **Edge Meters `1.0.0`** (23 meters)
 target **[Takoform v1 (`takoform.com/v1`)](https://takoform.com/spec/v1/)**.
 Previously frozen **`0.x` Edge Forms** (legacy `forms.takoform.com/v2`) and
 signed **Host API v1 packages** (`/v1/`) remain byte-for-byte unchanged at their
@@ -15,7 +15,7 @@ original URLs so existing references and verifications never break.
 
 | Generation | Protocol | Identity & URL | Provider | Status |
 | --- | --- | --- | --- | --- |
-| **Current: Edge Forms `1.0.0` & Edge Meters `1.0.0`** | **Takoform v1 (`takoform.com/v1`)** | `/forms/<Kind>/1.0.0/` (18), `/meters/<slug>/1.0.0` (23) | **`takos-inc/edge` `v1.0.1`**, **`takos-inc/takoform` `v1.0.1`** | **Current stable** |
+| **Current: Edge Forms `1.0.0` & Edge Meters `1.0.0`** | **Takoform v1 (`takoform.com/v1`)** | `/forms/<Kind>/1.0.0/` (19), `/meters/<slug>/1.0.0` (23) | **`takos-inc/edge`**, **`takos-inc/takoform`** | **Current stable** |
 | Historical: Edge Forms `0.x` (30 specs) | Legacy Host API v2 (`forms.takoform.com/v2`) | `/forms/<Kind>/0.x.0/` | Legacy `tako0614/takoform` `5.x` | Frozen historical archive |
 | Historical: Host API v1 packages | Legacy Host API v1 | 4-field `FormRef` + signed packages ([archive](/v1/)) | Legacy `tako0614/takoform` `4.x` | Signed historical archive |
 
