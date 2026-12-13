@@ -42,7 +42,7 @@ describe("publisher-owned Edge Form pages", () => {
       requireFrozen: true,
     });
     expect(freeze.status).toBe("FROZEN");
-    expect(freeze.frozen).toHaveLength(49);
+    expect(freeze.frozen).toHaveLength(50);
     expect(freeze.pending).toEqual([]);
     const output = mkdtempSync(path.join(tmpdir(), "edge-v2-frozen-build-"));
     try {
@@ -59,6 +59,7 @@ describe("publisher-owned Edge Form pages", () => {
       expect(build.routes).toContain("/forms/ModuleWorker/0.1.0/");
       expect(build.routes).toContain("/forms/ModuleWorker/0.3.0/");
       expect(build.routes).toContain("/ja/forms/ModuleWorker/0.3.0/");
+      expect(build.routes).toContain("/forms/ContainerService/1.0.0/");
       expect(build.routes).toContain("/meters/1.0.0/");
       expect(build.routes).toContain("/ja/meters/1.0.0/");
       expect(
@@ -102,14 +103,14 @@ describe("publisher-owned Edge Form pages", () => {
             `rel="canonical" href="${EDGE_FORM_PAGES_ORIGIN}/${prefix}meters/${meter.slug}/1.0.0"`,
           );
           expect(html).toContain(`href="/${prefix}meters/1.0.0/"`);
-          expect(html).toContain("60 秒");
+          expect(html).toMatch(/60[- ]second/i);
         }
       }
 
       const v1Forms = loadEdgeV2Docs(root).filter(
         (entry) => entry.kind === "form" && entry.route.endsWith("/1.0.0/"),
       );
-      expect(v1Forms).toHaveLength(18);
+      expect(v1Forms).toHaveLength(19);
       for (const prefix of ["", "ja/"]) {
         const homeHtml = readFileSync(
           path.join(output, `${prefix}index.html`),

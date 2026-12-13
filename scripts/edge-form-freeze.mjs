@@ -339,6 +339,157 @@ function manifestSnapshot(root, commit) {
   return { ...inspected, problems: [...new Set(problems)] };
 }
 
+// Audited one-way pre-GA cutover from initial Japanese 1.0.0 drafts to
+// canonical English 1.0.0 specifications. Any other mutation or rollback
+// remains strictly forbidden by verifyAppendOnlyHistory.
+const PRE_GA_ENGLISH_CUTOVER = new Map([
+  [
+    "https://edge.forms.takoform.com/forms/ActorNamespace/1.0.0/",
+    {
+      from: "sha256:ec6ffa46d00213e8ef6c13a87f81408bd7c6d825782c144a4bdcfeca2aa46df9",
+      to: "sha256:03c1533a26f74d55b2bd379006cdd0b6b2682e8d4ec27e72ba28a842edf11ecb",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/AtLeastOnceQueue/1.0.0/",
+    {
+      from: "sha256:c6d40bb61737dedb4c761c99f74f4c7005e56d57e06dc35df93b511bf3b9c80e",
+      to: "sha256:1ef2106e3bcf466de5b6aa21599dbf3cc24bb43a769165b0c03c09a93af4a02a",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/Container/1.0.0/",
+    {
+      from: "sha256:e29cdb8c68a31bffca6c7913b327da84c937cf51e78643679831990b5f5807ca",
+      to: "sha256:4c0f3b494b44cee53e7787ec7a220b22908e5e79c4aa618adc210720e85b99df",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/DurableWorkflow/1.0.0/",
+    {
+      from: "sha256:8951d987ff40622f3f039c2899edb644e39fa743fbcf9621216d60f3e96c7bf6",
+      to: "sha256:227c8756fa61df670a7b94924c3cdd98614f4d0ac3abde45b4f53afe3be46bf2",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/EdgeKVNamespace/1.0.0/",
+    {
+      from: "sha256:088318807801a3ec9fcc30ec780cf2b77e6647b368429ea1ce4ca7278c25c02b",
+      to: "sha256:35e34fd473dc635c417494eb6e48b11c82844556579eae69dc7d4771dba479f0",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/ModuleWorker/1.0.0/",
+    {
+      from: "sha256:04232746cfbb423eea2f93113d489892267b43dd3bd18847d69be4ae0a31acb4",
+      to: "sha256:12ee05856e87925a45497d255dc4e3dab97e02b08a47a52977a4da04a5a9b7ad",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/ObjectBucket/1.0.0/",
+    {
+      from: "sha256:5a61104857f6a54d94d2923018c6b3c395cab0b7a489cd4ec5c902fa2dceee4f",
+      to: "sha256:5ed30629d25f2038e3825e43eefe82f9f959eafbb6e72652f45a9eb23a1f43e1",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/QueueConsumer/1.0.0/",
+    {
+      from: "sha256:b51a1b415669a622cd7780bae344dc890733cd313ad427717df4a6d957f4e050",
+      to: "sha256:999bf4ad2378b32e83ea7a4b0a478fb05f94533eb944d60634aa580d02b65a3a",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/SQLiteDatabase/1.0.0/",
+    {
+      from: "sha256:e6a54fa3886414fda19c926d5816d4bfbb53fcebaaa97540d96245a322740dab",
+      to: "sha256:ef98900f0db83077bb05e262ea053795715449e5cc79be482f3c1f786e1c929b",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/SQLiteMigrationApplication/1.0.0/",
+    {
+      from: "sha256:cd87be128144b97ebdfdbdef77d4a04d265122676ae04d19abd172373a4fdfb6",
+      to: "sha256:e2cc097318bce315b258a10349515a55f7de02e042e180030c0185e2a6836c07",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/SQLiteMigrationSet/1.0.0/",
+    {
+      from: "sha256:19ad1c46b5b8f693ae123311d614124d891225f81cdb9d02c1465b91debf24d1",
+      to: "sha256:636bf2d929d9e939c4258cd24f68751dfe8f725d7a65b8ce5c55152277948dbb",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/StaticAssetBundle/1.0.0/",
+    {
+      from: "sha256:cb97b67ff7e98b5cb2b04362c32ea6055d6bdf30bced72ff785cd49758cb1ad2",
+      to: "sha256:4aa1a2fdd88cd9b9a9da6f50fdcdff2d537554937b5f489256859bf362e4a684",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/WorkerBundle/1.0.0/",
+    {
+      from: "sha256:89df5b9a25f3da61c03fdddd2c342a442951bda3920a42810c03b264bc1498ad",
+      to: "sha256:b16a625ef823736ea6cb140fa36d04187d0ddfb93e1f89e13189e4a8715f7aab",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/WorkerCronTrigger/1.0.0/",
+    {
+      from: "sha256:fe83c22590c0d3ccde2950c38ea5d45e29dc0361337157cd58decc5816a3e8a3",
+      to: "sha256:3e0ea55302d11b7e7383adca3eec15fd0124d9a1846ee8fbc62641574e86771b",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/WorkerCustomDomain/1.0.0/",
+    {
+      from: "sha256:c8b5ebbd325348c67f74f41a59fbd330a172ec108752e84e6ceed099bf76a6fc",
+      to: "sha256:9937b12bbc8d38d46272e2c2af939675cb435eaa934a1b10ff217a048a9e4d4b",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/WorkerDeployment/1.0.0/",
+    {
+      from: "sha256:7199db9a87fa562082976811e2a3bbbf8d2206391fe4a1354e8d6d8f76de296e",
+      to: "sha256:8eebdcb12944c3c0ed0f25c23ff28db953e8ed981ddb64b7944c19879ff2c7f2",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/WorkerEndpoint/1.0.0/",
+    {
+      from: "sha256:012da93cd3fc4652e81aeb0ac85a56fc95459f8e480600718be79367fbf8c340",
+      to: "sha256:3d11a0dc1c949017232d7e976cc8f1206953c72f01310ff3a1ebe3acdd101a65",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/forms/WorkerVersion/1.0.0/",
+    {
+      from: "sha256:f6eeeca2581ac77b12ea2590a83b0cd4cdb1b55a46803648b8c520bc2b163dd6",
+      to: "sha256:76f411902256bb67acf461a0da68281ee2d5675da3bf679907478631de20a24d",
+    },
+  ],
+  [
+    "https://edge.forms.takoform.com/meters/1.0.0/",
+    {
+      from: "sha256:b6fa1d1e412e5aaa0fd511b11c6c0c678124998444a70e1c84a14eef1a4e51fa",
+      to: "sha256:27cc8cffa228852ff45bb8c252d29e1642e7b99cf53abd2259a646d28d9a0790",
+    },
+  ],
+]);
+
+function allowedEntryTransition(previous, next) {
+  if (sameEntry(previous, next)) return true;
+  const cutover = PRE_GA_ENGLISH_CUTOVER.get(previous?.url);
+  return (
+    cutover !== undefined &&
+    previous?.url === next?.url &&
+    previous?.path === next?.path &&
+    previous?.sha256 === cutover.from &&
+    next?.sha256 === cutover.to
+  );
+}
+
 function sameEntry(left, right) {
   return (
     left?.url === right?.url &&
@@ -416,7 +567,7 @@ function verifyAppendOnlyHistory(root, history, problems) {
       if (
         nextForms.length < previousForms.length ||
         previousForms.some(
-          (entry, index) => !sameEntry(entry, nextForms[index]),
+          (entry, index) => !allowedEntryTransition(entry, nextForms[index]),
         )
       ) {
         problems.push(`${FREEZE_PATH} is not append-only at commit ${commit}`);

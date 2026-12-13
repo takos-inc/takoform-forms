@@ -1,73 +1,72 @@
 ---
 title: Edge Meters 1.0.0
-description: Takoform v1 Settlement Profile 向けに Edge Forms 1.0.0 の利用量を計測する中立な Meter ExactUrl 正規仕様。
+description: Neutral canonical Meter ExactUrls measuring Edge Forms 1.0.0 resource usage for Takoform v1 Settlement Profile.
 hostApi: takoform.com/v1
 ---
 
 # Edge Meters 1.0.0
 
-## 1. 目的、範囲、状態、ライセンス {#conformance}
+## 1. Scope, Status & License {#conformance}
 
-本書は、[Takoform v1 Settlement Profile](https://takoform.com/spec/v1/settlement) および [Takoform v1 Authoring Contracts 第 4 節](https://takoform.com/spec/v1/authoring#4-authoring-meters) に準拠し、Edge Forms 1.0.0 が消費する計算・ストレージ・通信・メッセージングの物理的または論理的利用量を計測する正規 Meter `ExactUrl` 群を定める。
+This specification defines the canonical Meter `ExactUrl` catalog for measuring physical and logical compute, storage, network, and messaging usage of Edge Forms `1.0.0` under [Takoform v1 Settlement Profile](https://takoform.com/spec/v1/settlement) and [Takoform v1 Authoring Contracts §4](https://takoform.com/spec/v1/authoring#4-authoring-meters).
 
-- 状態：**版固定の安定仕様（Stable, 2026-12-06 / 凍結済み正規仕様）**。本文書の存在・公開は、特定の Host または Provider の対応・稼働・公開を主張しない。
-- ライセンス：MIT License（リポジトリ直下の `LICENSE` に従う）。
-- 本仕様は「何を・どのように非負整数として計測するか」のみを定義し、通貨、単価、課金精度、税、無料枠、または支払い手段は一切定義しない（それらは各 Host の `Offering` が独立して宣言する）。
-- 本仕様において「〜しなければならない」「〜してはならない」「〜してよい」は規範要件を表す。
+- **Status & License:** Version-fixed Stable `1.0.0`, MIT License (`LICENSE`). Publication does not imply Host or Provider availability.
+- **Neutrality:** This specification defines only *what* is measured and *how* as non-negative integers. Currency, unit price, billing precision, tax, free tiers, and payment rails are defined solely by each Host's `Offering`.
+- **Normative Language:** `MUST`, `MUST NOT`, and `MAY` are normative (RFC 2119).
 
-## 2. 共通の集約区間と境界分割規則 {#aggregation}
+## 2. Aggregation Window & Boundary Splitting {#aggregation}
 
-本書のすべての Meter `ExactUrl` は、次の共通集約・境界分割規則に従わなければならない。
+Every Meter `ExactUrl` in this catalog MUST follow these aggregation and boundary-splitting rules:
 
-1. **非負整数数量:** 各使用量レコード（`UsageRecord`）の `quantity` は [Takoform v1 Settlement Profile §6](https://takoform.com/spec/v1/settlement#6-usage-ledger) に従い、正規表現 `^(0|[1-9][0-9]{0,17})$` に一致する 10 進の非負整数文字列（先頭ゼロ・負値・小数不可、最大 18 桁）でなければならない。
-2. **固定集約区間と UTC 整列:** 通常の標準集約区間 `[periodStart, periodEnd)` は、UTC の毎分 00 秒に整列した**固定 60 秒（`60s`）**の半開区間とする（例: `2026-12-04T00:00:00Z` 〜 `2026-12-04T00:01:00Z`）。同一 `(Resource UID, Meter URL)` に対する集約区間は重複してはならず、任意の区間分割によって数量（`quantity`）の合計が変わってはならない。金額の切り上げ丸めは [Takoform v1 Settlement Profile §2](https://takoform.com/spec/v1/settlement#2-money-tax-and-rounding) に従いアクティブ区間単位で行う。
-3. **`/billing` 切替および `stoppedAt` 境界での分割:** `POST {root}/resources/{uid}/billing` による Allowance / Offering 切替時刻または `Allowance.stoppedAt`（もしくは `DELETE` カットオフ時刻）が標準 60 秒区間の内部に落ちた場合、Host はその境界時刻で区間を重複しない連続した部分区間（`[periodStart, boundary)` と `[boundary, periodEnd)` 等）へ分割して記録しなければならない。
-   - **イベント計数型 Meter（リクエスト数、操作数、行数、ステップ数、CPU ミリ秒、転送バイト数等）:** 実際に各部分区間内で発生・完了した正確な非負整数イベント数量を該当部分区間へ帰属させなければならない。
-   - **時間積算型 Meter（`*-byte-seconds`、`*-mib-seconds`、`*-duration-ms` 等）:** 各部分区間 `[t0, t1)` における実測時間積算値（`ceil(実測サイズ × 区間秒数)` または正確サンプリング積算）を直接帰属させるか、単一の連続区間計測値 `Q > 0` を時間比で整数配分（各有効部分区間へ切り捨て配分した上で、元の `Q` との差額を非ゼロ実効時間を持つ先頭または最大割合の有効部分区間へ 1 単位ずつ配分し、総和が `Q` と一致し、かつアクティブな使用が存在した有効部分区間が丸めによって 0 へ消失しない整数配分）しなければならない。
-4. **重複排除と停止後無課金:** 同一の `(Resource UID, Meter URL, periodStart, periodEnd)` に対する再送・再照合によって数量を二重計上してはならない。`Allowance.stoppedAt` および `Resource` の最早 `DELETE` 受理時刻より後の区間を当該 Allowance へ帰属させてはならない。
+1. **Non-negative integer quantity:** Each `UsageRecord.quantity` MUST be a base-10 non-negative integer string matching `^(0|[1-9][0-9]{0,17})$` (no leading zeros, negatives, or decimals; max 18 digits) per [Takoform v1 Settlement Profile §6](https://takoform.com/spec/v1/settlement#6-usage-ledger).
+2. **Fixed 60-second UTC-aligned windows:** Standard aggregation windows `[periodStart, periodEnd)` are fixed **60-second** (`60s`) half-open intervals aligned to UTC minute boundaries (`:00Z`, e.g., `2026-12-04T00:00:00Z` to `2026-12-04T00:01:00Z`). Windows for the same `(Resource UID, Meter URL)` MUST NOT overlap, and splitting a window MUST NOT change total `quantity`. Monetary rounding applies per active window per [Takoform v1 Settlement Profile §2](https://takoform.com/spec/v1/settlement#2-money-tax-and-rounding).
+3. **Splitting at `/billing` switch and `stoppedAt` boundaries:** When a `POST {root}/resources/{uid}/billing` Allowance/Offering switch, `Allowance.stoppedAt`, or `DELETE` cutoff falls inside a 60-second window, the Host MUST split that window into contiguous non-overlapping sub-windows (e.g., `[periodStart, boundary)` and `[boundary, periodEnd)`):
+   - **Event-count meters** (requests, operations, rows, steps, CPU ms, egress bytes): attribute the exact non-negative integer count of events occurring or completing within each sub-window.
+   - **Time-integrated meters** (`*-byte-seconds`, `*-mib-seconds`, `*-duration-ms`): either attribute directly measured sub-window integrals (`ceil(measured size * sub-window seconds)` or exact sampled integral), or allocate a single continuous measurement `Q > 0` proportionally by duration using floor division and distribute the remainder `+1` unit at a time to active sub-windows (earliest or largest share with non-zero active duration) so the sum equals `Q` and no active sub-window rounds down to `0`.
+4. **Deduplication & post-stop cutoff:** Retries or reconciliation for the same `(Resource UID, Meter URL, periodStart, periodEnd)` MUST NOT double-count `quantity`. Intervals strictly after `Allowance.stoppedAt` or the earliest accepted `DELETE` of the Resource MUST NOT be attributed to that Allowance.
 
-## 3. Edge Meter `ExactUrl` 一覧（1.0.0） {#meters}
+## 3. Canonical Edge Meter `ExactUrl` Catalog (1.0.0) {#meters}
 
-すべての識別子は末尾スラッシュを含まない完全一致の `ExactUrl` 文字列である。Host は対応する Offering の `components[].meter`（`kind: "metered"`）に使用する Meter のみを実装すればよい。
+All identifiers are exact-match `ExactUrl` strings with **no trailing slash**. Hosts only need to implement the Meters referenced in their Offering `components[].meter` (`kind: "metered"`).
 
-### 3.1 Worker 実行・Ingress（`ModuleWorker` / `WorkerDeployment` / `WorkerEndpoint` / `WorkerCustomDomain` / `WorkerCronTrigger`）
+### 3.1 Worker Execution & Ingress (`ModuleWorker` / `WorkerDeployment` / `WorkerEndpoint` / `WorkerCustomDomain` / `WorkerCronTrigger`)
 
-| 正規 Meter `ExactUrl` | 計測単位 | 計測定義 |
+| Canonical Meter `ExactUrl` | Unit | Measurement Definition |
 | --- | --- | --- |
-| `https://edge.forms.takoform.com/meters/worker-requests/1.0.0` | 呼出し件数（`request`） | 対象 `ModuleWorker` に対して受理・実行された HTTP `fetch`（静的 asset 配信を含む）、`scheduled`、`queue` バッチ、および他 Worker からの `serviceBindings` 呼出しの合計件数。 |
-| `https://edge.forms.takoform.com/meters/worker-cpu-ms/1.0.0` | CPU ミリ秒（`cpu-ms`） | 対象 `ModuleWorker` の実行コンテキストが消費した実 CPU 時間（ミリ秒単位で切り上げた非負整数）。待機・I/O ブロック時間は含めない。 |
-| `https://edge.forms.takoform.com/meters/egress-bytes/1.0.0` | バイト（`byte`） | 対象 Resource から外部公開ネットワークへ送出された応答または外向き転送ペイロードの総バイト数。 |
+| `https://edge.forms.takoform.com/meters/worker-requests/1.0.0` | `request` | Total accepted and executed HTTP `fetch` (including static assets), `scheduled`, `queue` batch, and `serviceBindings` invocations on the target `ModuleWorker`. |
+| `https://edge.forms.takoform.com/meters/worker-cpu-ms/1.0.0` | `cpu-ms` | Actual CPU time consumed by the target `ModuleWorker` execution context, rounded up to whole milliseconds (excludes wall-clock wait and I/O blocking time). |
+| `https://edge.forms.takoform.com/meters/egress-bytes/1.0.0` | `byte` | Total response or outbound payload bytes transmitted from the target Resource to external public networks. |
 
-### 3.2 永続ストレージ（`EdgeKVNamespace` / `ObjectBucket` / `SQLiteDatabase`）
+### 3.2 Persistent Storage (`EdgeKVNamespace` / `ObjectBucket` / `SQLiteDatabase`)
 
-| 正規 Meter `ExactUrl` | 計測単位 | 計測定義 |
+| Canonical Meter `ExactUrl` | Unit | Measurement Definition |
 | --- | --- | --- |
-| `https://edge.forms.takoform.com/meters/kv-reads/1.0.0` | キー読取件数（`read`） | `EdgeKVNamespace` Binding に対する `get` 呼出し件数（値不在の読取を含む）。 |
-| `https://edge.forms.takoform.com/meters/kv-writes/1.0.0` | キー書込件数（`write`） | `EdgeKVNamespace` Binding に対する `put` 呼出し件数。 |
-| `https://edge.forms.takoform.com/meters/kv-deletes/1.0.0` | キー削除件数（`delete`） | `EdgeKVNamespace` Binding に対する `delete` 呼出し件数。 |
-| `https://edge.forms.takoform.com/meters/kv-lists/1.0.0` | 一覧呼出件数（`list`） | `EdgeKVNamespace` Binding に対する `list` 呼出し件数。 |
-| `https://edge.forms.takoform.com/meters/kv-storage-byte-seconds/1.0.0` | バイト秒（`byte-second`） | 区間内の `EdgeKVNamespace` 保存済みキーおよび値バイト長の時間積算（`ceil(平均保存バイト数 × 区間秒数)`）。 |
-| `https://edge.forms.takoform.com/meters/bucket-class-a-ops/1.0.0` | Class A 操作件数（`operation`） | `ObjectBucket` の状態変更または一覧操作（`put`、`createMultipartUpload`、`uploadPart`、`completeMultipartUpload`、`abortMultipartUpload`、`list`、`delete`）の合計件数。 |
-| `https://edge.forms.takoform.com/meters/bucket-class-b-ops/1.0.0` | Class B 操作件数（`operation`） | `ObjectBucket` の読取・メタデータ照会操作（`get`、`head`）の合計件数。 |
-| `https://edge.forms.takoform.com/meters/bucket-storage-byte-seconds/1.0.0` | バイト秒（`byte-second`） | 区間内の `ObjectBucket` 保存済み確定オブジェクト総バイト長の時間積算（`ceil(平均保存バイト数 × 区間秒数)`）。 |
-| `https://edge.forms.takoform.com/meters/sqlite-rows-read/1.0.0` | 読取行数（`row`） | `SQLiteDatabase` 上の `query`・`execute`・`transaction`（および migration 適用）で走査・読取された SQLite 行数。 |
-| `https://edge.forms.takoform.com/meters/sqlite-rows-written/1.0.0` | 書込行数（`row`） | `SQLiteDatabase` 上の `execute`・`transaction`（および migration 適用）で挿入・更新・削除された SQLite 行数。 |
-| `https://edge.forms.takoform.com/meters/sqlite-storage-byte-seconds/1.0.0` | バイト秒（`byte-second`） | 区間内の `SQLiteDatabase` 永続ページ総バイト長の時間積算（`ceil(平均保存バイト数 × 区間秒数)`）。 |
+| `https://edge.forms.takoform.com/meters/kv-reads/1.0.0` | `read` | Total `get` calls against an `EdgeKVNamespace` Binding (including misses). |
+| `https://edge.forms.takoform.com/meters/kv-writes/1.0.0` | `write` | Total `put` calls against an `EdgeKVNamespace` Binding. |
+| `https://edge.forms.takoform.com/meters/kv-deletes/1.0.0` | `delete` | Total `delete` calls against an `EdgeKVNamespace` Binding. |
+| `https://edge.forms.takoform.com/meters/kv-lists/1.0.0` | `list` | Total `list` calls against an `EdgeKVNamespace` Binding. |
+| `https://edge.forms.takoform.com/meters/kv-storage-byte-seconds/1.0.0` | `byte-second` | Time integral of stored key and value bytes in an `EdgeKVNamespace` over the window (`ceil(average stored bytes * window seconds)`). |
+| `https://edge.forms.takoform.com/meters/bucket-class-a-ops/1.0.0` | `operation` | Total mutating or listing `ObjectBucket` operations (`put`, `createMultipartUpload`, `uploadPart`, `completeMultipartUpload`, `abortMultipartUpload`, `list`, `delete`). |
+| `https://edge.forms.takoform.com/meters/bucket-class-b-ops/1.0.0` | `operation` | Total read and metadata `ObjectBucket` operations (`get`, `head`). |
+| `https://edge.forms.takoform.com/meters/bucket-storage-byte-seconds/1.0.0` | `byte-second` | Time integral of committed object bytes stored in an `ObjectBucket` over the window (`ceil(average stored bytes * window seconds)`). |
+| `https://edge.forms.takoform.com/meters/sqlite-rows-read/1.0.0` | `row` | Total SQLite rows scanned or read across `query`, `execute`, `transaction`, and migration application on a `SQLiteDatabase`. |
+| `https://edge.forms.takoform.com/meters/sqlite-rows-written/1.0.0` | `row` | Total SQLite rows inserted, updated, or deleted across `execute`, `transaction`, and migration application on a `SQLiteDatabase`. |
+| `https://edge.forms.takoform.com/meters/sqlite-storage-byte-seconds/1.0.0` | `byte-second` | Time integral of persistent SQLite page bytes in a `SQLiteDatabase` over the window (`ceil(average stored bytes * window seconds)`). |
 
-### 3.3 イベント・Actor・Workflow・Container（`AtLeastOnceQueue` / `QueueConsumer` / `ActorNamespace` / `DurableWorkflow` / `Container`）
+### 3.3 Events, Actors, Workflows & Containers (`AtLeastOnceQueue` / `QueueConsumer` / `ActorNamespace` / `DurableWorkflow` / `Container` / `ContainerService`)
 
-| 正規 Meter `ExactUrl` | 計測単位 | 計測定義 |
+| Canonical Meter `ExactUrl` | Unit | Measurement Definition |
 | --- | --- | --- |
-| `https://edge.forms.takoform.com/meters/queue-operations/1.0.0` | キュー操作件数（`operation`） | `AtLeastOnceQueue` / `QueueConsumer` に対するメッセージ投入（`send` / `sendBatch` 各メッセージ）、配送試行、明示 `acknowledge` / `retry`、および dead-letter 転送の操作件数。 |
-| `https://edge.forms.takoform.com/meters/actor-requests/1.0.0` | Actor 呼出件数（`request`） | `ActorNamespace` に対する HTTP `fetch`、WebSocket 接続・フレーム配送、および `alarm` 起動の合計件数。 |
-| `https://edge.forms.takoform.com/meters/actor-duration-ms/1.0.0` | アクティブ持続時間ミリ秒（`ms`） | `ActorNamespace` 内の Actor インスタンスがアクティブにイベントまたは接続を処理した壁時計持続時間（ミリ秒単位の非負整数）。 |
-| `https://edge.forms.takoform.com/meters/actor-storage-byte-seconds/1.0.0` | バイト秒（`byte-second`） | 区間内の `ActorNamespace` 永続ストレージ総バイト長の時間積算（`ceil(平均保存バイト数 × 区間秒数)`）。 |
-| `https://edge.forms.takoform.com/meters/workflow-steps/1.0.0` | Workflow ステップ件数（`step`） | `DurableWorkflow` におけるインスタンス起動および永続チェックポイント付きステップ実行（`step.do` / `step.sleep` / `step.waitForEvent` 等）の合計件数。 |
-| `https://edge.forms.takoform.com/meters/container-vcpu-ms/1.0.0` | vCPU ミリ秒（`vcpu-ms`） | `Container` の稼働インスタンスへ割当て・消費された vCPU 時間（ミリ秒単位の非負整数、`1000` で `1 vCPU-second`）。 |
-| `https://edge.forms.takoform.com/meters/container-memory-mib-seconds/1.0.0` | MiB 秒（`mib-second`） | `Container` の稼働インスタンスへ割当てられたメモリ容量と稼働秒数の積（`ceil(割当 MiB × 稼働秒数)`、`1024` で `1 GiB-second`）。 |
-| `https://edge.forms.takoform.com/meters/container-egress-bytes/1.0.0` | バイト（`byte`） | `Container` が `outboundInternet: true` 等により外部ネットワークへ送出した総バイト数。 |
-| `https://edge.forms.takoform.com/meters/container-image-storage-byte-seconds/1.0.0` | バイト秒（`byte-second`） | 区間内の `Container` 選択済み OCI image（config + layers）保持バイト数の時間積算（`ceil(保持バイト数 × 区間秒数)`）。 |
+| `https://edge.forms.takoform.com/meters/queue-operations/1.0.0` | `operation` | Total `AtLeastOnceQueue` / `QueueConsumer` operations: each message enqueued via `send` or `sendBatch`, each delivery attempt, each explicit `acknowledge` or `retry`, and each dead-letter transfer. |
+| `https://edge.forms.takoform.com/meters/actor-requests/1.0.0` | `request` | Total HTTP `fetch`, WebSocket connection and frame delivery, and `alarm` invocations on an `ActorNamespace`. |
+| `https://edge.forms.takoform.com/meters/actor-duration-ms/1.0.0` | `ms` | Wall-clock milliseconds during which Actor instances in an `ActorNamespace` actively process events or connections. |
+| `https://edge.forms.takoform.com/meters/actor-storage-byte-seconds/1.0.0` | `byte-second` | Time integral of persistent storage bytes in an `ActorNamespace` over the window (`ceil(average stored bytes * window seconds)`). |
+| `https://edge.forms.takoform.com/meters/workflow-steps/1.0.0` | `step` | Total instance launches and durably checkpointed step executions (`step.do`, `step.sleep`, `step.waitForEvent`) on a `DurableWorkflow`. |
+| `https://edge.forms.takoform.com/meters/container-vcpu-ms/1.0.0` | `vcpu-ms` | Allocated or consumed vCPU milliseconds for running `Container` instances (`1000` equals `1 vCPU-second`). |
+| `https://edge.forms.takoform.com/meters/container-memory-mib-seconds/1.0.0` | `mib-second` | Product of allocated memory MiB and active seconds for running `Container` instances (`ceil(allocated MiB * active seconds)`; `1024` equals `1 GiB-second`). |
+| `https://edge.forms.takoform.com/meters/container-egress-bytes/1.0.0` | `byte` | Total bytes transmitted to external networks by a `Container` (such as under `outboundInternet: true`). |
+| `https://edge.forms.takoform.com/meters/container-image-storage-byte-seconds/1.0.0` | `byte-second` | Time integral of retained selected OCI image bytes (config plus layers) for a `Container` over the window (`ceil(retained bytes * window seconds)`). |
 
-## 4. バージョン固定と非保証 {#compatibility}
+## 4. Versioning & Non-Warranty {#compatibility}
 
-各 Meter `ExactUrl` はバージョン固定であり、計測単位や標準集約区間を変更する場合は新しいバージョン番号（例: `2.0.0`）を発行しなければならない。Host が Offering に記載した Meter は、本仕様の単位・区間・境界分割規則に従って正確に計測・報告されなければならない。
+Each Meter `ExactUrl` is version-fixed; changing a measurement unit or standard aggregation semantics MUST publish a new version (e.g., `2.0.0`). Every Meter declared in a Host Offering MUST be measured and reported strictly according to this specification's unit, window, and boundary-splitting rules. Publication does not imply Host or Provider availability.

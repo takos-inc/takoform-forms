@@ -123,7 +123,8 @@ Mutable Forms ([WorkerDeployment 1.0.0](/forms/WorkerDeployment/1.0.0/),
 [WorkerCronTrigger 1.0.0](/forms/WorkerCronTrigger/1.0.0/),
 [AtLeastOnceQueue 1.0.0](/forms/AtLeastOnceQueue/1.0.0/),
 [QueueConsumer 1.0.0](/forms/QueueConsumer/1.0.0/),
-[Container 1.0.0](/forms/Container/1.0.0/)) replace `spec` in place via `PUT`.
+[Container 1.0.0](/forms/Container/1.0.0/),
+[ContainerService 1.0.0](/forms/ContainerService/1.0.0/)) replace `spec` in place via `PUT`.
 Immutable revisions ([WorkerBundle 1.0.0](/forms/WorkerBundle/1.0.0/),
 [StaticAssetBundle 1.0.0](/forms/StaticAssetBundle/1.0.0/),
 [WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/)) require creating a new
@@ -155,8 +156,9 @@ not mint a new key or rename the Resource on timeout. After the replay window
 expires, reconcile state via `GET {baseUrl}/resources/{uid}` and
 `GET {baseUrl}/operations`.
 
-Pass secret values for [WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/) or
-[Container 1.0.0](/forms/Container/1.0.0/) exclusively in `privateInputs` per
+Pass secret values for [WorkerVersion 1.0.0](/forms/WorkerVersion/1.0.0/),
+[Container 1.0.0](/forms/Container/1.0.0/), or
+[ContainerService 1.0.0](/forms/ContainerService/1.0.0/) exclusively in `privateInputs` per
 [Core Protocol §8](https://takoform.com/spec/v1/http#8-private-inputs) — never
 in `spec`, URLs, logs, or version control.
 

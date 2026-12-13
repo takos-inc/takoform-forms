@@ -550,7 +550,53 @@ hostApi: takoform.com/v1
         `https://edge.forms.takoform.com/meters/${meter.slug}/1.0.0`,
       );
       expect(meter.exactUrl.endsWith("/")).toBe(false);
-      expect(meter.aggregationBody).toContain("60 秒");
+      expect(meter.aggregationBody).toMatch(/60[- ]second/i);
+    }
+  });
+
+  test("renders canonical English 1.0.0 Forms and Meters without Japanese source notices", () => {
+    const root = fixtureRoot();
+    const docsRoot = path.join(root, "published");
+    try {
+      const formBody = `---\ntitle: SampleForm 1.0.0\ndescription: Canonical English Form specification.\nformUrl: https://edge.forms.takoform.com/forms/SampleForm/1.0.0/\nhostApi: takoform.com/v1\n---\n\n# SampleForm 1.0.0\n\nNormative English specification.\n`;
+      const meterBody = `---\ntitle: Edge Meters 1.0.0\ndescription: Canonical English Edge Meters catalog.\nhostApi: takoform.com/v1\n---\n\n# Edge Meters 1.0.0\n\n## Aggregation {#aggregation}\n\nUTC-aligned 60-second intervals.\n\n## Meters {#meters}\n\n### Storage\n\n| Meter ExactUrl | Unit | Definition |\n| --- | --- | --- |\n| \`https://edge.forms.takoform.com/meters/kv-reads/1.0.0\` | \`read\` | Count of KV get calls. |\n\n## Compatibility {#compatibility}\n\nMeters are version-fixed.\n`;
+      write(root, formPath("SampleForm", "1.0.0"), formBody);
+      write(root, meterPath("1.0.0"), meterBody);
+      const selectedForms = [
+        {
+          url: "https://edge.forms.takoform.com/forms/SampleForm/1.0.0/",
+          path: formPath("SampleForm", "1.0.0"),
+          sha256: `sha256:${createHash("sha256").update(formBody).digest("hex")}`,
+        },
+        {
+          url: "https://edge.forms.takoform.com/meters/1.0.0/",
+          path: meterPath("1.0.0"),
+          sha256: `sha256:${createHash("sha256").update(meterBody).digest("hex")}`,
+        },
+      ];
+      writeEdgeV2Docs({
+        root,
+        docsRoot,
+        selectedForms,
+        sourcePreview: false,
+      });
+      const enForm = readFileSync(
+        path.join(docsRoot, "forms/SampleForm/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(enForm).toContain("Canonical English specification");
+      expect(enForm).not.toContain("Japanese source");
+      expect(enForm).not.toContain("edgeSourceLanguage: ja");
+      const enMeter = readFileSync(
+        path.join(docsRoot, "meters/kv-reads/1.0.0.md"),
+        "utf8",
+      );
+      expect(enMeter).toContain("Canonical `ExactUrl`");
+      expect(enMeter).toContain("## Definition {#definition}");
+      expect(enMeter).not.toContain("計測定義");
+      expect(enMeter).not.toContain("Japanese source");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

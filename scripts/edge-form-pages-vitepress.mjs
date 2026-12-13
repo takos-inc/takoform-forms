@@ -161,7 +161,7 @@ export function renderVitePressPages({
                 ? [
                     {
                       text: "Edge Meters 1.0.0",
-                      collapsed: false,
+                      collapsed: true,
                       items: edgeV2SidebarItems(meterEntries, locale),
                     },
                   ]
@@ -173,7 +173,7 @@ export function renderVitePressPages({
                         locale === "ja"
                           ? "過去の 0.x Forms（旧 Host API v2）"
                           : "Historical 0.x Forms (legacy Host API v2)",
-                      collapsed: false,
+                      collapsed: true,
                       items: edgeV2SidebarItems(historicalZeroForms, locale),
                     },
                   ]
@@ -184,7 +184,7 @@ export function renderVitePressPages({
                     ? "Host API v1（過去の仕様）"
                     : "Host API v1 (historical)",
                 link: locale === "ja" ? "/ja/v1/" : "/v1/",
-                collapsed: false,
+                collapsed: true,
                 items: [
                   ...[false, true].map((retained) => ({
                     text:

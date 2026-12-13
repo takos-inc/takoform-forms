@@ -15,7 +15,7 @@ export default defineConfig({
   lang: "en",
   title: "Edge Forms",
   description:
-    "Edge Forms 1.0.0 and Edge Meters 1.0.0 specifications for Takoform v1 (takoform.com/v1), plus retained historical 0.x and Host API v1 references.",
+    "Edge Forms 1.0.0 (19 resource specs) and Edge Meters 1.0.0 (23 usage meters) for Takoform v1 (takoform.com/v1).",
   locales: {
     root: { label: "English", lang: "en" },
     ja: {
@@ -124,7 +124,7 @@ export default defineConfig({
         {
           property: "og:image:alt",
           content:
-            "Edge Forms — 18 Edge Forms 1.0.0 and 23 Edge Meters 1.0.0 specifications for Takoform v1 (takoform.com/v1).",
+            "Edge Forms — 19 Edge Forms 1.0.0 and 23 Edge Meters 1.0.0 specifications for Takoform v1 (takoform.com/v1).",
         },
       ],
       ["meta", { name: "twitter:card", content: "summary_large_image" }],

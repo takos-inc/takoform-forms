@@ -22,11 +22,17 @@ This authored Form specification is not a formally published Form release. Host 
 const FORM_PUBLICATION_NOTICE_JA = `::: warning Form仕様は未公開
 このForm仕様は正式に公開されたFormリリースではありません。Host・providerの対応は別であり、この文書では断定しません。
 :::`;
-const FORM_PUBLISHED_NOTICE = `::: info Version-fixed Form specification
+const FORM_PUBLISHED_NOTICE_EN = `::: info Version-fixed Form specification
+Canonical English specification · <a href="__SOURCE_URL__">Raw Markdown source</a>.
+:::`;
+const FORM_PUBLISHED_NOTICE_JA_SOURCE = `::: info Version-fixed Form specification
 This version-fixed URL serves the Japanese normative source. <a href="__SOURCE_URL__">Read the exact source</a>. Publication does not imply Host or provider support.
 :::`;
 const FORM_PUBLISHED_NOTICE_JA = `::: info 版が固定されたForm仕様
 この版で固定されたURLの規範本文は日本語です。<a href="__SOURCE_URL__">原文を読む</a>。公開はHostやproviderの対応を意味しません。
+:::`;
+const FORM_PUBLISHED_NOTICE_JA_EN_SOURCE = `::: info バージョン固定の Form 仕様
+この URL の規範本文は英語です。<a href="__SOURCE_URL__">Markdown 原文</a>。
 :::`;
 const METER_PUBLICATION_NOTICE = `::: warning Meter specification not formally published
 This authored Meter specification is not a formally published Meter release. Host and provider support are separate and are not implied here.
@@ -34,11 +40,17 @@ This authored Meter specification is not a formally published Meter release. Hos
 const METER_PUBLICATION_NOTICE_JA = `::: warning Meter仕様は未公開
 このMeter仕様は正式に公開されたMeterリリースではありません。Host・providerの対応は別であり、この文書では断定しません。
 :::`;
-const METER_PUBLISHED_NOTICE = `::: info Version-fixed Meter specification
+const METER_PUBLISHED_NOTICE_EN = `::: info Version-fixed Meter specification
+Canonical English specification · <a href="__SOURCE_URL__">Raw Markdown source</a>.
+:::`;
+const METER_PUBLISHED_NOTICE_JA_SOURCE = `::: info Version-fixed Meter specification
 This version-fixed URL serves the Japanese normative source. <a href="__SOURCE_URL__">Read the exact source</a>. Publication does not imply Host or provider support.
 :::`;
 const METER_PUBLISHED_NOTICE_JA = `::: info 版が固定されたMeter仕様
 この版で固定されたURLの規範本文は日本語です。<a href="__SOURCE_URL__">原文を読む</a>。公開はHostやproviderの対応を意味しません。
+:::`;
+const METER_PUBLISHED_NOTICE_JA_EN_SOURCE = `::: info バージョン固定の Meter 仕様
+この URL の規範本文は英語です。<a href="__SOURCE_URL__">Markdown 原文</a>。
 :::`;
 
 const FORM_SOURCE = /^spec\/forms\/([^/]+)\/([^/]+)\/index\.md$/u;
@@ -169,8 +181,7 @@ export function writeEdgeV2Docs({
       const relative = route.replace(/^\//u, "");
       const directory = path.join(docsRoot, relative);
       mkdirSync(directory, { recursive: true });
-      const sourceIsJapanese =
-        entry.kind !== "guide" || hasJapaneseText(preparedSource);
+      const sourceIsJapanese = hasJapaneseText(preparedSource);
       const notices = buildDocNotices({
         kind: entry.kind,
         route: entry.route,
@@ -190,6 +201,7 @@ export function writeEdgeV2Docs({
     }
     for (const meter of entry.meters ?? []) {
       const meterSource = renderMeterItemMarkdown(meter);
+      const meterSourceIsJapanese = hasJapaneseText(meterSource);
       for (const locale of ["en", "ja"]) {
         const route = `${locale === "ja" ? "/ja" : ""}${meter.route}`;
         const normalized = normalizeRoute(route);
@@ -206,12 +218,16 @@ export function writeEdgeV2Docs({
           route: entry.route,
           locale,
           sourcePreview,
+          sourceIsJapanese: meterSourceIsJapanese,
         });
         const localizedSource =
           locale === "ja"
             ? localizeInternalMarkdownLinks(meterSource)
             : meterSource;
-        writeFileSync(filePath, withNotices(localizedSource, notices));
+        writeFileSync(
+          filePath,
+          withNotices(localizedSource, notices, meterSourceIsJapanese),
+        );
         routes.push(route);
         meterAliases.push({
           route,
@@ -343,8 +359,12 @@ The original specification is authored in Japanese. The Japanese route contains 
           ? FORM_PUBLICATION_NOTICE_JA
           : FORM_PUBLICATION_NOTICE
         : (locale === "ja"
-            ? FORM_PUBLISHED_NOTICE_JA
-            : FORM_PUBLISHED_NOTICE
+            ? sourceIsJapanese
+              ? FORM_PUBLISHED_NOTICE_JA
+              : FORM_PUBLISHED_NOTICE_JA_EN_SOURCE
+            : sourceIsJapanese
+              ? FORM_PUBLISHED_NOTICE_JA_SOURCE
+              : FORM_PUBLISHED_NOTICE_EN
           ).replace("__SOURCE_URL__", `${route}source.md`),
     );
   else if (kind === "meter")
@@ -354,8 +374,12 @@ The original specification is authored in Japanese. The Japanese route contains 
           ? METER_PUBLICATION_NOTICE_JA
           : METER_PUBLICATION_NOTICE
         : (locale === "ja"
-            ? METER_PUBLISHED_NOTICE_JA
-            : METER_PUBLISHED_NOTICE
+            ? sourceIsJapanese
+              ? METER_PUBLISHED_NOTICE_JA
+              : METER_PUBLISHED_NOTICE_JA_EN_SOURCE
+            : sourceIsJapanese
+              ? METER_PUBLISHED_NOTICE_JA_SOURCE
+              : METER_PUBLISHED_NOTICE_EN
           ).replace("__SOURCE_URL__", `${route}source.md`),
     );
   return notices;
@@ -447,21 +471,26 @@ function linkifyMeterCatalogUrls(source, meters) {
 function renderMeterItemMarkdown(meter) {
   const plainUnit = meter.unit.replaceAll("`", "");
   const title = `${meter.slug} ${meter.version}`;
-  const description = `Edge Meter ${meter.slug} ${meter.version}（${plainUnit}）の正規仕様。正規 ExactUrl: ${meter.exactUrl}。`;
-  const rows = [
-    `| 正規 Meter \`ExactUrl\` | \`${meter.exactUrl}\` |`,
-    `| バージョン | \`${meter.version}\` |`,
-    ...(meter.category ? [`| カテゴリ | ${meter.category} |`] : []),
-    `| 計測単位 | ${meter.unit} |`,
-    `| 規範仕様カタログ | [Edge Meters ${meter.version}](${meter.catalogRoute}) |`,
-  ].join("\n");
-  const aggregation = meter.aggregationBody
-    ? `\n\n## 共通の集約区間と境界分割規則 {#aggregation}\n\n${meter.aggregationBody}`
-    : "";
-  const compatibility = meter.compatibilityBody
-    ? `\n\n## バージョン固定と非保証 {#compatibility}\n\n${meter.compatibilityBody}`
-    : "";
-  return `---
+  const isJapanese =
+    hasJapaneseText(meter.definition) ||
+    hasJapaneseText(meter.aggregationBody) ||
+    hasJapaneseText(meter.compatibilityBody);
+  if (isJapanese) {
+    const description = `Edge Meter ${meter.slug} ${meter.version}（${plainUnit}）の正規仕様。正規 ExactUrl: ${meter.exactUrl}。`;
+    const rows = [
+      `| 正規 Meter \`ExactUrl\` | \`${meter.exactUrl}\` |`,
+      `| バージョン | \`${meter.version}\` |`,
+      ...(meter.category ? [`| カテゴリ | ${meter.category} |`] : []),
+      `| 計測単位 | ${meter.unit} |`,
+      `| 規範仕様カタログ | [Edge Meters ${meter.version}](${meter.catalogRoute}) |`,
+    ].join("\n");
+    const aggregation = meter.aggregationBody
+      ? `\n\n## 共通の集約区間と境界分割規則 {#aggregation}\n\n${meter.aggregationBody}`
+      : "";
+    const compatibility = meter.compatibilityBody
+      ? `\n\n## バージョン固定と非保証 {#compatibility}\n\n${meter.compatibilityBody}`
+      : "";
+    return `---
 title: ${JSON.stringify(title)}
 description: ${JSON.stringify(description)}
 ---
@@ -477,6 +506,38 @@ ${rows}
 ${meter.definition}
 
 本識別子は末尾スラッシュを含まない完全一致の \`ExactUrl\` であり、通貨・単価・課金精度・税・無料枠・支払い手段は定義しない。すべての Meter 定義と規範本文は [Edge Meters ${meter.version}](${meter.catalogRoute}) を参照すること。${aggregation}${compatibility}
+`;
+  }
+  const description = `Edge Meter ${meter.slug} ${meter.version} (${plainUnit}). Canonical ExactUrl: ${meter.exactUrl}.`;
+  const rows = [
+    `| Canonical \`ExactUrl\` | \`${meter.exactUrl}\` |`,
+    `| Version | \`${meter.version}\` |`,
+    ...(meter.category ? [`| Category | ${meter.category} |`] : []),
+    `| Unit | ${meter.unit} |`,
+    `| Catalog | [Edge Meters ${meter.version}](${meter.catalogRoute}) |`,
+  ].join("\n");
+  const aggregation = meter.aggregationBody
+    ? `\n\n## Aggregation & Interval Rules {#aggregation}\n\n${meter.aggregationBody}`
+    : "";
+  const compatibility = meter.compatibilityBody
+    ? `\n\n## Versioning & Scope {#compatibility}\n\n${meter.compatibilityBody}`
+    : "";
+  return `---
+title: ${JSON.stringify(title)}
+description: ${JSON.stringify(description)}
+---
+
+# Edge Meter: \`${meter.slug}\` (\`${meter.version}\`)
+
+| Property | Value |
+| --- | --- |
+${rows}
+
+## Definition {#definition}
+
+${meter.definition}
+
+This identifier is an exact-match \`ExactUrl\` (no trailing slash). It defines measurement semantics only—pricing, currency, taxes, and free tiers belong to each Host's Settlement \`Offering\`. See [Edge Meters ${meter.version}](${meter.catalogRoute}) for the full catalog.${aggregation}${compatibility}
 `;
 }
 
