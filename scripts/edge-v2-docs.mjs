@@ -22,9 +22,6 @@ This authored Form specification is not a formally published Form release. Host 
 const FORM_PUBLICATION_NOTICE_JA = `::: warning Form仕様は未公開
 このForm仕様は正式に公開されたFormリリースではありません。Host・providerの対応は別であり、この文書では断定しません。
 :::`;
-const FORM_PUBLISHED_NOTICE_EN = `::: info Version-fixed Form specification
-Canonical English specification · <a href="__SOURCE_URL__">Raw Markdown source</a>.
-:::`;
 const FORM_PUBLISHED_NOTICE_JA_SOURCE = `::: info Version-fixed Form specification
 This version-fixed URL serves the Japanese normative source. <a href="__SOURCE_URL__">Read the exact source</a>. Publication does not imply Host or provider support.
 :::`;
@@ -39,9 +36,6 @@ This authored Meter specification is not a formally published Meter release. Hos
 :::`;
 const METER_PUBLICATION_NOTICE_JA = `::: warning Meter仕様は未公開
 このMeter仕様は正式に公開されたMeterリリースではありません。Host・providerの対応は別であり、この文書では断定しません。
-:::`;
-const METER_PUBLISHED_NOTICE_EN = `::: info Version-fixed Meter specification
-Canonical English specification · <a href="__SOURCE_URL__">Raw Markdown source</a>.
 :::`;
 const METER_PUBLISHED_NOTICE_JA_SOURCE = `::: info Version-fixed Meter specification
 This version-fixed URL serves the Japanese normative source. <a href="__SOURCE_URL__">Read the exact source</a>. Publication does not imply Host or provider support.
@@ -352,36 +346,35 @@ function buildDocNotices({
     notices.push(`::: info Japanese source
 The original specification is authored in Japanese. The Japanese route contains the same source text; this English route is a reading aid, not a separate translation or an implementation-availability claim.
 :::`);
-  if (kind === "form")
-    notices.push(
-      sourcePreview
-        ? locale === "ja"
-          ? FORM_PUBLICATION_NOTICE_JA
-          : FORM_PUBLICATION_NOTICE
-        : (locale === "ja"
-            ? sourceIsJapanese
-              ? FORM_PUBLISHED_NOTICE_JA
-              : FORM_PUBLISHED_NOTICE_JA_EN_SOURCE
-            : sourceIsJapanese
-              ? FORM_PUBLISHED_NOTICE_JA_SOURCE
-              : FORM_PUBLISHED_NOTICE_EN
-          ).replace("__SOURCE_URL__", `${route}source.md`),
-    );
-  else if (kind === "meter")
-    notices.push(
-      sourcePreview
-        ? locale === "ja"
-          ? METER_PUBLICATION_NOTICE_JA
-          : METER_PUBLICATION_NOTICE
-        : (locale === "ja"
-            ? sourceIsJapanese
-              ? METER_PUBLISHED_NOTICE_JA
-              : METER_PUBLISHED_NOTICE_JA_EN_SOURCE
-            : sourceIsJapanese
-              ? METER_PUBLISHED_NOTICE_JA_SOURCE
-              : METER_PUBLISHED_NOTICE_EN
-          ).replace("__SOURCE_URL__", `${route}source.md`),
-    );
+  if (kind === "form") {
+    const notice = sourcePreview
+      ? locale === "ja"
+        ? FORM_PUBLICATION_NOTICE_JA
+        : FORM_PUBLICATION_NOTICE
+      : locale === "ja"
+        ? sourceIsJapanese
+          ? FORM_PUBLISHED_NOTICE_JA
+          : FORM_PUBLISHED_NOTICE_JA_EN_SOURCE
+        : sourceIsJapanese
+          ? FORM_PUBLISHED_NOTICE_JA_SOURCE
+          : null;
+    if (notice)
+      notices.push(notice.replace("__SOURCE_URL__", `${route}source.md`));
+  } else if (kind === "meter") {
+    const notice = sourcePreview
+      ? locale === "ja"
+        ? METER_PUBLICATION_NOTICE_JA
+        : METER_PUBLICATION_NOTICE
+      : locale === "ja"
+        ? sourceIsJapanese
+          ? METER_PUBLISHED_NOTICE_JA
+          : METER_PUBLISHED_NOTICE_JA_EN_SOURCE
+        : sourceIsJapanese
+          ? METER_PUBLISHED_NOTICE_JA_SOURCE
+          : null;
+    if (notice)
+      notices.push(notice.replace("__SOURCE_URL__", `${route}source.md`));
+  }
   return notices;
 }
 
