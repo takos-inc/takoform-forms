@@ -11,7 +11,7 @@ and track Resource UIDs in state. Form specs define resource behavior, not HCL
 names — any party can publish independent providers against the same exact Form
 URLs.
 
-## Published Providers (`v1.0.1`) {#published-providers}
+## Published Providers {#published-providers}
 
 **Takos Inc.** publishes two Terraform Plugin Protocol v6 providers on both the
 **Terraform Registry** and the **OpenTofu Registry**, built on the shared Go SDK
@@ -19,7 +19,7 @@ URLs.
 
 | Provider | Latest | Scope | Registries & Source |
 | --- | --- | --- | --- |
-| **`takos-inc/edge`** | `v1.0.1` | Typed HCL resources (`edge_*`) for Edge Forms `1.0.0` (`v1.0.1` covers the initial 18 Forms; `edge_container_service` targets `ContainerService 1.0.0`) | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/edge/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/edge/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-edge) |
+| **`takos-inc/edge`** | `v1.1.0` | Typed HCL resources (`edge_*`) for all 19 Edge Forms `1.0.0`, including `edge_container_service` for `ContainerService 1.0.0` | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/edge/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/edge/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-edge) |
 | **`takos-inc/takoform`** | `v1.0.1` | Generic Form-agnostic provider: `takoform_resource` for any exact Form URL + read-only `takoform_host`, `takoform_offering`, and `takoform_resource` data sources | [Terraform Registry](https://registry.terraform.io/providers/takos-inc/takoform/latest) · [OpenTofu Registry](https://search.opentofu.org/provider/takos-inc/takoform/latest) · [GitHub](https://github.com/takos-inc/terraform-provider-takoform) |
 
 ### Requirements {#requirements}
@@ -56,7 +56,7 @@ terraform {
   required_providers {
     edge = {
       source  = "takos-inc/edge"
-      version = ">= 1.0.1, < 2.0"
+      version = ">= 1.1.0, < 2.0"
     }
     takoform = {
       source  = "takos-inc/takoform"
@@ -226,10 +226,10 @@ Import any existing Takoform v1 Resource by its Host-issued UID:
 
 ## Write-Only Secrets & Multi-Provider Composition {#composition}
 
-`private_inputs_wo` on `edge_worker_version`, `edge_container`, and
-`takoform_resource` uses OpenTofu/Terraform 1.11+ Write-Only attributes: secret
-values are delivered to the Host during apply, never written to
-`terraform.tfstate`, and redacted in diagnostics. Bump
+`private_inputs_wo` on `edge_worker_version`, `edge_container`,
+`edge_container_service`, and `takoform_resource` uses OpenTofu/Terraform 1.11+
+Write-Only attributes: secret values are delivered to the Host during apply,
+never written to `terraform.tfstate`, and redacted in diagnostics. Bump
 `private_inputs_wo_version` to rotate secrets (pair `edge_worker_version` with
 `lifecycle { create_before_destroy = true }` for zero-downtime replacement).
 
@@ -240,7 +240,7 @@ and `takos-inc/takoform` compose directly with `cloudflare/cloudflare`,
 ## Replacing Legacy `tako0614/takoform` (4.x / 5.x) {#legacy-providers}
 
 Legacy `tako0614/takoform` (`4.x` for Host API v1 and `5.x` for legacy `0.x`
-Host API v2 Forms) is superseded by **`takos-inc/edge` (`v1.0.1`)** and
+Host API v2 Forms) is superseded by **`takos-inc/edge` (`v1.1.0`)** and
 **`takos-inc/takoform` (`v1.0.1`)**.
 
 **State from `tako0614/takoform` does not auto-migrate to `takos-inc/edge` or

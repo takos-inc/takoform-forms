@@ -26,7 +26,7 @@ original URLs so existing references and verifications never break.
 | Current `1.0.0` Forms & Meters | Conform to `takoform.com/v1` Core Protocol and optional Settlement Profile. |
 | Historical `0.x` Forms (30 docs) | Original URLs and raw Markdown SHA-256 digests stay frozen; never overwritten by `1.0.0`. |
 | Historical Host API v1 packages, tags & signatures | Original bytes, Git tags, and `/v1/` pages stay intact. |
-| OpenTofu / Terraform providers | New deployments use `takos-inc/edge` `v1.0.1` and `takos-inc/takoform` `v1.0.1`. |
+| OpenTofu / Terraform providers | New deployments use `takos-inc/edge` `v1.1.0` and `takos-inc/takoform` `v1.0.1`. |
 
 Takoform v1 does not require package installation, signature verification, or a
 shared Core library to participate. SHA-256 verification of application data
@@ -37,7 +37,7 @@ artifacts (`WorkerBundle 1.0.0`, `StaticAssetBundle 1.0.0`,
 
 1. **Form identity (`FormRef` / `0.x` URL → `1.0.0` URL):** A Resource's Form URL is immutable after creation. Legacy v1 UIDs or `0.x` Resources are not implicitly reinterpreted as `1.0.0`.
 2. **Protocol (`forms.takoform.com/v2` / legacy v1 → `takoform.com/v1`):** Discovery moved to `GET /.well-known/takoform` (replacing `/.well-known/takoform/v2`), Form support to `GET {baseUrl}/forms` (replacing `/support`), optimistic concurrency to `Expected-Generation` (replacing `Takoform-Expected-Generation`), and resource naming to the Principal namespace (removing `space`), alongside the optional [Settlement Profile](https://takoform.com/spec/v1/settlement).
-3. **OpenTofu / Terraform state (`tako0614/takoform` `4.x`/`5.x` → `takos-inc/edge` & `takos-inc/takoform` `1.0.x`):** Legacy provider state does not auto-upgrade. Create a separate workspace and state, recreate or explicitly `import` existing Takoform v1 Resources by UID (see [Use with OpenTofu / Terraform](/v2/providers/)).
+3. **OpenTofu / Terraform state (`tako0614/takoform` `4.x`/`5.x` → `takos-inc/edge` & `takos-inc/takoform` `1.x`):** Legacy provider state does not auto-upgrade. Create a separate workspace and state, recreate or explicitly `import` existing Takoform v1 Resources by UID (see [Use with OpenTofu / Terraform](/v2/providers/)).
 
 ## Checklist Before Migrating Live Resources {#checklist}
 
