@@ -99,7 +99,7 @@ at `/billing` switches and `stoppedAt`), and defines measurement semantics only
 
 ## Where to Go Next {#getting-started}
 
-1. **OpenTofu / Terraform:** Read [Use with OpenTofu / Terraform](/v2/providers/) for `takos-inc/edge` (`v1.0.1`) and `takos-inc/takoform` (`v1.0.1`).
+1. **OpenTofu / Terraform:** Read [Use with OpenTofu / Terraform](/v2/providers/) for `takos-inc/edge` (`v1.1.0`) and `takos-inc/takoform` (`v1.0.1`).
 2. **Direct HTTP:** Read [Use a Takoform v1 Host](/v2/use-host/) for `GET /.well-known/takoform` discovery, `GET {baseUrl}/forms`, CRUD, and Settlement.
 3. **Normative specs:** Inspect the individual Form and Meter pages (canonical English, anchored by SHA-256 in `spec/forms.freeze.json`), then verify exact URL support on your target Host.
 4. **Legacy assets:** Read [Migration & Historical Specs](/v2/migration/) if upgrading from `0.x` (legacy Host API v2) or Host API v1 packages.

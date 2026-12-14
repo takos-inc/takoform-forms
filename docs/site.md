@@ -20,10 +20,11 @@ resource readiness must be checked separately with the Host.
 
 ## Human-authored Form and Meter specifications
 
-Authored Form specifications are written in Japanese under
-`spec/forms/<Kind>/<version>/index.md` (`1.0.0` targeting `takoform.com/v1`,
-and retained historical `0.x` targeting legacy `forms.takoform.com/v2`), and the
-Edge Meters catalog lives under `spec/meters/<version>/index.md`. Their exact
+Authored Form specifications live under `spec/forms/<Kind>/<version>/index.md`
+(canonical English for `1.0.0` targeting `takoform.com/v1`, and retained
+historical Japanese `0.x` targeting legacy `forms.takoform.com/v2`), and the
+canonical English Edge Meters catalog lives under
+`spec/meters/<version>/index.md`. Their exact
 identifiers are `https://edge.forms.takoform.com/forms/<Kind>/<version>/`
 (including the trailing slash) and
 `https://edge.forms.takoform.com/meters/<slug>/<version>` (without a trailing
@@ -50,7 +51,7 @@ change needs a new Form URL. A local build does not perform
 that publication or establish Host runtime conformance.
 
 `spec/forms.freeze.json` is a publisher-local, append-only first-add anchor for
-the exact Japanese Markdown bytes at each version-fixed URL. Its check requires
+the exact normative Markdown bytes at each version-fixed URL. Its check requires
 complete Git history. A frozen entry is only eligible for publication; it does
 not claim the URL is already public. The publication build emits those exact
 bytes at the derived `source.md` path beside each Form page. This companion
@@ -60,13 +61,13 @@ required distribution formats. The canonical Form URL itself remains the
 direct-200 HTML reading view; its presentation can change without changing the
 normative Markdown source.
 
-`spec/forms.freeze.json` currently anchors 49 version-fixed documents: 48 Form
-specifications across 18 resource kinds — the 30 `0.x` anchors (17 initial
+`spec/forms.freeze.json` currently anchors 50 version-fixed documents: 49 Form
+specifications across 19 resource kinds — the 30 `0.x` anchors (17 initial
 anchors, four SQLite migration 0.3.0 and 0.4.0 successors, three object-stream
 successors, three Container 0.1.0 source prerequisites and three Container 0.2.0
-successors) plus the 18 Edge Forms `1.0.0` specifications targeting
-`takoform.com/v1` — and the Edge Meters `1.0.0` catalog
-(`spec/meters/1.0.0/index.md`, `0` pending). When `meters/1.0.0/` is included in
+successors) plus the 19 Edge Forms `1.0.0` specifications (including
+`ContainerService 1.0.0`) targeting `takoform.com/v1` — and the Edge Meters
+`1.0.0` catalog (`spec/meters/1.0.0/index.md`, `0` pending). When `meters/1.0.0/` is included in
 a build, the generator renders both `/meters/1.0.0/` (full catalog) and one
 page per canonical Meter `ExactUrl` at `/meters/<slug>/1.0.0` (exact match
 without trailing slash) together with its `/meters/<slug>/1.0.0/` direct-200
