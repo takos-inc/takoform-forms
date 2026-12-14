@@ -584,15 +584,24 @@ hostApi: takoform.com/v1
         path.join(docsRoot, "forms/SampleForm/1.0.0/index.md"),
         "utf8",
       );
-      expect(enForm).toContain("Canonical English specification");
+      expect(enForm).not.toContain("Version-fixed Form specification");
+      expect(enForm).not.toContain("Raw Markdown source");
       expect(enForm).not.toContain("Japanese source");
       expect(enForm).not.toContain("edgeSourceLanguage: ja");
+      const enMeterCatalog = readFileSync(
+        path.join(docsRoot, "meters/1.0.0/index.md"),
+        "utf8",
+      );
+      expect(enMeterCatalog).not.toContain("Version-fixed Meter specification");
+      expect(enMeterCatalog).not.toContain("Raw Markdown source");
       const enMeter = readFileSync(
         path.join(docsRoot, "meters/kv-reads/1.0.0.md"),
         "utf8",
       );
       expect(enMeter).toContain("Canonical `ExactUrl`");
       expect(enMeter).toContain("## Definition {#definition}");
+      expect(enMeter).not.toContain("Version-fixed Meter specification");
+      expect(enMeter).not.toContain("Raw Markdown source");
       expect(enMeter).not.toContain("計測定義");
       expect(enMeter).not.toContain("Japanese source");
     } finally {
