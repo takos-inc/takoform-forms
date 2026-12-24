@@ -682,10 +682,10 @@ describe("Edge Form immutable URL source freeze", () => {
     );
   });
 
-  test("derives the repository's authored Edge Meters 1.0.0 candidate alongside Forms", () => {
+  test("derives the repository's authored Edge Forms 2.0.0 and Edge Meters 1.0.0/2.0.0 candidates alongside historical Forms", () => {
     const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
     const candidates = deriveEdgeFormFreezeCandidates(repoRoot);
-    expect(candidates).toHaveLength(50);
+    expect(candidates).toHaveLength(63);
     expect(candidates).toContainEqual(
       expect.objectContaining({
         url: "https://edge.forms.takoform.com/forms/ContainerService/1.0.0/",
@@ -694,16 +694,31 @@ describe("Edge Form immutable URL source freeze", () => {
     );
     expect(candidates).toContainEqual(
       expect.objectContaining({
+        url: "https://edge.forms.takoform.com/v2/common-v2/",
+        path: "spec/guides/common-v2.md",
+      }),
+    );
+    expect(candidates).toContainEqual(
+      expect.objectContaining({
         url: "https://edge.forms.takoform.com/meters/1.0.0/",
         path: "spec/meters/1.0.0/index.md",
       }),
     );
+    expect(candidates).toContainEqual(
+      expect.objectContaining({
+        url: "https://edge.forms.takoform.com/meters/2.0.0/",
+        path: "spec/meters/2.0.0/index.md",
+      }),
+    );
+    expect(
+      candidates.filter((entry) => entry.url.endsWith("/2.0.0/")),
+    ).toHaveLength(12);
     const frozen = verifyEdgeFormFreeze(repoRoot, {
       mode: "check",
       requireFrozen: true,
     });
     expect(frozen.status).toBe("FROZEN");
-    expect(frozen.frozen).toHaveLength(50);
+    expect(frozen.frozen).toHaveLength(63);
     expect(frozen.pending).toEqual([]);
   });
 });

@@ -1,0 +1,571 @@
+{
+  "kind": "takoform.edge-v2-conformance-cases@v1",
+  "version": "2.0.0",
+  "specNamespace": "https://edge.forms.takoform.com",
+  "cases": [
+    {
+      "id": "T-WRK-01",
+      "requirementId": "WRK-1",
+      "form": "Worker",
+      "formUrl": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Failed Worker update preserves active revision without downtime",
+      "summary": "PUT update with broken JS or mismatched SHA-256 fails while prior GET / continues returning HTTP 200."
+    },
+    {
+      "id": "T-WRK-02",
+      "requirementId": "WRK-2",
+      "form": "Worker",
+      "formUrl": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "probeKind": "http",
+      "requiredCapabilities": [],
+      "title": "Assets-only Worker serves GET/HEAD with ETag/304 and rejects POST with 405",
+      "summary": "Assets-only create serves GET/HEAD with declared mediaType and ETag (304 on matching If-None-Match) and returns 405 with Allow: GET, HEAD on POST."
+    },
+    {
+      "id": "T-WRK-03",
+      "requirementId": "WRK-3",
+      "form": "Worker",
+      "formUrl": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "probeKind": "http",
+      "requiredCapabilities": [],
+      "title": "Static path resolution honors htmlHandling and notFoundHandling modes",
+      "summary": "Verifies exact asset lookup, htmlHandling modes (auto-trailing-slash, drop-trailing-slash, force-trailing-slash, none), and notFoundHandling (single-page-application 200, 404-page 404, none 404)."
+    },
+    {
+      "id": "T-WRK-04",
+      "requirementId": "WRK-4",
+      "form": "Worker",
+      "formUrl": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "runWorkerFirst and optional assets.binding injection",
+      "summary": "Probes runWorkerFirst false (asset first, miss to fetch) and true (fetch first + env.ASSETS.fetch), and verifies env.ASSETS is absent when assets.binding is omitted."
+    },
+    {
+      "id": "T-WRK-05",
+      "requirementId": "WRK-5",
+      "form": "Worker",
+      "formUrl": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "compatibilityFlags, bindings.services, vars, and secret redaction",
+      "summary": "Imports node:crypto under compatibilityFlags: [\"nodejs_compat\"], verifies bindings.services and secrets inside env, and verifies secret values never appear in observed, output, or errors."
+    },
+    {
+      "id": "T-WRK-06",
+      "requirementId": "WRK-6",
+      "form": "Worker",
+      "formUrl": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Deleted Worker endpoint returns 404 and rejects invocations",
+      "summary": "DELETE Worker succeeds and subsequent HTTP requests to output.url return 404."
+    },
+    {
+      "id": "T-DOM-01",
+      "requirementId": "DOM-1",
+      "form": "CustomDomain",
+      "formUrl": "https://edge.forms.takoform.com/forms/CustomDomain/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "CustomDomain create reaches idle promptly before DNS propagation",
+      "summary": "POST CustomDomain with unconfigured DNS reaches phase: \"idle\" promptly and returns output.dnsRecords."
+    },
+    {
+      "id": "T-DOM-02",
+      "requirementId": "DOM-2",
+      "form": "CustomDomain",
+      "formUrl": "https://edge.forms.takoform.com/forms/CustomDomain/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "CustomDomain reports DNS verification and TLS readiness via refresh",
+      "summary": "output.dnsRecords declares required routing/ownership/tls_validation records and GET ?refresh=true converges to dnsVerified, tlsReady, tlsStatus: \"active\", ready: true."
+    },
+    {
+      "id": "T-DOM-03",
+      "requirementId": "DOM-3",
+      "form": "CustomDomain",
+      "formUrl": "https://edge.forms.takoform.com/forms/CustomDomain/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Duplicate hostname claim fails with 409 name-conflict or async name_conflict",
+      "summary": "Second Principal claiming an active hostname fails synchronously with 409 name-conflict (or asynchronously with name_conflict)."
+    },
+    {
+      "id": "T-DOM-04",
+      "requirementId": "DOM-4",
+      "form": "CustomDomain",
+      "formUrl": "https://edge.forms.takoform.com/forms/CustomDomain/2.0.0/",
+      "probeKind": "http",
+      "requiredCapabilities": [],
+      "title": "Ready CustomDomain serves valid TLS >= tlsMinVersion and blocks/redirects HTTP",
+      "summary": "HTTPS serves valid cert for hostname at or above tlsMinVersion preserving request.url host; plain HTTP redirects (301/308) or refuses connection."
+    },
+    {
+      "id": "T-DOM-05",
+      "requirementId": "DOM-5",
+      "form": "CustomDomain",
+      "formUrl": "https://edge.forms.takoform.com/forms/CustomDomain/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Target swap preserves TLS readiness and delete leaves target serving",
+      "summary": "PUT switching target routes hostname to Worker B without losing TLS readiness; DELETE stops hostname while Worker B stays reachable on output.url."
+    },
+    {
+      "id": "T-SQL-01",
+      "requirementId": "SQL-1",
+      "form": "SQLiteDatabase",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteDatabase/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "SQLite 3.45+, FTS5, JSON1, and default foreign keys enforced",
+      "summary": "Verifies SQLite version >= 3.45 (from observed.sqliteVersion or sqlite_version()), creates an FTS5 virtual table and json_extract query, and verifies foreign-key violation fails by default."
+    },
+    {
+      "id": "T-SQL-02",
+      "requirementId": "SQL-2",
+      "form": "SQLiteDatabase",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteDatabase/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Atomic batch() rolls back prior writes and trigger rows on error",
+      "summary": "Runs batch([validInsert, failingConstraintInsert]) and verifies first insert and trigger side effects roll back completely."
+    },
+    {
+      "id": "T-SQL-03",
+      "requirementId": "SQL-3",
+      "form": "SQLiteDatabase",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteDatabase/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "100 params, 100-statement batch, 100,000-byte SQL, and strict param validation",
+      "summary": "Binds 100 positional params, runs a 100-statement batch and 100,000-byte SQL query, round-trips null/UTF-8/safe int/BLOB, and rejects undefined, bigint, NaN, and Infinity."
+    },
+    {
+      "id": "T-SQL-04",
+      "requirementId": "SQL-4",
+      "form": "SQLiteDatabase",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteDatabase/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "D1-compatible first(), raw(columnNames), and meta.changes semantics",
+      "summary": "Verifies first() returns null on miss, first(colName) extracts scalar, raw({ columnNames: true }) prepends header row, and meta.changes is 0 on SELECT/no-op DML and exact on trigger-free DML."
+    },
+    {
+      "id": "T-SQL-05",
+      "requirementId": "SQL-5",
+      "form": "SQLiteDatabase",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteDatabase/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Per-UID database isolation and ATTACH/multi-statement restriction",
+      "summary": "Verifies ATTACH DATABASE is rejected, second SQLiteDatabase UID cannot observe first UID tables, and multi-statement prepare() is rejected or restricted."
+    },
+    {
+      "id": "T-MIG-01",
+      "requirementId": "MIG-1",
+      "form": "SQLiteMigration",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteMigration/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Ordered migration execution with >= 100-statement atomic file support and serialization",
+      "summary": "Applies ascending .sql files including a 100-statement atomic baseline file and verifies concurrent migration executions serialize cleanly."
+    },
+    {
+      "id": "T-MIG-02",
+      "requirementId": "MIG-2",
+      "form": "SQLiteMigration",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteMigration/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Tampered or dropped prior migration fails with migration_history_mismatch",
+      "summary": "Altering SHA-256 or dropping an already-applied file on PUT fails with migration_history_mismatch and executes zero SQL."
+    },
+    {
+      "id": "T-MIG-03",
+      "requirementId": "MIG-3",
+      "form": "SQLiteMigration",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteMigration/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Transactional migration file rolls back atomically on SQL error",
+      "summary": "Failing statement 2 of file 0002 rolls back statement 1 and ledger row for 0002 with migration_sql_failed while preserving file 0001."
+    },
+    {
+      "id": "T-MIG-04",
+      "requirementId": "MIG-4",
+      "form": "SQLiteMigration",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteMigration/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": ["nonTransactionalDdl"],
+      "failClosedAlternativeErrorCode": "unsupported_non_transactional_migration",
+      "title": "transactional: false executes non-transactionally or fails closed",
+      "summary": "Applies a transactional: false FK-rebuild file outside a transaction, or fails closed with unsupported_non_transactional_migration without executing or substituting defer_foreign_keys."
+    },
+    {
+      "id": "T-MIG-05",
+      "requirementId": "MIG-5",
+      "form": "SQLiteMigration",
+      "formUrl": "https://edge.forms.takoform.com/forms/SQLiteMigration/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Idempotent re-apply and non-destructive SQLiteMigration delete",
+      "summary": "Re-applying identical manifest is a no-op; DELETE SQLiteMigration leaves all user tables and rows intact."
+    },
+    {
+      "id": "T-KVN-01",
+      "requirementId": "KVN-1",
+      "form": "KVNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/KVNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "KV key, 1 MiB value, and 1 KiB metadata bounds",
+      "summary": "Stores 512-byte key, 1 MiB value, and 1024-byte JSON metadata; rejects empty key, \".\", \"..\", and > 512-byte keys."
+    },
+    {
+      "id": "T-KVN-02",
+      "requirementId": "KVN-2",
+      "form": "KVNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/KVNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "KV put/get/getWithMetadata with cacheStatus and optional type",
+      "summary": "put() persists and becomes readable via get(key, { cacheTtl }) and getWithMetadata() returning { value, metadata, cacheStatus }."
+    },
+    {
+      "id": "T-KVN-03",
+      "requirementId": "KVN-3",
+      "form": "KVNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/KVNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "KV minimum 60s TTL validation and expiration",
+      "summary": "Rejects expirationTtl < 60; entry written with expirationTtl: 60 returns null on get() and is omitted from list() after expiry plus propagation window."
+    },
+    {
+      "id": "T-KVN-04",
+      "requirementId": "KVN-4",
+      "form": "KVNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/KVNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "KV lexicographical prefix list pagination without duplicates",
+      "summary": "Writes 50 keys across 2 prefixes and paginates with limit: 10 + cursor to verify exact lexicographical UTF-8 order and termination."
+    },
+    {
+      "id": "T-KVN-05",
+      "requirementId": "KVN-5",
+      "form": "KVNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/KVNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Idempotent KV delete and per-UID namespace isolation",
+      "summary": "delete() on absent key resolves cleanly; second KVNamespace UID cannot observe keys written in first UID."
+    },
+    {
+      "id": "T-OBJ-01",
+      "requirementId": "OBJ-1",
+      "form": "ObjectBucket",
+      "formUrl": "https://edge.forms.takoform.com/forms/ObjectBucket/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Strongly consistent put/head/get/list and writeHttpMetadata()",
+      "summary": "Immediate head(), get(), list({ include }), and writeHttpMetadata(headers) reflect httpMetadata and customMetadata written on put()."
+    },
+    {
+      "id": "T-OBJ-02",
+      "requirementId": "OBJ-2",
+      "form": "ObjectBucket",
+      "formUrl": "https://edge.forms.takoform.com/forms/ObjectBucket/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Conditional put() and get() with ObjectConditional and Headers",
+      "summary": "put() with ObjectConditional and Headers (If-None-Match: *, If-Match) returns null on conflict without mutating; get({ onlyIf }) returns StoredObject without body on failed precondition."
+    },
+    {
+      "id": "T-OBJ-03",
+      "requirementId": "OBJ-3",
+      "form": "ObjectBucket",
+      "formUrl": "https://edge.forms.takoform.com/forms/ObjectBucket/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Range reads (offset/length, suffix, Headers), bytes(), and put body types",
+      "summary": "get({ range }) returns exact slice and object.range for offset/length, suffix, and Headers; bytes() returns Uint8Array; put() accepts ArrayBuffer, sliced ArrayBufferView, string, Blob, null, and stream."
+    },
+    {
+      "id": "T-OBJ-04",
+      "requirementId": "OBJ-4",
+      "form": "ObjectBucket",
+      "formUrl": "https://edge.forms.takoform.com/forms/ObjectBucket/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "list() with prefix, delimiter, startAfter and bulk idempotent delete()",
+      "summary": "list({ prefix, delimiter, startAfter }) returns lexicographical keys after startAfter with delimitedPrefixes; bulk delete([k1, k2, absent]) succeeds."
+    },
+    {
+      "id": "T-OBJ-05",
+      "requirementId": "OBJ-5",
+      "form": "ObjectBucket",
+      "formUrl": "https://edge.forms.takoform.com/forms/ObjectBucket/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Private bucket confidentiality and per-UID isolation",
+      "summary": "Unauthenticated HTTP cannot read objects and second ObjectBucket UID cannot observe first UID keys."
+    },
+    {
+      "id": "T-QUE-01",
+      "requirementId": "QUE-1",
+      "form": "Queue",
+      "formUrl": "https://edge.forms.takoform.com/forms/Queue/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Durable send() and sendBatch() across Worker isolate recycle",
+      "summary": "Messages accepted by send()/sendBatch() survive immediate Worker recycle and arrive when a consumer attaches."
+    },
+    {
+      "id": "T-QUE-02",
+      "requirementId": "QUE-2",
+      "form": "Queue",
+      "formUrl": "https://edge.forms.takoform.com/forms/Queue/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "128 KiB single message, 100-item / 256 KiB batch, and at-least-once delivery",
+      "summary": "Enqueues 128 KiB single message and 100-message batch (<= 256 KiB) and verifies at-least-once consumer receipt."
+    },
+    {
+      "id": "T-QUE-03",
+      "requirementId": "QUE-3",
+      "form": "Queue",
+      "formUrl": "https://edge.forms.takoform.com/forms/Queue/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Queue json/text/bytes round-trip (Uint8Array) and delaySeconds visibility",
+      "summary": "Round-trips json, text, and bytes (received as Uint8Array) and verifies delaySeconds: 5 delays delivery by at least 5 seconds."
+    },
+    {
+      "id": "T-QUE-04",
+      "requirementId": "QUE-4",
+      "form": "Queue",
+      "formUrl": "https://edge.forms.takoform.com/forms/Queue/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Queue authorization, unique immutable output.queueName, and delete guard",
+      "summary": "Unbound Worker cannot send; two Queues in one Principal receive distinct immutable output.queueName; deleting a referenced Queue fails with 409 dependency-conflict."
+    },
+    {
+      "id": "T-QCN-01",
+      "requirementId": "QCN-1",
+      "form": "QueueConsumer",
+      "formUrl": "https://edge.forms.takoform.com/forms/QueueConsumer/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Batch sizing, batch.queue name parity, timeout flush, and ctx.waitUntil",
+      "summary": "Enqueues 5 messages with maxBatchSize: 3; verifies batches <= 3 with batch.queue === Queue.output.queueName and awaits ctx.waitUntil promises."
+    },
+    {
+      "id": "T-QCN-02",
+      "requirementId": "QCN-2",
+      "form": "QueueConsumer",
+      "formUrl": "https://edge.forms.takoform.com/forms/QueueConsumer/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Per-message ack() and retry() settlement with attempt increment",
+      "summary": "In a 2-message batch, ack() message 1 and retry() message 2; only message 2 redelivers with attempts === 2."
+    },
+    {
+      "id": "T-QCN-03",
+      "requirementId": "QCN-3",
+      "form": "QueueConsumer",
+      "formUrl": "https://edge.forms.takoform.com/forms/QueueConsumer/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Implicit ack on return and retry of un-acked messages on throw",
+      "summary": "Normal handler return acks unsettled messages; throwing handler retries unsettled messages while preserving explicit ack()."
+    },
+    {
+      "id": "T-QCN-04",
+      "requirementId": "QCN-4",
+      "form": "QueueConsumer",
+      "formUrl": "https://edge.forms.takoform.com/forms/QueueConsumer/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Dead-letter queue transfer after 1 + maxRetries failed attempts",
+      "summary": "Failing a message 1 + maxRetries times transfers its original payload onto deadLetterQueue before removing it from queue."
+    },
+    {
+      "id": "T-QCN-05",
+      "requirementId": "QCN-5",
+      "form": "QueueConsumer",
+      "formUrl": "https://edge.forms.takoform.com/forms/QueueConsumer/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Deleted QueueConsumer stops delivery while preserving Queue backlog",
+      "summary": "DELETE QueueConsumer stops invoking worker.queue() while leaving queued messages, Worker, and deadLetterQueue intact."
+    },
+    {
+      "id": "T-CRN-01",
+      "requirementId": "CRN-1",
+      "form": "CronTrigger",
+      "formUrl": "https://edge.forms.takoform.com/forms/CronTrigger/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": ["vixieDomDowUnion"],
+      "failClosedAlternativeErrorCode": "unsupported_cron_schedule",
+      "title": "UTC cron firing with nominal scheduledTime and DOM+DOW handling",
+      "summary": "Fires scheduled() with controller.cron === spec.cron, UTC :00.000 scheduledTime, and noRetry(); simultaneous non-* DOM+DOW applies Vixie union or fails with 422 invalid-spec or unsupported_cron_schedule."
+    },
+    {
+      "id": "T-CRN-02",
+      "requirementId": "CRN-2",
+      "form": "CronTrigger",
+      "formUrl": "https://edge.forms.takoform.com/forms/CronTrigger/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "CronTrigger awaits ctx.waitUntil promises before finishing",
+      "summary": "Async write registered via ctx.waitUntil() inside scheduled() completes before invocation ends."
+    },
+    {
+      "id": "T-CRN-03",
+      "requirementId": "CRN-3",
+      "form": "CronTrigger",
+      "formUrl": "https://edge.forms.takoform.com/forms/CronTrigger/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "CronTrigger executes active Worker revision with updated secrets",
+      "summary": "Updating Worker code and secrets causes the next cron firing to observe the new revision and secret value."
+    },
+    {
+      "id": "T-CRN-04",
+      "requirementId": "CRN-4",
+      "form": "CronTrigger",
+      "formUrl": "https://edge.forms.takoform.com/forms/CronTrigger/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "No historical missed-tick replay after pause/resume",
+      "summary": "Pausing compute across 3 minutes and resuming produces zero burst replay of missed historical ticks."
+    },
+    {
+      "id": "T-CRN-05",
+      "requirementId": "CRN-5",
+      "form": "CronTrigger",
+      "formUrl": "https://edge.forms.takoform.com/forms/CronTrigger/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Deleted CronTrigger stops firing while Worker HTTP stays 200",
+      "summary": "DELETE CronTrigger yields 0 invocations after the next UTC minute boundary while Worker HTTP continues returning 200."
+    },
+    {
+      "id": "T-ACT-01",
+      "requirementId": "ACT-1",
+      "form": "ActorNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/ActorNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Deterministic IDs, single-writer serialization, and 503 for unattached actorClients",
+      "summary": "Verifies idFromName/getByName/idFromString round-trip, 20 concurrent increments yield exact 20, and unattached actorClients stub returns HTTP 503."
+    },
+    {
+      "id": "T-ACT-02",
+      "requirementId": "ACT-2",
+      "form": "ActorNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/ActorNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Transactional KV + SQL storage, transaction(), transactionSync(), and sql.one()",
+      "summary": "Verifies both transaction() and transactionSync() roll back on throw/rollback(), sql.exec().one() throws on 0 or 2 rows, and committed writes survive restart."
+    },
+    {
+      "id": "T-ACT-03",
+      "requirementId": "ACT-3",
+      "form": "ActorNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/ActorNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "Single pending alarm set, replace, fire, and cancel",
+      "summary": "setAlarm() fires alarm(); second setAlarm() replaces prior alarm; deleteAlarm() cancels pending alarm."
+    },
+    {
+      "id": "T-ACT-04",
+      "requirementId": "ACT-4",
+      "form": "ActorNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/ActorNamespace/2.0.0/",
+      "probeKind": "worker",
+      "requiredCapabilities": [],
+      "title": "WebSocketPair preserves tags and serializeAttachment (and survives eviction when hibernation is supported)",
+      "summary": "Upgrades via WebSocketPair + acceptWebSocket(ws, [\"chat\"]) + serializeAttachment(); delivers frames with tags and deserializeAttachment() intact while active and across eviction when capabilities.hibernation is true."
+    },
+    {
+      "id": "T-ACT-05",
+      "requirementId": "ACT-5",
+      "form": "ActorNamespace",
+      "formUrl": "https://edge.forms.takoform.com/forms/ActorNamespace/2.0.0/",
+      "probeKind": "export",
+      "requiredCapabilities": [],
+      "title": "Per-UID ActorNamespace isolation and hex-ID Exit Grace export without PUT",
+      "summary": "Second ActorNamespace UID with identical idFromName observes empty state; GET /ext/edge-v2/export/{uid} lists hex actorIds and downloads snapshots without PUT."
+    },
+    {
+      "id": "T-CNT-01",
+      "requirementId": "CNT-1",
+      "form": "Container",
+      "formUrl": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Digest-pinned image enforcement and registryAuthSecret isolation",
+      "summary": "Rejects tag-only image synchronously (422 invalid-spec), rejects tampered digest on pull, and verifies registryAuthSecret is never injected into container env."
+    },
+    {
+      "id": "T-CNT-02",
+      "requirementId": "CNT-2",
+      "form": "Container",
+      "formUrl": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "probeKind": "http",
+      "requiredCapabilities": [],
+      "title": "Private Fetcher-only vs public HTTPS exposure and immutable exposure",
+      "summary": "exposure: \"private\" omits output.url and is reachable only via bound Worker bindings.services Fetcher; \"public\" serves HTTPS at output.url; PUT changing exposure fails 422."
+    },
+    {
+      "id": "T-CNT-03",
+      "requirementId": "CNT-3",
+      "form": "Container",
+      "formUrl": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "probeKind": "http",
+      "requiredCapabilities": ["egressAllowlist"],
+      "failClosedAlternativeErrorCode": "unsupported_egress_mode",
+      "title": "Metadata/loopback/internal/peer blocking and egress none/internet/allowlist policy",
+      "summary": "Blocks metadata, loopback, RFC 1918, CGNAT, ULA, link-local, ::ffff:0:0/96, and peer containers under all modes; enforces none, internet, and allowlist with DNS-rebinding checks (or rejects allowlist with 422 invalid-spec or unsupported_egress_mode)."
+    },
+    {
+      "id": "T-CNT-04",
+      "requirementId": "CNT-4",
+      "form": "Container",
+      "formUrl": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Health-gated rolling replacement preserves prior healthy instances on failure",
+      "summary": "Broken image failing healthCheck.path fails with health_check_failed while prior healthy container instances keep returning 200."
+    },
+    {
+      "id": "T-CNT-05",
+      "requirementId": "CNT-5",
+      "form": "Container",
+      "formUrl": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": [],
+      "title": "Graceful SIGTERM drain followed by bounded forced stop on delete",
+      "summary": "DELETE closes ingress, delivers SIGTERM, and stops container within min(shutdownGraceSeconds, maxDrainSeconds)."
+    },
+    {
+      "id": "T-CNT-06",
+      "requirementId": "CNT-6",
+      "form": "Container",
+      "formUrl": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "probeKind": "control-plane",
+      "requiredCapabilities": ["ephemeralInstance"],
+      "failClosedAlternativeErrorCode": "unsupported_instance_shape",
+      "title": "CPU/memory/disk isolation, preset rounding, and per-request ephemeralInstance handling",
+      "summary": "Contains OOM/ENOSPC within container; rounds discrete presets in observed without mutating confirmed.spec or rejects with 422 invalid-spec / unsupported_instance_shape; isolates per-HTTP-request process/rootfs when ephemeralInstance: true or rejects with 422 invalid-spec / unsupported_ephemeral_instance."
+    }
+  ]
+}

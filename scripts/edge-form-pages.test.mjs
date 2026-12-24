@@ -42,7 +42,7 @@ describe("publisher-owned Edge Form pages", () => {
       requireFrozen: true,
     });
     expect(freeze.status).toBe("FROZEN");
-    expect(freeze.frozen).toHaveLength(50);
+    expect(freeze.frozen).toHaveLength(63);
     expect(freeze.pending).toEqual([]);
     const output = mkdtempSync(path.join(tmpdir(), "edge-v2-frozen-build-"));
     try {
@@ -77,12 +77,42 @@ describe("publisher-owned Edge Form pages", () => {
       expect(
         readFileSync(path.join(output, "meters/1.0.0/index.html"), "utf8"),
       ).toContain("Edge Meters 1.0.0");
+      expect(readFileSync(path.join(output, "meters/2.0.0/source.md"))).toEqual(
+        readFileSync("spec/meters/2.0.0/index.md"),
+      );
+      expect(readFileSync(path.join(output, "v2/common-v2/source.md"))).toEqual(
+        readFileSync("spec/guides/common-v2.md"),
+      );
+      expect(
+        readFileSync(path.join(output, "meters/2.0.0/index.html"), "utf8"),
+      ).toContain("Edge Meters 2.0.0");
+      expect(
+        readFileSync(
+          path.join(output, "forms/Worker/2.0.0/index.html"),
+          "utf8",
+        ),
+      ).not.toContain("authored in Japanese");
 
+      const metersV2 = loadEdgeV2Docs(root).find(
+        (entry) => entry.route === "/meters/2.0.0/",
+      ).meters;
+      expect(metersV2).toHaveLength(9);
       const meters = loadEdgeV2Docs(root).find(
         (entry) => entry.route === "/meters/1.0.0/",
       ).meters;
       expect(meters).toHaveLength(23);
       const sitemap = readFileSync(path.join(output, "sitemap.xml"), "utf8");
+      for (const meter of metersV2) {
+        expect(build.routes).toContain(meter.route);
+        expect(build.routes).toContain(`/ja${meter.route}`);
+        expect(sitemap).toContain(`<loc>${meter.exactUrl}</loc>`);
+        const html = readFileSync(
+          path.join(output, `meters/${meter.slug}/2.0.0.html`),
+          "utf8",
+        );
+        expect(html).toContain(meter.exactUrl);
+        expect(html).not.toContain("authored in Japanese");
+      }
       for (const meter of meters) {
         expect(build.routes).toContain(meter.route);
         expect(build.routes).toContain(`/ja${meter.route}`);
@@ -107,6 +137,10 @@ describe("publisher-owned Edge Form pages", () => {
         }
       }
 
+      const v2Forms = loadEdgeV2Docs(root).filter(
+        (entry) => entry.kind === "form" && entry.route.endsWith("/2.0.0/"),
+      );
+      expect(v2Forms).toHaveLength(11);
       const v1Forms = loadEdgeV2Docs(root).filter(
         (entry) => entry.kind === "form" && entry.route.endsWith("/1.0.0/"),
       );
@@ -151,8 +185,22 @@ describe("publisher-owned Edge Form pages", () => {
         expect(homeHtml).toContain("/.well-known/takoform");
         expect(homeHtml).toContain("Takos Inc.");
         expect(homeHtml).not.toContain("tako0614");
-        expect(homeHtml).toContain(`href="/${prefix}meters/1.0.0/"`);
-        expect(guideHtml).toContain(`href="/${prefix}meters/1.0.0/"`);
+        expect(homeHtml).toContain(`href="/${prefix}meters/2.0.0/"`);
+        expect(guideHtml).toContain(`href="/${prefix}meters/2.0.0/"`);
+        for (const form of v2Forms) {
+          expect(homeHtml).toContain(`href="/${prefix}${form.route.slice(1)}"`);
+          expect(guideHtml).toContain(
+            `href="/${prefix}${form.route.slice(1)}"`,
+          );
+          expect(providersHtml).toContain(
+            `href="/${prefix}${form.route.slice(1)}"`,
+          );
+        }
+        for (const meter of metersV2) {
+          expect(guideHtml).toContain(
+            `href="/${prefix}${meter.route.slice(1)}"`,
+          );
+        }
         for (const form of v1Forms) {
           expect(homeHtml).toContain(`href="/${prefix}${form.route.slice(1)}"`);
           expect(guideHtml).toContain(

@@ -5,6 +5,7 @@ import path from "node:path";
 export const EDGE_V2_PUBLICATION_ASSET = "_edge-forms-publication.json";
 const formRoute = /^\/forms\/([A-Za-z][A-Za-z0-9]*)\/(\d+\.\d+\.\d+)\/$/u;
 const meterRoute = /^\/meters\/(\d+\.\d+\.\d+)\/$/u;
+const commonRoute = /^\/v2\/common-v2\/$/u;
 const meterExactUrl =
   /^`(https:\/\/edge\.forms\.takoform\.com\/meters\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(\d+\.\d+\.\d+))`$/u;
 const digest = /^sha256:[a-f0-9]{64}$/u;
@@ -254,11 +255,14 @@ export function validateEdgeV2PublicationEntries(entries) {
     const url = new URL(entry.url);
     const formMatch = formRoute.exec(url.pathname);
     const meterMatch = meterRoute.exec(url.pathname);
+    const commonMatch = commonRoute.exec(url.pathname);
     const expectedPath = formMatch
       ? `spec/forms/${formMatch[1]}/${formMatch[2]}/index.md`
       : meterMatch
         ? `spec/meters/${meterMatch[1]}/index.md`
-        : null;
+        : commonMatch
+          ? "spec/guides/common-v2.md"
+          : null;
     if (
       url.origin !== "https://edge.forms.takoform.com" ||
       !expectedPath ||
