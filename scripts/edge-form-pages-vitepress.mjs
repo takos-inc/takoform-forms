@@ -115,16 +115,24 @@ export function renderVitePressPages({
           (entry) => entry.kind === "guide" && entry.route !== "/",
         ),
       );
-      const currentSpecForms = v2Docs.entries.filter(
+      const v2SpecForms = v2Docs.entries.filter(
+        (entry) => entry.kind === "form" && isMajorTwoFormRoute(entry.route),
+      );
+      const v1SpecForms = v2Docs.entries.filter(
         (entry) =>
-          entry.kind === "form" && !isHistoricalZeroMajorFormRoute(entry.route),
+          entry.kind === "form" &&
+          !isMajorTwoFormRoute(entry.route) &&
+          !isHistoricalZeroMajorFormRoute(entry.route),
       );
       const historicalZeroForms = v2Docs.entries.filter(
         (entry) =>
           entry.kind === "form" && isHistoricalZeroMajorFormRoute(entry.route),
       );
-      const meterEntries = v2Docs.entries.filter(
-        (entry) => entry.kind === "meter",
+      const v2MeterEntries = v2Docs.entries.filter(
+        (entry) => entry.kind === "meter" && isMajorTwoMeterRoute(entry.route),
+      );
+      const v1MeterEntries = v2Docs.entries.filter(
+        (entry) => entry.kind === "meter" && !isMajorTwoMeterRoute(entry.route),
       );
       const sidebar = [
         {
@@ -145,24 +153,48 @@ export function renderVitePressPages({
                     },
                   ]
                 : []),
-              ...(currentSpecForms.length
+              ...(v2SpecForms.length
                 ? [
                     {
                       text:
                         locale === "ja"
-                          ? "Edge Forms 1.0.0（Takoform v1）"
-                          : "Edge Forms 1.0.0 (Takoform v1)",
+                          ? "Edge Forms 2.0.0（Takoform v1）"
+                          : "Edge Forms 2.0.0 (Takoform v1)",
                       collapsed: false,
-                      items: edgeV2SidebarItems(currentSpecForms, locale),
+                      items: edgeV2SidebarItems(v2SpecForms, locale),
                     },
                   ]
                 : []),
-              ...(meterEntries.length
+              ...(v2MeterEntries.length
                 ? [
                     {
-                      text: "Edge Meters 1.0.0",
+                      text: "Edge Meters 2.0.0",
+                      collapsed: false,
+                      items: edgeV2SidebarItems(v2MeterEntries, locale),
+                    },
+                  ]
+                : []),
+              ...(v1SpecForms.length
+                ? [
+                    {
+                      text:
+                        locale === "ja"
+                          ? "Edge Forms 1.0.0（非推奨）"
+                          : "Edge Forms 1.0.0 (Deprecated)",
                       collapsed: true,
-                      items: edgeV2SidebarItems(meterEntries, locale),
+                      items: edgeV2SidebarItems(v1SpecForms, locale),
+                    },
+                  ]
+                : []),
+              ...(v1MeterEntries.length
+                ? [
+                    {
+                      text:
+                        locale === "ja"
+                          ? "Edge Meters 1.0.0（非推奨）"
+                          : "Edge Meters 1.0.0 (Deprecated)",
+                      collapsed: true,
+                      items: edgeV2SidebarItems(v1MeterEntries, locale),
                     },
                   ]
                 : []),
@@ -304,9 +336,13 @@ export function renderVitePressPages({
         v2Docs.entries.find((entry) => entry.route === "/") ??
         v2Docs.entries.find((entry) => entry.route === "/v2/") ??
         v2Docs.entries.find((entry) => entry.kind === "guide");
-      const hasMetersCatalog = v2Docs.entries.some(
-        (entry) => entry.route === "/meters/1.0.0/",
-      );
+      const metersCatalogRoute = v2Docs.entries.some(
+        (entry) => entry.route === "/meters/2.0.0/",
+      )
+        ? "/meters/2.0.0/"
+        : v2Docs.entries.some((entry) => entry.route === "/meters/1.0.0/")
+          ? "/meters/1.0.0/"
+          : null;
       const hasProvidersGuide = v2Docs.entries.some(
         (entry) => entry.route === "/v2/providers/",
       );
@@ -321,14 +357,11 @@ export function renderVitePressPages({
                 text: locale === "ja" ? "利用ガイド" : "Guides",
                 link: locale === "ja" ? "/ja/v2/" : "/v2/",
               },
-              ...(hasMetersCatalog
+              ...(metersCatalogRoute
                 ? [
                     {
                       text: "Meters",
-                      link:
-                        locale === "ja"
-                          ? "/ja/meters/1.0.0/"
-                          : "/meters/1.0.0/",
+                      link: `${locale === "ja" ? "/ja" : ""}${metersCatalogRoute}`,
                     },
                   ]
                 : []),
@@ -440,12 +473,21 @@ export function renderVitePressPages({
   }
 }
 
+function isMajorTwoFormRoute(route) {
+  return /^\/forms\/[^/]+\/2\.\d+\.\d+\/$/u.test(route);
+}
+
+function isMajorTwoMeterRoute(route) {
+  return /^\/meters\/2\.\d+\.\d+\/$/u.test(route);
+}
+
 function isHistoricalZeroMajorFormRoute(route) {
   return /^\/forms\/[^/]+\/0\.\d+\.\d+\/$/u.test(route);
 }
 
 const GUIDE_ROUTE_ORDER = [
   "/v2/",
+  "/v2/common-v2/",
   "/v2/use-host/",
   "/v2/providers/",
   "/v2/migration/",

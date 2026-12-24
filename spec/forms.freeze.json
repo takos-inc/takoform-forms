@@ -250,6 +250,71 @@
       "url": "https://edge.forms.takoform.com/forms/ContainerService/1.0.0/",
       "path": "spec/forms/ContainerService/1.0.0/index.md",
       "sha256": "sha256:37c7020b9299aa1e95ace45d3d7a3d8dfd1a28a2c4c0c337c2839040439073ae"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/ActorNamespace/2.0.0/",
+      "path": "spec/forms/ActorNamespace/2.0.0/index.md",
+      "sha256": "sha256:22d0ac418dc020b759ae9691d328093a482ed8fd0aa8f2e82b9b163c66f052c3"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/Container/2.0.0/",
+      "path": "spec/forms/Container/2.0.0/index.md",
+      "sha256": "sha256:e87ab8ef19ee4156edaf7c03312db3a198d954500109e4509b6bf3b3f1f19575"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/CronTrigger/2.0.0/",
+      "path": "spec/forms/CronTrigger/2.0.0/index.md",
+      "sha256": "sha256:75048dfb0a42521ad42719bb50863803e15663c9fc6d51a231a568f6cb6dc02d"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/CustomDomain/2.0.0/",
+      "path": "spec/forms/CustomDomain/2.0.0/index.md",
+      "sha256": "sha256:73e57db30fcfb312b652dadfeafe361b66688c65a01cd1dca1bc7b15fbf85206"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/KVNamespace/2.0.0/",
+      "path": "spec/forms/KVNamespace/2.0.0/index.md",
+      "sha256": "sha256:0a258c83aaf7afd3bca31809af48bc67c23007aa5e31c3fc149d082a414d30bb"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/ObjectBucket/2.0.0/",
+      "path": "spec/forms/ObjectBucket/2.0.0/index.md",
+      "sha256": "sha256:0f98a941a05868913b29863ba17a9390a4cc165250aed594f74fc88122fc8df9"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/Queue/2.0.0/",
+      "path": "spec/forms/Queue/2.0.0/index.md",
+      "sha256": "sha256:4a008d7e65ec432ca2d01b619234c25e552240ab11a85230d7cc9c8dc1ba100e"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/QueueConsumer/2.0.0/",
+      "path": "spec/forms/QueueConsumer/2.0.0/index.md",
+      "sha256": "sha256:68eeb77269976f03f35373c220d1abb46c43a2a7f057b348867e88d4e0f5f687"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/SQLiteDatabase/2.0.0/",
+      "path": "spec/forms/SQLiteDatabase/2.0.0/index.md",
+      "sha256": "sha256:1c551bdb2823522926973b2cd690a2ded3455d60082194482b46a6dd8d4576d2"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/SQLiteMigration/2.0.0/",
+      "path": "spec/forms/SQLiteMigration/2.0.0/index.md",
+      "sha256": "sha256:31f760e56222fcb2c74a942212ead488f13208bcb0f99ce82e36d984c26ed8bb"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/forms/Worker/2.0.0/",
+      "path": "spec/forms/Worker/2.0.0/index.md",
+      "sha256": "sha256:f95de1cd55b6636d29055af423e21b95f766dfbaebc3cedf37700dce27a23d4a"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/meters/2.0.0/",
+      "path": "spec/meters/2.0.0/index.md",
+      "sha256": "sha256:b65a991bf7e9aa40e6cd49f0c534359510aab1f4c2d8e206e81193782f966a27"
+    },
+    {
+      "url": "https://edge.forms.takoform.com/v2/common-v2/",
+      "path": "spec/guides/common-v2.md",
+      "sha256": "sha256:214cbf128c1ba423e2c59bf88cd8cd9fcc566514d07802c183d60bd7cd742886"
     }
   ]
 }

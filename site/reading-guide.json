@@ -4,10 +4,10 @@
     "purpose": "Give one Worker application a stable identity.",
     "ja": {
       "purpose": "Workerアプリケーションに、変わらない識別子を付けます。",
-      "note": "設定が空なのは意図したものです。コード・設定・BindingはWorkerVersionで、トラフィックの割り振りはWorkerDeploymentで指定します。",
+      "note": "設定が空なのは意図したものです。コード・設定・BindingはWorkerVersionで、トラフィックの割り振りはWorkerDeploymentで指定します。 新規Takoform v1配備では非推奨です。後継のEdge Forms Worker 2.0.0を使用してください。",
       "useCase": "APIやアプリケーションの識別子を保ったまま、新しいコードを公開するときに使います。"
     },
-    "note": "An empty desired state is intentional. Code, configuration and bindings belong to WorkerVersion; traffic belongs to WorkerDeployment.",
+    "note": "An empty desired state is intentional. Code, configuration and bindings belong to WorkerVersion; traffic belongs to WorkerDeployment. Deprecated for new Takoform v1 deployments; use Edge Forms Worker 2.0.0 instead.",
     "related": [
       {
         "kind": "WorkerBundle",
@@ -32,10 +32,10 @@
     "purpose": "Identify an immutable build of your Worker code.",
     "ja": {
       "purpose": "Workerコードの変更不可のビルド成果物を指定します。",
-      "note": "先にArtifactのマニフェストを確定してください。例のダイジェストは説明用です。このパッケージにコード本体は含まれません。",
+      "note": "先にArtifactのマニフェストを確定してください。例のダイジェストは説明用です。このパッケージにコード本体は含まれません。 新規Takoform v1配備では非推奨です。後継のEdge Forms Worker 2.0.0を使用してください。",
       "useCase": "ビルド済みコードを固定し、複数のバージョンから同じ成果物を参照するときに使います。"
     },
-    "note": "Commit an artifact manifest first. The example digest is illustrative; this package does not host the referenced code bytes.",
+    "note": "Commit an artifact manifest first. The example digest is illustrative; this package does not host the referenced code bytes. Deprecated for new Takoform v1 deployments; use Edge Forms Worker 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -55,10 +55,10 @@
     "purpose": "Identify immutable static files served with a Worker.",
     "ja": {
       "purpose": "Workerと一緒に配信する、変更不可の静的ファイルを指定します。",
-      "note": "マニフェストが対象ファイルを特定します。配信の順序やフォールバックは、WorkerVersionのassets接続で設定します。",
+      "note": "マニフェストが対象ファイルを特定します。配信の順序やフォールバックは、WorkerVersionのassets接続で設定します。 新規Takoform v1配備では非推奨です。後継のEdge Forms Worker 2.0.0を使用してください。",
       "useCase": "HTML・CSS・画像の内容を固定してWorkerコードと一緒に配信するときに使います。Workerと静的ファイルの検索順、見つからないパスのフォールバックは、WorkerVersionのassets接続で指定します。"
     },
-    "note": "The manifest identifies the files. Serving order and fallback behavior belong to the WorkerVersion assets attachment.",
+    "note": "The manifest identifies the files. Serving order and fallback behavior belong to the WorkerVersion assets attachment. Deprecated for new Takoform v1 deployments; use Edge Forms Worker 2.0.0 instead.",
     "related": [
       {
         "kind": "WorkerVersion",
@@ -73,10 +73,10 @@
     "purpose": "Capture one immutable combination of code, handlers and configuration.",
     "ja": {
       "purpose": "コード・ハンドラー・設定の組み合わせを、変更不可のバージョンとして定義します。",
-      "note": "変更する場合は別のバージョンを作成します。機密値は移植する状態に含めず、名前だけを宣言します。この例は設定項目を網羅したもので、最小構成ではありません。compatibility-dateやcompatibility-flagの項目はありません。",
+      "note": "変更する場合は別のバージョンを作成します。機密値は移植する状態に含めず、名前だけを宣言します。この例は設定項目を網羅したもので、最小構成ではありません。compatibility-dateやcompatibility-flagの項目はありません。 新規Takoform v1配備では非推奨です。後継のEdge Forms Worker 2.0.0を使用してください。",
       "useCase": "まだトラフィックを切り替えずにリリースを準備し、以前のバージョンを戻し先として残すときに使います。"
     },
-    "note": "Changing a revision creates another version. Sensitive values are never portable state: declare their names only. The example is comprehensive, not a minimal deployment. There is no compatibility-date or compatibility-flag field.",
+    "note": "Changing a revision creates another version. Sensitive values are never portable state: declare their names only. The example is comprehensive, not a minimal deployment. There is no compatibility-date or compatibility-flag field. Deprecated for new Takoform v1 deployments; use Edge Forms Worker 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -136,10 +136,10 @@
     "purpose": "Choose which Worker revisions receive traffic.",
     "ja": {
       "purpose": "トラフィックを受け取るWorkerのバージョンを選びます。",
-      "note": "重みはベーシスポイントで指定し、合計を10000にします。ロールバックは重みの変更で行い、変更不可のバージョンを書き換えません。",
+      "note": "重みはベーシスポイントで指定し、合計を10000にします。ロールバックは重みの変更で行い、変更不可のバージョンを書き換えません。 新規Takoform v1配備では非推奨です。後継のEdge Forms Worker 2.0.0を使用してください。",
       "useCase": "準備済みのバージョンへの切り替え、複数バージョンへの配分、以前のバージョンへの切り戻しに使います。"
     },
-    "note": "Weights are basis points and must total exactly 10000. Rollback changes the weights; it never edits an immutable revision.",
+    "note": "Weights are basis points and must total exactly 10000. Rollback changes the weights; it never edits an immutable revision. Deprecated for new Takoform v1 deployments; use Edge Forms Worker 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -169,10 +169,10 @@
     "purpose": "Expose the active deployment at a Host-assigned HTTPS address.",
     "ja": {
       "purpose": "有効なデプロイを、Hostが割り当てたHTTPSアドレスで公開します。",
-      "note": "ホスト名は指定しません。Hostが返すアドレスは、この接続のUIDが同じならデプロイが変わっても維持されます。",
+      "note": "ホスト名は指定しません。Hostが返すアドレスは、この接続のUIDが同じならデプロイが変わっても維持されます。 新規Takoform v1配備では非推奨です。後継のEdge Forms Worker 2.0.0を使用してください。",
       "useCase": "ドメイン名を用意せずに、WorkerのAPIへHTTPSでアクセスできるようにするときに使います。"
     },
-    "note": "Do not supply a hostname. The Host returns an address that stays fixed for the attachment UID, including when deployments change.",
+    "note": "Do not supply a hostname. The Host returns an address that stays fixed for the attachment UID, including when deployments change. Deprecated for new Takoform v1 deployments; use Edge Forms Worker 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -197,10 +197,10 @@
     "purpose": "Connect a hostname you control to a Worker's active deployment.",
     "ja": {
       "purpose": "管理しているホスト名を、Workerの有効なデプロイに接続します。",
-      "note": "この接続を削除してもWorkerは削除されず、ホスト名だけが切り離されます。HostはDNS名を正規化し、所有の重複を拒否します。例の.invalidホスト名は接続できない説明用の名前です。",
+      "note": "この接続を削除してもWorkerは削除されず、ホスト名だけが切り離されます。HostはDNS名を正規化し、所有の重複を拒否します。例の.invalidホスト名は接続できない説明用の名前です。 新規Takoform v1配備では非推奨です。後継のEdge Forms CustomDomain 2.0.0を使用してください。",
       "useCase": "管理するホスト名でWorkerのAPIやWebサイトを公開するときに使います。"
     },
-    "note": "Deleting this attachment detaches the hostname, not the Worker. The Host canonicalizes the DNS name and refuses duplicate ownership. The fixture uses a deliberately non-routable .invalid hostname.",
+    "note": "Deleting this attachment detaches the hostname, not the Worker. The Host canonicalizes the DNS name and refuses duplicate ownership. The fixture uses a deliberately non-routable .invalid hostname. Deprecated for new Takoform v1 deployments; use Edge Forms CustomDomain 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -225,10 +225,10 @@
     "purpose": "Invoke a Worker's scheduled handler on a UTC cron schedule.",
     "ja": {
       "purpose": "UTCのcronスケジュールに従ってWorkerのscheduledハンドラーを呼び出します。",
-      "note": "少なくとも1回の配信で、実行できなかった過去の予定を後から補いません。対象のWorkerにはscheduledハンドラーが必要です。重複配信されても安全に処理できるように実装してください。",
+      "note": "少なくとも1回の配信で、実行できなかった過去の予定を後から補いません。対象のWorkerにはscheduledハンドラーが必要です。重複配信されても安全に処理できるように実装してください。 新規Takoform v1配備では非推奨です。後継のEdge Forms CronTrigger 2.0.0を使用してください。",
       "useCase": "古いレコードの確認などを定期実行するときに使います。同じ予定が重複配信されても安全な処理にします。"
     },
-    "note": "Delivery is at least once, with no catch-up for missed runs. The target must provide the scheduled handler; write it to tolerate repeated delivery.",
+    "note": "Delivery is at least once, with no catch-up for missed runs. The target must provide the scheduled handler; write it to tolerate repeated delivery. Deprecated for new Takoform v1 deployments; use Edge Forms CronTrigger 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -253,10 +253,10 @@
     "purpose": "Store opaque key-value bytes with eventual consistency.",
     "ja": {
       "purpose": "キーと値のバイト列を、結果整合性のストレージに保存します。",
-      "note": "設定が空なのは意図したものです。意味上の規則はedge.kv Interfaceで定めています。書き込んだ直後にその値を読める保証はありません。コードからは型付きのWorkerVersion Bindingで接続します。",
+      "note": "設定が空なのは意図したものです。意味上の規則はedge.kv Interfaceで定めています。書き込んだ直後にその値を読める保証はありません。コードからは型付きのWorkerVersion Bindingで接続します。 新規Takoform v1配備では非推奨です。後継のEdge Forms KVNamespace 2.0.0を使用してください。",
       "useCase": "反映の遅れを許容できる設定値やキャッシュの配布に使います。書き込み直後の値に基づく判断や排他制御には使いません。"
     },
-    "note": "The empty desired state is intentional. The edge.kv Interface fixes the semantics, including the absence of a read-your-writes guarantee. Expose it to code through a typed WorkerVersion binding.",
+    "note": "The empty desired state is intentional. The edge.kv Interface fixes the semantics, including the absence of a read-your-writes guarantee. Expose it to code through a typed WorkerVersion binding. Deprecated for new Takoform v1 deployments; use Edge Forms KVNamespace 2.0.0 instead.",
     "related": [
       {
         "kind": "WorkerVersion",
@@ -281,10 +281,10 @@
     "purpose": "Store and stream objects with strong read-after-write consistency.",
     "ja": {
       "purpose": "書き込み後の強い読み取り一貫性を持つオブジェクトを保存・ストリーミングします。",
-      "note": "設定が空なのは意図したものです。ストリーミング、条件指定、範囲指定、マルチパート操作はedge.objectsで定めています。この定義にはCORS、ライフサイクル規則、オブジェクトロックの設定項目はありません。",
+      "note": "設定が空なのは意図したものです。ストリーミング、条件指定、範囲指定、マルチパート操作はedge.objectsで定めています。この定義にはCORS、ライフサイクル規則、オブジェクトロックの設定項目はありません。 新規Takoform v1配備では非推奨です。後継のEdge Forms ObjectBucket 2.0.0を使用してください。",
       "useCase": "アップロードされたファイルや生成物を保存し、本体をストリーミングで読み書きするときに使います。"
     },
-    "note": "The empty desired state is intentional. edge.objects defines streaming, conditions, ranges and multipart operations. CORS, lifecycle rules and object lock are not configurable bucket fields in this contract.",
+    "note": "The empty desired state is intentional. edge.objects defines streaming, conditions, ranges and multipart operations. CORS, lifecycle rules and object lock are not configurable bucket fields in this contract. Deprecated for new Takoform v1 deployments; use Edge Forms ObjectBucket 2.0.0 instead.",
     "related": [
       {
         "kind": "WorkerVersion",
@@ -304,10 +304,10 @@
     "purpose": "Keep relational data behind the edge.sql Interface.",
     "ja": {
       "purpose": "edge.sql Interfaceを通してリレーショナルデータを扱います。",
-      "note": "設定が空なのは意図したものです。実行時は型付きのWorkerVersion Bindingで接続します。スキーマの変更にはMigrationSetとMigrationApplicationを使います。",
+      "note": "設定が空なのは意図したものです。実行時は型付きのWorkerVersion Bindingで接続します。スキーマの変更にはMigrationSetとMigrationApplicationを使います。 新規Takoform v1配備では非推奨です。後継のEdge Forms SQLiteDatabase 2.0.0を使用してください。",
       "useCase": "SQLで検索し、トランザクションで更新するアプリケーションのレコードを保存します。スキーマ変更の履歴は実行時の接続と分けて管理します。"
     },
-    "note": "The empty desired state is intentional. Runtime access uses a typed WorkerVersion binding; schema changes use migration sets and applications.",
+    "note": "The empty desired state is intentional. Runtime access uses a typed WorkerVersion binding; schema changes use migration sets and applications. Deprecated for new Takoform v1 deployments; use Edge Forms SQLiteDatabase 2.0.0 instead.",
     "related": [
       {
         "kind": "WorkerVersion",
@@ -332,10 +332,10 @@
     "purpose": "Identify immutable, ordered SQL migration history.",
     "ja": {
       "purpose": "順序が固定された、変更不可のSQLマイグレーション履歴を指定します。",
-      "note": "MigrationBundleのマニフェストがSQLの内容を特定します。後継のセットには追加できますが、適用済みの先頭部分を書き換えたり、並べ替えたり、削除したりすることはできません。",
+      "note": "MigrationBundleのマニフェストがSQLの内容を特定します。後継のセットには追加できますが、適用済みの先頭部分を書き換えたり、並べ替えたり、削除したりすることはできません。 新規Takoform v1配備では非推奨です。後継のEdge Forms SQLiteMigration 2.0.0を使用してください。",
       "useCase": "データベースへ適用する前にSQLの履歴を確認し、適用済みのSQLを変更せずに追加するときに使います。"
     },
-    "note": "A MigrationBundle manifest identifies the SQL bytes. Successors may append, but must not rewrite, reorder or remove an already applied prefix.",
+    "note": "A MigrationBundle manifest identifies the SQL bytes. Successors may append, but must not rewrite, reorder or remove an already applied prefix. Deprecated for new Takoform v1 deployments; use Edge Forms SQLiteMigration 2.0.0 instead.",
     "related": [
       {
         "kind": "SQLiteDatabase",
@@ -355,10 +355,10 @@
     "purpose": "Apply one exact migration set to one database.",
     "ja": {
       "purpose": "一つのデータベースに、指定したマイグレーションセットを適用します。",
-      "note": "未適用の末尾部分だけを実行します。この適用リソースを削除しても、downマイグレーションの実行やデータベースの適用履歴の書き換えは行いません。",
+      "note": "未適用の末尾部分だけを実行します。この適用リソースを削除しても、downマイグレーションの実行やデータベースの適用履歴の書き換えは行いません。 新規Takoform v1配備では非推奨です。後継のEdge Forms SQLiteMigration 2.0.0を使用してください。",
       "useCase": "確認済みのマイグレーションセットまで、一つのデータベースを進めるときに使います。このリソースの削除ではSQLを元に戻せません。"
     },
-    "note": "Only the unapplied suffix executes. Deleting the application never runs down migrations or rewrites the database migration ledger.",
+    "note": "Only the unapplied suffix executes. Deleting the application never runs down migrations or rewrites the database migration ledger. Deprecated for new Takoform v1 deployments; use Edge Forms SQLiteMigration 2.0.0 instead.",
     "related": [
       {
         "kind": "SQLiteDatabase",
@@ -378,10 +378,10 @@
     "purpose": "Buffer messages for unordered, at-least-once delivery.",
     "ja": {
       "purpose": "順序を保証せず、少なくとも1回配信するメッセージをキューに保存します。",
-      "note": "保存期間は必須で、配信遅延の既定値は0です。一つのキューに接続できるConsumerは最大一つです。送信側と受信側は別々に設定します。",
+      "note": "保存期間は必須で、配信遅延の既定値は0です。一つのキューに接続できるConsumerは最大一つです。送信側と受信側は別々に設定します。 新規Takoform v1配備では非推奨です。後継のEdge Forms Queue 2.0.0を使用してください。",
       "useCase": "画像処理などの依頼を先に受け付け、後で処理するときに使います。受信側は重複配信を扱える必要があり、メッセージの順序にも依存できません。"
     },
-    "note": "Retention is required; delivery delay defaults to zero. A queue has at most one consumer. Producers and inbound consumption are configured separately.",
+    "note": "Retention is required; delivery delay defaults to zero. A queue has at most one consumer. Producers and inbound consumption are configured separately. Deprecated for new Takoform v1 deployments; use Edge Forms Queue 2.0.0 instead.",
     "related": [
       {
         "kind": "WorkerVersion",
@@ -401,10 +401,10 @@
     "purpose": "Deliver queued messages to a Worker's queue handler.",
     "ja": {
       "purpose": "キューのメッセージをWorkerのqueueハンドラーに配信します。",
-      "note": "受信側の接続であり、WorkerVersionのBindingではありません。maxRetriesは再配信の回数です。任意のデッドレターキューは循環参照を作れません。網羅的なテスト例にはデッドレターキューも含まれています。",
+      "note": "受信側の接続であり、WorkerVersionのBindingではありません。maxRetriesは再配信の回数です。任意のデッドレターキューは循環参照を作れません。網羅的なテスト例にはデッドレターキューも含まれています。 新規Takoform v1配備では非推奨です。後継のEdge Forms QueueConsumer 2.0.0を使用してください。",
       "useCase": "バックグラウンド処理を行うWorkerのバッチ配信と再試行を設定します。ジョブを送るだけのWorkerとは、受信設定を分けます。"
     },
-    "note": "This is an inbound attachment, not a WorkerVersion binding. maxRetries counts redeliveries. The optional dead-letter queue must not introduce a cycle; the comprehensive fixture includes one.",
+    "note": "This is an inbound attachment, not a WorkerVersion binding. maxRetries counts redeliveries. The optional dead-letter queue must not introduce a cycle; the comprehensive fixture includes one. Deprecated for new Takoform v1 deployments; use Edge Forms QueueConsumer 2.0.0 instead.",
     "related": [
       {
         "kind": "AtLeastOnceQueue",
@@ -429,10 +429,10 @@
     "purpose": "Define a namespace for actors that keep per-ID state and process calls one at a time.",
     "ja": {
       "purpose": "IDごとに状態を保存し、処理を順番に実行するActorの名前空間を定義します。",
-      "note": "たとえばチャットの部屋ごとにActorを使えます。このFormで指定するのはWorkerとクラス名です。個々のActorは実行時にIDで呼び出し、最初の呼び出しで作られます。部屋ごとにFormリソースを作るものではありません。トラフィックの重みが付いたすべてのWorkerVersionで、そのクラスをエクスポートする必要があります。",
+      "note": "たとえばチャットの部屋ごとにActorを使えます。このFormで指定するのはWorkerとクラス名です。個々のActorは実行時にIDで呼び出し、最初の呼び出しで作られます。部屋ごとにFormリソースを作るものではありません。トラフィックの重みが付いたすべてのWorkerVersionで、そのクラスをエクスポートする必要があります。 新規Takoform v1配備では非推奨です。後継のEdge Forms ActorNamespace 2.0.0を使用してください。",
       "useCase": "チャットの部屋IDごとに状態を保存し、呼び出しを順番に扱うときに使います。部屋ごとにインフラのリソースを作る必要はありません。"
     },
-    "note": "For example, a chat application can use one actor per room. This Form selects the Worker and class; individual actors are addressed by ID at runtime and created on first delivery, not provisioned as a Form Resource for each room. Every traffic-weighted WorkerVersion must export the class.",
+    "note": "For example, a chat application can use one actor per room. This Form selects the Worker and class; individual actors are addressed by ID at runtime and created on first delivery, not provisioned as a Form Resource for each room. Every traffic-weighted WorkerVersion must export the class. Deprecated for new Takoform v1 deployments; use Edge Forms ActorNamespace 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",
@@ -457,10 +457,10 @@
     "purpose": "Define a durable, multi-step workflow whose instances can resume after process death.",
     "ja": {
       "purpose": "プロセスが終了しても、インスタンスの処理を再開できる複数段階のワークフローを定義します。",
-      "note": "完了したステップの結果を記録し、再開時にはその結果を使います。ただし結果の記録前に同じステップの副作用が複数回起こり得るため、再試行しても結果が重複しないようにします。1回だけの実行を保証するものではありません。待機時間とイベント待ちには上限があります。トラフィックの重みが付いたすべてのバージョンでクラスを公開し、進行中のインスタンスの再実行との互換性を保つ必要があります。このFormが表すのはワークフローの能力で、実行ごとのインスタンスは実行時のデータです。",
+      "note": "完了したステップの結果を記録し、再開時にはその結果を使います。ただし結果の記録前に同じステップの副作用が複数回起こり得るため、再試行しても結果が重複しないようにします。1回だけの実行を保証するものではありません。待機時間とイベント待ちには上限があります。トラフィックの重みが付いたすべてのバージョンでクラスを公開し、進行中のインスタンスの再実行との互換性を保つ必要があります。このFormが表すのはワークフローの能力で、実行ごとのインスタンスは実行時のデータです。 新規Takoform v1配備では非推奨です。後継のEdge Forms ActorNamespace 2.0.0・Queue 2.0.0・CronTrigger 2.0.0を使用してください。",
       "useCase": "レポート生成、承認待ち、結果の配信のような複数段階の処理を、プロセスが再起動しても進捗を保って続けるときに使います。"
     },
-    "note": "Completed step results are recorded and replayed. A step’s side effects may occur more than once before its result is recorded: design retries to be idempotent, not exactly-once. Sleeps and event waits have finite bounds. All traffic-weighted versions must export the class and preserve replay compatibility for ongoing instances. This Form identifies a workflow capability; each run is runtime data, not another Form Resource.",
+    "note": "Completed step results are recorded and replayed. A step’s side effects may occur more than once before its result is recorded: design retries to be idempotent, not exactly-once. Sleeps and event waits have finite bounds. All traffic-weighted versions must export the class and preserve replay compatibility for ongoing instances. This Form identifies a workflow capability; each run is runtime data, not another Form Resource. Deprecated for new Takoform v1 deployments; use Edge Forms ActorNamespace 2.0.0, Queue 2.0.0, and CronTrigger 2.0.0 instead.",
     "related": [
       {
         "kind": "ModuleWorker",

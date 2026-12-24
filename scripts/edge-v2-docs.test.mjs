@@ -541,7 +541,8 @@ hostApi: takoform.com/v1
       ),
     ).toThrow("duplicate Meter slug");
 
-    const repoMeters = loadEdgeV2Docs(path.resolve(".")).find(
+    const repoDocs = loadEdgeV2Docs(path.resolve("."));
+    const repoMeters = repoDocs.find(
       (entry) => entry.route === "/meters/1.0.0/",
     )?.meters;
     expect(repoMeters).toHaveLength(23);
@@ -551,6 +552,29 @@ hostApi: takoform.com/v1
       );
       expect(meter.exactUrl.endsWith("/")).toBe(false);
       expect(meter.aggregationBody).toMatch(/60[- ]second/i);
+    }
+
+    const repoMetersV2 = repoDocs.find(
+      (entry) => entry.route === "/meters/2.0.0/",
+    )?.meters;
+    expect(repoMetersV2).toHaveLength(9);
+    expect(repoMetersV2.map((m) => m.slug)).toEqual([
+      "edge-requests",
+      "compute-cpu-ms",
+      "container-milli-vcpu-seconds",
+      "container-memory-mib-seconds",
+      "actor-active-mib-seconds",
+      "storage-byte-seconds",
+      "storage-reads",
+      "storage-writes",
+      "egress-bytes",
+    ]);
+    for (const meter of repoMetersV2) {
+      expect(meter.exactUrl).toBe(
+        `https://edge.forms.takoform.com/meters/${meter.slug}/2.0.0`,
+      );
+      expect(meter.exactUrl.endsWith("/")).toBe(false);
+      expect(meter.aggregationBody).toContain("1-hour UTC buckets");
     }
   });
 
